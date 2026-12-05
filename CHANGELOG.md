@@ -5,6 +5,49 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 5.7.0 - 2026-12-05
+
+### Added
+
+- **`kreateSettings.localRepository(repositories)` declares the local repository in the settings script** and returns
+  it, or declares nothing and returns `null` while local mode is off. A build with `FAIL_ON_PROJECT_REPOS` hands it to
+  the `exclusiveContent` block that claims `com.davils`, in `settings.gradle.kts` and in
+  `build-logic/settings.gradle.kts`; a build that allows project repositories still gets it added to every project.
+- **`kreateLocalTrustCheck` checks the trust rule for local builds**, as part of `check`. It fails when
+  `gradle/verification-metadata.xml` lacks the rule, trusts `com.davils` artifacts beyond it, or records the checksums
+  of a local build.
+- **`kreateLocalStatus` diagnoses the setup.** It checks the settings plugin and the local repository in the root and
+  in `build-logic`, the trust rule, and a `kreate.local=false` switch, and prints the fix for every gap.
+
+### Changed
+
+- **A local build is installed as `X.Y.Z-local-SNAPSHOT`** instead of `X.Y.Z-SNAPSHOT`, in every repository and in
+  Kreate's own `:kreate-plugin:kreateLocalPublish`. A record written before 5.7.0 is no longer resolved;
+  `kreateLocalStatus` names the command that publishes it again and `kreateLocalClean` removes it.
+- **`./gradlew kreateLocalPublish` at the root of Kreate installs the plugin, the settings plugin and the Detekt rule
+  set together.** The plugin depends on the other two at its own version, which a local build of the plugin alone left
+  unresolvable.
+- **No repository but the local one is asked for a `-local-SNAPSHOT` version.** The settings plugin excludes such
+  versions from every other repository of `pluginManagement` and `dependencyResolutionManagement`, and the project
+  plugin from every repository of its projects, so a remote cannot shadow a local build.
+- **A build that cannot reach the local repository fails while local mode is on**, with the snippet that declares it:
+  when project repositories are rejected or ignored and the settings script declares none, or when `exclusiveContent`
+  keeps the declared one out.
+- **Dependency verification admits local builds through exactly one rule**:
+  `<trust group="^com[.]davils($|([.].*))" version=".*-local-SNAPSHOT" regex="true" reason="..."/>`. While local mode
+  is on, a root build whose verification metadata lacks it fails before anything resolves and prints it.
+- **The CI variables of the settings plugin are documented completely.** The KDoc of `ciEnvironmentVariables` named
+  four of the seven.
+
+### Security
+
+- **A `-local-SNAPSHOT` version is never uploaded.** Every upload to a Maven repository refuses it, in consuming
+  builds and in Kreate's own build.
+- **A CI build refuses to resolve a `-local-SNAPSHOT` version** that reaches it through any repository, included build
+  or declaration, even with local mode off.
+- **`--write-verification-metadata` is refused while local mode is on**, by the settings plugin and the project
+  plugin, like `--write-locks`, so the checksums of a local build never reach the committed metadata.
+
 ## 5.6.3
 
 ### Fixed
