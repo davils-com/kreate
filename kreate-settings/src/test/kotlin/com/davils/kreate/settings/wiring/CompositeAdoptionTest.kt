@@ -16,6 +16,7 @@
 package com.davils.kreate.settings.wiring
 
 import com.davils.kreate.settings.FakeSettings
+import com.davils.kreate.settings.KreateSettingsPlugin
 import com.davils.kreate.settings.local.SETTINGS_PLUGIN_ID
 import com.davils.kreate.settings.local.TRUST_RULE_REASON
 import com.davils.kreate.settings.local.TRUST_RULE_XML
@@ -25,16 +26,18 @@ import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
+import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
-import io.kotest.matchers.string.shouldNotContain
 import io.mockk.every
 import io.mockk.mockk
-import io.mockk.slot
 import io.mockk.verify
-import org.gradle.api.Action
 import org.gradle.api.GradleException
+import org.gradle.api.Plugin
 import org.gradle.api.initialization.Settings
 import org.gradle.api.internal.GradleInternal
+import org.gradle.api.invocation.Gradle
+import org.gradle.internal.build.BuildState
+import org.gradle.internal.build.RootBuildState
 import java.io.File
 
 class CompositeAdoptionTest : FunSpec({
@@ -51,58 +54,52 @@ class CompositeAdoptionTest : FunSpec({
         return directory
     }
 
-    fun build(
-        name: String,
-        trust: String = "",
-        parent: GradleInternal? = null,
-        appliesPlugin: Boolean = true,
-        declaresPluginRepositories: Boolean = true
-    ): FakeSettings {
+    fun build(name: String, trust: String = "", parent: GradleInternal? = null): FakeSettings {
         val directory = metadataIn(workspace.freshDirectory(name), trust)
-        val build = FakeSettings(fakeProviders(), workspace.freshDirectory("home"), directory, parent = parent)
-        every { build.pluginRepositories.isEmpty() } returns !declaresPluginRepositories
-        if (appliesPlugin) build.appliedPlugins.add(SETTINGS_PLUGIN_ID)
-        return build
+        return FakeSettings(fakeProviders(), workspace.freshDirectory("home"), directory, parent = parent)
     }
 
-    fun checkOf(root: FakeSettings): Action<Settings> {
-        val watch = mockk<BuildTreeWatch>()
-        val check = slot<Action<Settings>>()
-        every { watch.eachBuild(capture(check)) } returns Unit
-        root.settings.governComposite { watch }
-        return check.captured
+    fun watchOver(rootDirectory: File): BuildTreeWatch {
+        val watch = mockk<BuildTreeWatch>(relaxed = true)
+        every { watch.rootDirectory } returns rootDirectory
+        return watch
     }
+
+    val rules = CompositeRules { null }
 
     context("a root build") {
 
-        test("whose metadata admits local builds watches every build of its composite") {
+        test("whose metadata admits local builds starts the watch over its composite") {
             val root = build("root", TRUST_RULE_XML)
-            val watch = mockk<BuildTreeWatch>(relaxed = true)
+            val watch = watchOver(root.settings.settingsDir)
 
-            root.settings.governComposite { watch }
+            root.settings.governComposite(rules) { watch }
 
-            verify { watch.eachBuild(any()) }
+            verify { watch.start(rules) }
         }
 
-        test("whose metadata carries a variant of the rule watches them as well") {
+        test("whose metadata carries a variant of the rule starts it as well") {
             val root = build("root", TRUST_RULE_XML.replace(TRUST_RULE_REASON, "r"))
-            val watch = mockk<BuildTreeWatch>(relaxed = true)
+            val watch = watchOver(root.settings.settingsDir)
 
-            root.settings.governComposite { watch }
+            root.settings.governComposite(rules) { watch }
 
-            verify { watch.eachBuild(any()) }
+            verify { watch.start(rules) }
         }
 
-        test("whose metadata does not admit local builds watches nothing") {
+        test("whose metadata does not admit local builds starts nothing") {
             val root = build("root")
+            val watch = watchOver(File("elsewhere"))
 
-            shouldNotThrowAny { root.settings.governComposite { error("watched") } }
+            root.settings.governComposite(rules) { watch }
+
+            verify(exactly = 0) { watch.start(any()) }
         }
 
         test("fails when the build registry of Gradle cannot be reached") {
             val root = build("root", TRUST_RULE_XML)
 
-            val failure = shouldThrow<GradleException> { root.settings.governComposite { null } }
+            val failure = shouldThrow<GradleException> { root.settings.governComposite(rules) { null } }
 
             failure.message.orEmpty() shouldContain "cannot reach the build"
             failure.message.orEmpty() shouldContain root.settings.settingsDir.path
@@ -111,59 +108,105 @@ class CompositeAdoptionTest : FunSpec({
         test("reaches the build registry of Gradle by default") {
             val root = build("root", TRUST_RULE_XML)
 
-            shouldNotThrowAny { root.settings.governComposite() }
+            shouldNotThrowAny { root.settings.governComposite(rules) }
         }
     }
 
-    context("an included build") {
+    context("any other build") {
 
-        test("leaves the watch to the root, even when its own metadata admits local builds") {
+        test("starts the watch when the root build admits local builds") {
+            val root = build("root", TRUST_RULE_XML)
+            val library = build("library", parent = mockk())
+            val watch = watchOver(root.settings.settingsDir)
+
+            library.settings.governComposite(rules) { watch }
+
+            verify { watch.start(rules) }
+        }
+
+        test("leaves the composite alone when the root build does not admit local builds") {
+            val root = build("root")
+            val library = build("library", TRUST_RULE_XML, parent = mockk())
+            val watch = watchOver(root.settings.settingsDir)
+
+            library.settings.governComposite(rules) { watch }
+
+            verify(exactly = 0) { watch.start(any()) }
+        }
+
+        test("leaves the composite alone when the build registry cannot be reached") {
             val library = build("library", TRUST_RULE_XML, parent = mockk())
 
-            shouldNotThrowAny { library.settings.governComposite { error("watched") } }
+            shouldNotThrowAny { library.settings.governComposite(rules) { null } }
         }
     }
 
-    context("every other build of a governed composite") {
+    context("the root of a build tree") {
 
-        test("passes when it applies the settings plugin and declares its plugin repositories") {
-            val check = checkOf(build("root", TRUST_RULE_XML))
+        test("is a build without a parent") {
+            build("root").gradle.isBuildTreeRoot() shouldBe true
+        }
+
+        test("is a build whose owner roots a nested build tree, as a GradleBuild task runs") {
+            val nested = build("nested", parent = mockk())
+            every { nested.gradle.owner } returns mockk<RootBuildState>()
+
+            nested.gradle.isBuildTreeRoot() shouldBe true
+        }
+
+        test("is no included build") {
             val library = build("library", parent = mockk())
+            every { library.gradle.owner } returns mockk<BuildState>()
 
-            shouldNotThrowAny { check.execute(library.settings) }
+            library.gradle.isBuildTreeRoot() shouldBe false
         }
 
-        test("fails without the settings plugin, naming its settings directory") {
-            val check = checkOf(build("root", TRUST_RULE_XML))
-            val library = build("library", parent = mockk(), appliesPlugin = false)
-            every { library.settings.rootDir } returns File(library.settings.settingsDir, "relocated")
+        test("falls back to the parent outside Gradle's own types") {
+            val gradle = mockk<Gradle>()
+            every { gradle.parent } returns mockk()
 
-            val failure = shouldThrow<GradleException> { check.execute(library.settings) }
+            gradle.isBuildTreeRoot() shouldBe false
+        }
+    }
 
-            failure.message.orEmpty() shouldContain "does not apply the Kreate"
-            failure.message.orEmpty() shouldContain library.settings.settingsDir.path
-            failure.message.orEmpty() shouldNotContain "relocated"
-            failure.message.orEmpty() shouldContain SETTINGS_PLUGIN_ID
+    context("a build that protects itself") {
+
+        test("applies this very settings plugin") {
+            val library = build("library", parent = mockk())
+            library.appliedPlugins[SETTINGS_PLUGIN_ID] = KreateSettingsPlugin()
+
+            library.settings.appliesProtectingPlugin() shouldBe true
         }
 
-        test("fails without plugin repositories of its own, naming its settings directory") {
-            val check = checkOf(build("root", TRUST_RULE_XML))
-            val library = build("library", parent = mockk(), declaresPluginRepositories = false)
-            every { library.settings.rootDir } returns File(library.settings.settingsDir, "relocated")
+        test("does not when it applies no settings plugin of that id") {
+            build("library", parent = mockk()).settings.appliesProtectingPlugin() shouldBe false
+        }
 
-            val failure = shouldThrow<GradleException> { check.execute(library.settings) }
+        test("does not when another plugin claims the id") {
+            val library = build("library", parent = mockk())
+            library.appliedPlugins[SETTINGS_PLUGIN_ID] = Plugin<Settings> { }
 
-            failure.message.orEmpty() shouldContain "declares no plugin repositories"
-            failure.message.orEmpty() shouldContain library.settings.settingsDir.path
-            failure.message.orEmpty() shouldNotContain "relocated"
-            failure.message.orEmpty() shouldContain "gradlePluginPortal()"
+            library.settings.appliesProtectingPlugin() shouldBe false
+        }
+
+        test("needs Kreate 5.7.0 or later") {
+            isProtectingVersion("5.7.0") shouldBe true
+            isProtectingVersion("5.7.0-local-SNAPSHOT") shouldBe true
+            isProtectingVersion("5.7.1") shouldBe true
+            isProtectingVersion("5.10.0") shouldBe true
+            isProtectingVersion("6") shouldBe true
+            isProtectingVersion("5.6.3") shouldBe false
+            isProtectingVersion("5.7") shouldBe true
+            isProtectingVersion("4.9.9") shouldBe false
+            isProtectingVersion("snapshot") shouldBe false
         }
     }
 
     context("the plugin repositories of a build") {
 
         test("have to be declared when its metadata admits local builds") {
-            val root = build("root", TRUST_RULE_XML, declaresPluginRepositories = false)
+            val root = build("root", TRUST_RULE_XML)
+            every { root.pluginRepositories.isEmpty() } returns true
 
             val failure = shouldThrow<GradleException> { root.settings.requirePluginRepositories() }
 
@@ -172,12 +215,14 @@ class CompositeAdoptionTest : FunSpec({
 
         test("pass when declared") {
             val root = build("root", TRUST_RULE_XML)
+            every { root.pluginRepositories.isEmpty() } returns false
 
             shouldNotThrowAny { root.settings.requirePluginRepositories() }
         }
 
         test("may stay implicit when its metadata does not admit local builds") {
-            val root = build("root", declaresPluginRepositories = false)
+            val root = build("root")
+            every { root.pluginRepositories.isEmpty() } returns true
 
             shouldNotThrowAny { root.settings.requirePluginRepositories() }
         }

@@ -54,6 +54,7 @@ import org.gradle.api.initialization.resolve.RepositoriesMode
 import org.gradle.api.internal.GradleInternal
 import org.gradle.api.internal.StartParameterInternal
 import org.gradle.api.provider.ProviderFactory
+import org.gradle.internal.build.RootBuildState
 import org.gradle.testfixtures.ProjectBuilder
 import java.io.File
 
@@ -274,6 +275,27 @@ class KreateSettingsPluginTest : FunSpec({
 
             failure.message.orEmpty() shouldContain "refuses to build in CI, detected by CI"
             failure.message.orEmpty() shouldContain "admits local builds"
+        }
+
+        test("fails in CI while the metadata admits local builds of a build a GradleBuild task runs") {
+            val directory = workspace.freshDirectory("settings")
+            verificationMetadata(directory, TRUST_RULE_XML)
+            val providers = fakeProviders(environment = mapOf("GITHUB_ACTIONS" to "true"))
+            val fake = applied(extension(), providers, settingsDirectory = directory, parent = rootBuild())
+            every { fake.gradle.owner } returns mockk<RootBuildState>()
+
+            val failure = shouldThrow<GradleException> { fake.evaluate() }
+
+            failure.message.orEmpty() shouldContain "refuses to build in CI, detected by GITHUB_ACTIONS"
+        }
+
+        test("leaves the CI refusal to the root build when this is an included build") {
+            val directory = workspace.freshDirectory("settings")
+            verificationMetadata(directory, TRUST_RULE_XML)
+            val providers = fakeProviders(environment = mapOf("GITHUB_ACTIONS" to "true"))
+            val fake = applied(extension(), providers, settingsDirectory = directory, parent = rootBuild())
+
+            shouldNotThrowAny { fake.evaluate() }
         }
 
         test("lets a CI job regenerate the metadata, which keeps the rule") {

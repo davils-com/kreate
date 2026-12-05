@@ -15,8 +15,12 @@
  */
 package com.davils.kreate.settings.local
 
+import com.davils.kreate.settings.FakeSettings
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
+import io.mockk.every
+import io.mockk.mockk
+import org.gradle.api.plugins.ExtensionAware
 
 class LocalRepositoryRegistryTest : FunSpec({
 
@@ -32,5 +36,24 @@ class LocalRepositoryRegistryTest : FunSpec({
         LocalRepositoryRegistry.register(Any())
 
         LocalRepositoryRegistry.isDeclared(Any()) shouldBe false
+    }
+
+    test("knows a repository marked by another copy of the registry") {
+        val extensions = FakeSettings.fakeExtensions()
+        val declared = mockk<ExtensionAware>()
+        every { declared.extensions } returns extensions
+        val seenElsewhere = mockk<ExtensionAware>()
+        every { seenElsewhere.extensions } returns extensions
+
+        LocalRepositoryRegistry.register(declared)
+
+        LocalRepositoryRegistry.isDeclared(seenElsewhere) shouldBe true
+    }
+
+    test("does not know an unmarked repository") {
+        val repository = mockk<ExtensionAware>()
+        every { repository.extensions } returns FakeSettings.fakeExtensions()
+
+        LocalRepositoryRegistry.isDeclared(repository) shouldBe false
     }
 })

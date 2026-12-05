@@ -28,27 +28,55 @@ import org.gradle.internal.event.ListenerManager
 import org.gradle.internal.service.ServiceLookupException
 import org.gradle.internal.service.UnknownServiceException
 import org.gradle.internal.service.scopes.Scope
+import java.io.File
 import java.lang.reflect.InaccessibleObjectException
+import java.util.Collections
+import java.util.IdentityHashMap
 
 private const val PARENT_FIELD: String = "parent"
 
 private const val SCOPE_FIELD: String = "scope"
 
+private const val WATCHED_PROPERTY: String = "kreate.settings.watched"
+
 internal class BuildTreeWatch(
     private val registry: BuildStateRegistry,
     private val treeListeners: ListenerManager
 ) {
-    fun eachBuild(check: Action<Settings>) {
-        registry.visitBuilds { build -> watch(build, check) }
-        treeListeners.addListener(BuildAddedListener { build -> watch(build, check) })
+    private val seen: MutableSet<BuildState> = Collections.synchronizedSet(Collections.newSetFromMap(IdentityHashMap()))
+
+    val rootDirectory: File get() = registry.rootBuild.buildRootDir
+
+    fun start(rules: CompositeRules) {
+        val root = registry.rootBuild.mutableModel
+        val extras = root.extensions.extraProperties
+        synchronized(extras) {
+            if (extras.has(WATCHED_PROPERTY)) return
+            extras.set(WATCHED_PROPERTY, true)
+        }
+
+        registry.visitBuilds { build -> watch(build, rules) }
+        treeListeners.addListener(BuildAddedListener { build -> watch(build, rules) })
+        root.projectsLoaded(Action<Gradle> { requireComplete() })
     }
 
-    private fun watch(build: BuildState, check: Action<Settings>) {
+    fun requireComplete() {
+        val unseen = mutableListOf<File>()
+        registry.visitBuilds { build ->
+            val isUnseen = build !is RootBuildState && build !in seen
+            if (isUnseen) unseen.add(build.buildRootDir)
+        }
+        if (unseen.isNotEmpty()) throw unwatchedBuildsFailure(unseen)
+    }
+
+    private fun watch(build: BuildState, rules: CompositeRules) {
         if (build is RootBuildState) return
 
+        seen.add(build)
         val model = build.mutableModel
-        if (build.isProjectsLoaded) return check.execute(model.settings)
-        model.settingsEvaluated(check)
+        if (build.isProjectsLoaded) return rules.checkConfigured(model.settings)
+        model.beforeSettings(Action<Settings> { rules.protect(this) })
+        model.settingsEvaluated(Action<Settings> { rules.check(this) })
     }
 
     companion object {

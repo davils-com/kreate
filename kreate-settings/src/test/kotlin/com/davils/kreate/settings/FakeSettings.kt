@@ -20,6 +20,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import org.gradle.api.Action
+import org.gradle.api.Plugin
 import org.gradle.api.artifacts.dsl.RepositoryHandler
 import org.gradle.api.artifacts.repositories.ArtifactRepository
 import org.gradle.api.artifacts.verification.DependencyVerificationMode
@@ -33,9 +34,11 @@ import org.gradle.api.internal.StartParameterInternal
 import org.gradle.api.invocation.GradleLifecycle
 import org.gradle.api.plugins.ExtensionContainer
 import org.gradle.api.plugins.ExtraPropertiesExtension
-import org.gradle.api.plugins.PluginManager
+import org.gradle.api.plugins.PluginContainer
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.ProviderFactory
+import org.gradle.internal.build.BuildState
+import org.gradle.internal.build.RootBuildState
 import org.gradle.internal.service.ServiceRegistry
 import org.gradle.plugin.management.PluginManagementSpec
 import org.gradle.testfixtures.ProjectBuilder
@@ -69,7 +72,7 @@ internal class FakeSettings(
 
     val gradle: GradleInternal = mockk()
 
-    val appliedPlugins: MutableSet<String> = mutableSetOf()
+    val appliedPlugins: MutableMap<String, Plugin<*>> = mutableMapOf()
 
     private val evaluated = slot<Action<in Settings>>()
 
@@ -89,9 +92,12 @@ internal class FakeSettings(
         every { gradle.startParameter } returns startParameter
         every { gradle.services } answers { treeServices }
 
-        val pluginManager = mockk<PluginManager>()
-        every { pluginManager.hasPlugin(any()) } answers { firstArg<String>() in appliedPlugins }
-        every { settings.pluginManager } returns pluginManager
+        val owner: BuildState = parent?.let { mockk<BuildState>() } ?: mockk<RootBuildState>()
+        every { gradle.owner } returns owner
+
+        val pluginContainer = mockk<PluginContainer>()
+        every { pluginContainer.findPlugin(any<String>()) } answers { appliedPlugins[firstArg()] }
+        every { settings.plugins } returns pluginContainer
 
         val mode = mockk<Property<RepositoriesMode>>()
         every { mode.get() } returns repositoriesMode

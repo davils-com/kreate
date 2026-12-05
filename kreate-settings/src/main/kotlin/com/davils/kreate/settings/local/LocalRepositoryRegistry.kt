@@ -16,6 +16,8 @@
 package com.davils.kreate.settings.local
 
 import com.davils.kreate.settings.InternalKreateApi
+import org.gradle.api.plugins.ExtensionAware
+import org.gradle.api.plugins.ExtraPropertiesExtension
 import java.util.Collections
 import java.util.WeakHashMap
 
@@ -26,12 +28,15 @@ import java.util.WeakHashMap
  * [LOCAL_VERSION_SUFFIX]. Only the exact objects recorded here are exempt, so a repository that
  * merely points at the same directory is not: Gradle's repositories compare by identity. The record
  * holds the repositories weakly and is shared by both plugins, which see the same class when the
- * settings plugin is applied.
+ * settings plugin is applied. The repository itself carries a mark as well, so that a copy of
+ * Kreate loaded by another build of the composite, which protects that build, recognises it too.
  *
  * @since 5.7.0
  */
 @InternalKreateApi
 public object LocalRepositoryRegistry {
+    private const val MARK: String = "com.davils.kreate.localRepository"
+
     private val declared: MutableSet<Any> = Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
 
     /**
@@ -42,6 +47,7 @@ public object LocalRepositoryRegistry {
      */
     public fun register(repository: Any) {
         declared.add(repository)
+        extrasOf(repository)?.set(MARK, true)
     }
 
     /**
@@ -51,5 +57,11 @@ public object LocalRepositoryRegistry {
      * @return `true` only for the very object Kreate declared.
      * @since 5.7.0
      */
-    public fun isDeclared(repository: Any): Boolean = repository in declared
+    public fun isDeclared(repository: Any): Boolean {
+        if (repository in declared) return true
+        return extrasOf(repository)?.has(MARK) == true
+    }
+
+    private fun extrasOf(repository: Any): ExtraPropertiesExtension? =
+        (repository as? ExtensionAware)?.extensions?.extraProperties
 }

@@ -21,6 +21,7 @@ import com.davils.kreate.settings.local.LocalRepositoryRoute
 import com.davils.kreate.settings.local.LocalTrustRuleState
 import com.davils.kreate.settings.local.VERIFICATION_METADATA_PATH
 import com.davils.kreate.settings.local.localTrustRuleStateOf
+import com.davils.kreate.settings.wiring.CompositeRules
 import com.davils.kreate.settings.wiring.DeactivateLockingAction
 import com.davils.kreate.settings.wiring.LocalCiGuardAction
 import com.davils.kreate.settings.wiring.LocalModeState
@@ -30,6 +31,7 @@ import com.davils.kreate.settings.wiring.announceLocalMode
 import com.davils.kreate.settings.wiring.excludeLocalVersions
 import com.davils.kreate.settings.wiring.governComposite
 import com.davils.kreate.settings.wiring.governsLocalBuilds
+import com.davils.kreate.settings.wiring.isBuildTreeRoot
 import com.davils.kreate.settings.wiring.requirePluginRepositories
 import com.davils.kreate.settings.wiring.rootBuild
 import com.davils.kreate.settings.wiring.shareWorkspaceMembers
@@ -95,9 +97,11 @@ private const val EXTENSION_NAME: String = "kreateSettings"
  *
  * ### A composite is governed by its root
  *
- * When the verification metadata of the root build admits local builds, every other build of the
- * composite has to apply this plugin and declare its plugin repositories. Each one is checked once
- * its settings script has been evaluated, before Gradle loads its projects.
+ * When the verification metadata of the root build admits local builds, this plugin protects every
+ * other build of the composite itself, whether that build applies it or not: before Gradle runs the
+ * settings script of a build, it excludes local versions from the repositories of that script, of
+ * its plugins, of its dependency resolution and of its projects, and in CI it refuses any local
+ * version those projects resolve. Each build then has to declare its plugin repositories.
  *
  * @since 3.2.0
  */
@@ -119,7 +123,7 @@ public class KreateSettingsPlugin : Plugin<Settings> {
         val state = LocalModeState(settings, extension)
         extension.state = state
         settings.excludeLocalVersions()
-        settings.governComposite()
+        settings.governComposite(CompositeRules { state.inputs.ciVariable })
 
         settings.gradle.settingsEvaluated {
             settings.refuseTrustRuleInCi(state)
@@ -132,7 +136,7 @@ public class KreateSettingsPlugin : Plugin<Settings> {
 }
 
 private fun Settings.refuseTrustRuleInCi(state: LocalModeState) {
-    val isRootBuild = gradle.parent == null
+    val isRootBuild = gradle.isBuildTreeRoot()
     val ciVariable = state.inputs.ciVariable
     if (!isRootBuild || ciVariable == null || startParameter.writesVerificationMetadata()) return
     if (!governsLocalBuilds()) return
@@ -185,7 +189,7 @@ private fun Settings.refuseStateWrites(mode: LocalMode.Active) {
 private fun StartParameter.writesVerificationMetadata(): Boolean = writeDependencyVerifications.isNotEmpty()
 
 private fun Settings.requireTrustRule() {
-    val isRootBuild = gradle.parent == null
+    val isRootBuild = gradle.isBuildTreeRoot()
     if (!isRootBuild) return
 
     val isVerifying = startParameter.dependencyVerificationMode != DependencyVerificationMode.OFF

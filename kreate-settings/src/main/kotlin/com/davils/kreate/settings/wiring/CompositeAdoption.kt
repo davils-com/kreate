@@ -15,24 +15,36 @@
  */
 package com.davils.kreate.settings.wiring
 
+import com.davils.kreate.settings.KreateSettingsPlugin
 import com.davils.kreate.settings.local.LocalTrustRuleState
 import com.davils.kreate.settings.local.SETTINGS_PLUGIN_ID
 import com.davils.kreate.settings.local.VERIFICATION_METADATA_PATH
 import com.davils.kreate.settings.local.escapedForMessage
 import com.davils.kreate.settings.local.localTrustRuleStateOf
-import org.gradle.api.Action
 import org.gradle.api.GradleException
 import org.gradle.api.initialization.Settings
+import org.gradle.api.internal.GradleInternal
 import org.gradle.api.invocation.Gradle
+import org.gradle.internal.build.RootBuildState
 import java.io.File
+
+private const val LIST_SEPARATOR: String = "\n    "
+
+private const val VERSION_SEPARATOR: Char = '.'
+
+private val PROTECTING_VERSION: List<Int> = listOf(5, 7, 0)
+
+private val LEADING_DIGITS: Regex = Regex("^[0-9]+")
 
 private val UNGOVERNED_STATES: Set<LocalTrustRuleState> =
     setOf(LocalTrustRuleState.NO_METADATA, LocalTrustRuleState.MISSING)
 
-internal fun Settings.governsLocalBuilds(): Boolean {
-    val metadata = File(settingsDir, VERIFICATION_METADATA_PATH)
+internal fun governsLocalBuilds(directory: File): Boolean {
+    val metadata = File(directory, VERIFICATION_METADATA_PATH)
     return localTrustRuleStateOf(metadata) !in UNGOVERNED_STATES
 }
+
+internal fun Settings.governsLocalBuilds(): Boolean = governsLocalBuilds(settingsDir)
 
 internal fun Settings.requirePluginRepositories() {
     val declaresRepositories = pluginManagement.repositories.isNotEmpty()
@@ -40,20 +52,43 @@ internal fun Settings.requirePluginRepositories() {
     throw missingRepositoriesFailure(settingsDir)
 }
 
-internal fun Settings.governComposite(watchOf: (Gradle) -> BuildTreeWatch? = BuildTreeWatch::forBuild) {
-    val isRootBuild = gradle.parent == null
-    if (!isRootBuild || !governsLocalBuilds()) return
+internal fun Settings.governComposite(
+    rules: CompositeRules,
+    watchOf: (Gradle) -> BuildTreeWatch? = BuildTreeWatch::forBuild
+) {
+    val isRoot = gradle.isBuildTreeRoot()
+    val watch = watchOf(gradle)
+    val rootDirectory = settingsDir.takeIf { isRoot } ?: watch?.rootDirectory ?: return
+    if (!governsLocalBuilds(rootDirectory)) return
 
-    val watch = watchOf(gradle) ?: throw unwatchableCompositeFailure(settingsDir)
-    watch.eachBuild(Action<Settings> { requireAdopted() })
+    val active = watch ?: throw unwatchableCompositeFailure(rootDirectory)
+    active.start(rules)
 }
 
-internal fun Settings.requireAdopted() {
-    if (!pluginManager.hasPlugin(SETTINGS_PLUGIN_ID)) throw missingPluginFailure(settingsDir)
-    if (pluginManagement.repositories.isEmpty()) throw missingRepositoriesFailure(settingsDir)
+internal fun Gradle.isBuildTreeRoot(): Boolean {
+    val owner = (this as? GradleInternal)?.owner ?: return parent == null
+    return owner is RootBuildState
 }
 
-private fun missingRepositoriesFailure(build: File): GradleException = GradleException(
+internal fun Settings.appliesProtectingPlugin(): Boolean {
+    val plugin = plugins.findPlugin(SETTINGS_PLUGIN_ID) ?: return false
+    val type = plugin.javaClass
+    if (type == KreateSettingsPlugin::class.java) return true
+    if (type.name != KreateSettingsPlugin::class.java.name) return false
+
+    val version = type.`package`?.implementationVersion ?: return false
+    return isProtectingVersion(version)
+}
+
+internal fun isProtectingVersion(version: String): Boolean {
+    val parts = version.split(VERSION_SEPARATOR).take(PROTECTING_VERSION.size)
+    val numbers = parts.map { part -> LEADING_DIGITS.find(part)?.value?.toIntOrNull() ?: 0 }
+    val padded = numbers + List(PROTECTING_VERSION.size - numbers.size) { 0 }
+    val difference = padded.zip(PROTECTING_VERSION).firstOrNull { (found, needed) -> found != needed }
+    return difference == null || difference.first > difference.second
+}
+
+internal fun missingRepositoriesFailure(build: File): GradleException = GradleException(
     """
         |${escapedForMessage(build.path)} belongs to a build whose verification metadata admits local
         |builds, but its settings script declares no plugin repositories.
@@ -70,13 +105,15 @@ private fun missingRepositoriesFailure(build: File): GradleException = GradleExc
     """.trimMargin()
 )
 
-private fun missingPluginFailure(build: File): GradleException = GradleException(
+internal fun unprotectedBuildFailure(build: File): GradleException = GradleException(
     """
-        |This build admits local builds, but the build in ${escapedForMessage(build.path)}, which
-        |belongs to its composite, does not apply the Kreate settings plugin.
+        |This build admits local builds, but the build in ${escapedForMessage(build.path)}, which it
+        |names in pluginManagement { includeBuild() }, was configured before Kreate could protect it
+        |and does not apply the Kreate settings plugin 5.7.0 or later itself.
         |
-        |Without it, its repositories can serve a version ending in -local-SNAPSHOT and nothing
-        |refuses one in CI. Add to its settings script, creating it if it is missing:
+        |Gradle configures such a build while it resolves the settings plugins of the root, so its
+        |repositories could have served a version ending in -local-SNAPSHOT. Add to its settings
+        |script, creating it if it is missing:
         |
         |    plugins {
         |        id("$SETTINGS_PLUGIN_ID")
@@ -84,11 +121,27 @@ private fun missingPluginFailure(build: File): GradleException = GradleException
     """.trimMargin()
 )
 
+internal fun unwatchedBuildsFailure(builds: List<File>): GradleException {
+    val listed = builds.map { build -> escapedForMessage(build.path) }
+    return GradleException(
+        """
+            |This build admits local builds, but Kreate was not told by Gradle that these builds were
+            |added to it, so it could not protect them before they were configured:
+            |
+            |    ${listed.joinToString(LIST_SEPARATOR)}
+            |
+            |This Gradle version no longer reports added builds the way this Kreate release expects.
+            |Use a Gradle version it supports, or remove the trust rule for local builds from
+            |gradle/verification-metadata.xml.
+        """.trimMargin()
+    )
+}
+
 private fun unwatchableCompositeFailure(build: File): GradleException = GradleException(
     """
         |${escapedForMessage(build.path)} admits local builds, but Kreate cannot reach the build
-        |registry of this Gradle version, so it cannot refuse an included build, a plugin build or a
-        |buildSrc that lacks the Kreate settings plugin before it is configured.
+        |registry of this Gradle version, so it cannot protect the other builds of the composite
+        |before Gradle configures them.
         |
         |Use a Gradle version this Kreate release supports, or remove the trust rule for local builds
         |from gradle/verification-metadata.xml.

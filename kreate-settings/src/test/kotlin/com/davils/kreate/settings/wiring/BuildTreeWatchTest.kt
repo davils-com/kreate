@@ -15,17 +15,24 @@
  */
 package com.davils.kreate.settings.wiring
 
+import com.davils.kreate.settings.FakeSettings
+import io.kotest.assertions.throwables.shouldNotThrowAny
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldBeNull
 import io.kotest.matchers.nulls.shouldNotBeNull
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import org.gradle.api.Action
+import org.gradle.api.GradleException
 import org.gradle.api.initialization.Settings
 import org.gradle.api.internal.GradleInternal
 import org.gradle.api.internal.SettingsInternal
+import org.gradle.api.invocation.Gradle
 import org.gradle.internal.build.BuildAddedListener
 import org.gradle.internal.build.BuildState
 import org.gradle.internal.build.BuildStateRegistry
@@ -37,6 +44,7 @@ import org.gradle.internal.service.ServiceRegistry
 import org.gradle.internal.service.UnknownServiceException
 import org.gradle.internal.service.scopes.Scope
 import org.gradle.testfixtures.ProjectBuilder
+import java.io.File
 import java.lang.reflect.InaccessibleObjectException
 import java.util.function.Consumer
 
@@ -45,6 +53,7 @@ class BuildTreeWatchTest : FunSpec({
     fun buildOf(isLoaded: Boolean): Pair<BuildState, GradleInternal> {
         val model = mockk<GradleInternal>(relaxed = true)
         val build = mockk<BuildState>()
+        every { build.buildRootDir } returns File("build")
         every { build.isProjectsLoaded } returns isLoaded
         every { build.mutableModel } returns model
         return build to model
@@ -72,37 +81,83 @@ class BuildTreeWatchTest : FunSpec({
         val (loaded, loadedModel) = buildOf(isLoaded = true)
         val (pending, pendingModel) = buildOf(isLoaded = false)
         val (added, addedModel) = buildOf(isLoaded = false)
+        val (missed, _) = buildOf(isLoaded = false)
+        every { missed.buildRootDir } returns File("missed-build")
+        val rootModel = mockk<GradleInternal>()
+        every { rootModel.extensions } returns FakeSettings.fakeExtensions()
+        val projectsLoaded = slot<Action<Gradle>>()
+        every { rootModel.projectsLoaded(capture(projectsLoaded)) } returns Unit
         val root = mockk<RootBuildState>()
+        every { root.mutableModel } returns rootModel
+        every { root.buildRootDir } returns File("root-build")
         val loadedSettings = mockk<SettingsInternal>()
         every { loadedModel.settings } returns loadedSettings
+        val known = mutableListOf<BuildState>(root, loaded, pending)
         val registry = mockk<BuildStateRegistry>()
+        every { registry.rootBuild } returns root
         every { registry.visitBuilds(any()) } answers {
             val visitor = firstArg<Consumer<BuildState>>()
-            listOf(root, loaded, pending).forEach(visitor::accept)
+            known.toList().forEach(visitor::accept)
         }
         val listeners = mockk<ListenerManager>()
         val listener = slot<Any>()
         every { listeners.addListener(capture(listener)) } returns Unit
-        val check = mockk<Action<Settings>>(relaxed = true)
+        val rules = mockk<CompositeRules>(relaxed = true)
+        val watch = BuildTreeWatch(registry, listeners)
 
-        BuildTreeWatch(registry, listeners).eachBuild(check)
+        watch.start(rules)
 
-        test("checks a build whose settings were evaluated before the watch began at once") {
-            verify { check.execute(loadedSettings) }
+        test("knows the directory of the root build") {
+            watch.rootDirectory shouldBe File("root-build")
         }
 
-        test("checks a known build once its settings are evaluated") {
-            verify { pendingModel.settingsEvaluated(check) }
+        test("checks a build Gradle configured before the watch began at once") {
+            verify { rules.checkConfigured(loadedSettings) }
         }
 
-        test("checks a build added later once its settings are evaluated") {
+        test("protects a known build before its settings script runs and checks it afterwards") {
+            val before = slot<Action<Settings>>()
+            val after = slot<Action<Settings>>()
+            verify { pendingModel.beforeSettings(capture(before)) }
+            verify { pendingModel.settingsEvaluated(capture(after)) }
+            val settings = mockk<Settings>()
+
+            before.captured.execute(settings)
+            after.captured.execute(settings)
+
+            verify { rules.protect(settings) }
+            verify { rules.check(settings) }
+        }
+
+        test("protects and checks a build added later") {
+            known.add(added)
             (listener.captured as BuildAddedListener).buildAdded(added)
 
-            verify { addedModel.settingsEvaluated(check) }
+            verify { addedModel.beforeSettings(any<Action<Settings>>()) }
+            verify { addedModel.settingsEvaluated(any<Action<Settings>>()) }
         }
 
         test("leaves the root build to its own plugin") {
-            verify(exactly = 0) { root.mutableModel }
+            verify(exactly = 0) { rules.checkConfigured(match { it !== loadedSettings }) }
+        }
+
+        test("starts only once per build tree") {
+            watch.start(rules)
+            BuildTreeWatch(registry, listeners).start(rules)
+
+            verify(exactly = 1) { listeners.addListener(any()) }
+        }
+
+        test("passes its self-test while it has seen every build") {
+            shouldNotThrowAny { projectsLoaded.captured.execute(rootModel) }
+        }
+
+        test("fails its self-test when Gradle added a build it was not told about") {
+            known.add(missed)
+
+            val failure = shouldThrow<GradleException> { watch.requireComplete() }
+
+            failure.message.orEmpty() shouldContain "missed-build"
         }
     }
 
