@@ -17,29 +17,17 @@
 package com.davils.kreate.local.wiring
 
 import com.davils.kreate.settings.local.LOCAL_VERSION_PATTERN
+import com.davils.kreate.settings.local.LocalRepositoryRegistry
 import org.gradle.api.Action
 import org.gradle.api.artifacts.repositories.ArtifactRepository
-import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 import org.gradle.api.artifacts.repositories.RepositoryContentDescriptor
-import java.io.File
 
 private const val ANY: String = ".*"
 
-private const val FILE_SCHEME: String = "file"
-
-internal class ProjectRepositoryExclusion(private val localRepositoryPath: String) : Action<ArtifactRepository> {
+internal class ProjectRepositoryExclusion : Action<ArtifactRepository> {
     override fun execute(repository: ArtifactRepository) {
-        if (isLocalRepository(repository)) return
+        if (LocalRepositoryRegistry.isDeclared(repository)) return
         repository.content(LOCAL_VERSIONS_EXCLUDED)
-    }
-
-    private fun isLocalRepository(repository: ArtifactRepository): Boolean {
-        val maven = repository as? MavenArtifactRepository ?: return false
-        val address = maven.url
-        if (address.scheme != FILE_SCHEME) return false
-
-        val location = File(address).absoluteFile
-        return location == File(localRepositoryPath).absoluteFile
     }
 
     private companion object {

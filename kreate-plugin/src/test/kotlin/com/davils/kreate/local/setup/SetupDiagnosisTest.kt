@@ -27,6 +27,8 @@ class SetupDiagnosisTest : FunSpec({
     val complete = SetupFacts(
         kreateVersion = "5.7.0",
         route = "SETTINGS",
+        rootSettingsName = "settings.gradle.kts",
+        buildLogicSettingsName = "build-logic/settings.gradle.kts",
         buildLogicSettings = "plugins { id(\"com.davils.kreate.settings\") }\n" +
             "exclusiveContent { forRepositories(kreateSettings.localRepository(this)) }",
         trustProblems = emptyList(),
@@ -68,6 +70,30 @@ class SetupDiagnosisTest : FunSpec({
         gap.subject shouldContain "build-logic/settings.gradle.kts"
     }
 
+    test("names the Groovy settings scripts a build uses") {
+        val groovy = complete.copy(
+            route = null,
+            rootSettingsName = "settings.gradle",
+            buildLogicSettingsName = "build-logic/settings.gradle",
+            buildLogicSettings = "plugins { id 'com.davils.kreate.settings' }"
+        )
+
+        val gaps = gapsOf(groovy)
+
+        gaps.first().subject shouldContain "applied in settings.gradle"
+        gaps.last().subject shouldContain "exclusiveContent block of build-logic/settings.gradle"
+    }
+
+    test("recognises the local repository in a Groovy build-logic settings script") {
+        val groovy = complete.copy(
+            buildLogicSettingsName = "build-logic/settings.gradle",
+            buildLogicSettings = "plugins { id 'com.davils.kreate.settings' }\n" +
+                "exclusiveContent { forRepositories(kreateSettings.localRepository(delegate)) }"
+        )
+
+        gapsOf(groovy) shouldBe emptyList()
+    }
+
     test("needs nothing from a build without verification metadata") {
         gapsOf(complete.copy(trustProblems = null)) shouldBe emptyList()
     }
@@ -78,7 +104,7 @@ class SetupDiagnosisTest : FunSpec({
 
         val gap = gapsOf(complete.copy(trustProblems = problems)).single()
 
-        gap.fix.orEmpty() shouldContain "The trust rule for local builds is missing."
+        gap.fix.orEmpty() shouldContain "the trust rule for local builds is missing."
         gap.fix.orEmpty() shouldContain "com.davils:kaml:1.0.0-local-SNAPSHOT"
     }
 

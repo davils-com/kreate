@@ -18,6 +18,7 @@ package com.davils.kreate.local.task
 
 import com.davils.kreate.local.LocalWorkflowTaskNames
 import com.davils.kreate.settings.local.LocalLibrary
+import com.davils.kreate.settings.local.groupDirectory
 import com.davils.kreate.settings.local.moduleDirectory
 import com.davils.kreate.settings.local.readLocalWorkspace
 import com.davils.kreate.settings.local.snapshotDirectories
@@ -100,7 +101,9 @@ internal abstract class LocalClean : KreateTask(
         val groups = records
             .flatMap { library -> library.modules.map { module -> module.group } }
             .distinct()
-        val directories = groups.flatMap { group -> snapshotDirectories(repository, group) }
+        val root = repository.canonicalFile
+        val sweepable = groups.filter { group -> isInside(groupDirectory(repository, group), root) }
+        val directories = sweepable.flatMap { group -> snapshotDirectories(repository, group) }
 
         return deleteExisting(directories, repository)
     }
@@ -134,7 +137,7 @@ internal abstract class LocalClean : KreateTask(
     }
 
     private fun isPrunable(directory: File, stop: File): Boolean {
-        val isInsideRepository = directory != stop && directory.startsWith(stop)
+        val isInsideRepository = isInside(directory, stop.canonicalFile)
         if (!isInsideRepository) return false
 
         val remaining = directory.listFiles().orEmpty()

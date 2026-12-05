@@ -21,11 +21,13 @@ import com.davils.kreate.local.setup.SetupCheck
 import com.davils.kreate.local.setup.SetupFacts
 import com.davils.kreate.local.setup.SwitchOffSource
 import com.davils.kreate.local.setup.diagnoseSetup
+import com.davils.kreate.local.verification.TrustCheckContext
 import com.davils.kreate.local.verification.TrustProblem
 import com.davils.kreate.local.verification.auditVerificationMetadata
 import com.davils.kreate.settings.local.LOCAL_VERSION_SUFFIX
 import com.davils.kreate.settings.local.LocalLibrary
 import com.davils.kreate.settings.local.LocalWorkspace
+import com.davils.kreate.settings.local.escapedForMessage
 import com.davils.kreate.settings.local.missingArtifacts
 import com.davils.kreate.settings.local.publishedAtInstant
 import com.davils.kreate.settings.local.readLocalWorkspace
@@ -62,7 +64,19 @@ internal abstract class LocalStatus : KreateTask(
     public abstract val repositoryRoute: Property<String>
 
     @get:Internal
+    public abstract val rootSettingsName: Property<String>
+
+    @get:Internal
     public abstract val buildLogicSettings: RegularFileProperty
+
+    @get:Internal
+    public abstract val buildLogicGroovySettings: RegularFileProperty
+
+    @get:Internal
+    public abstract val signingKeyFingerprint: Property<String>
+
+    @get:Internal
+    public abstract val committedVerificationMode: Property<String>
 
     @get:Internal
     public abstract val verificationMetadata: RegularFileProperty
@@ -90,9 +104,9 @@ internal abstract class LocalStatus : KreateTask(
 
         logger.warn("${stale.size} record(s) were written by a Kreate older than 5.7.0 and are not resolved:")
         stale.forEach { library ->
+            val repository = escapedForMessage(library.repository.toString())
             logger.warn(
-                "  ! ${library.library.padEnd(NAME_WIDTH)} ${library.version.padEnd(VERSION_WIDTH)} republish: " +
-                    "cd ${library.repository} && ./gradlew ${LocalWorkflowTaskNames.PUBLISH}"
+                "  ! ${columnsOf(library)} republish: cd $repository && ./gradlew ${LocalWorkflowTaskNames.PUBLISH}"
             )
         }
         logger.warn(
@@ -119,7 +133,7 @@ internal abstract class LocalStatus : KreateTask(
             logger.warn("")
             logger.warn(
                 "These coordinates are claimed by more than one library, and the later record " +
-                    "wins: ${duplicates.joinToString()}."
+                    "wins: ${duplicates.joinToString(transform = ::escapedForMessage)}."
             )
         }
 
@@ -152,22 +166,41 @@ internal abstract class LocalStatus : KreateTask(
         fix.lines().forEach { line -> logger.warn("       $line") }
     }
 
-    private fun setupFacts(): SetupFacts = SetupFacts(
-        kreateVersion = kreateVersion.get(),
-        route = repositoryRoute.orNull,
-        buildLogicSettings = textOrNull(buildLogicSettings.asFile.orNull),
-        trustProblems = trustProblemsOrNull(verificationMetadata.asFile.orNull),
-        localSwitchedOff = localSwitchedOff.orNull
-    )
+    private fun setupFacts(): SetupFacts {
+        val buildLogic = existingOrNull(buildLogicSettings) ?: existingOrNull(buildLogicGroovySettings)
+        return SetupFacts(
+            kreateVersion = kreateVersion.get(),
+            route = repositoryRoute.orNull,
+            rootSettingsName = rootSettingsName.get(),
+            buildLogicSettingsName = buildLogic?.let { file -> "$BUILD_LOGIC_DIRECTORY/${file.name}" },
+            buildLogicSettings = buildLogic?.readText(),
+            trustProblems = trustProblemsOrNull(existingOrNull(verificationMetadata)),
+            localSwitchedOff = localSwitchedOff.orNull
+        )
+    }
 
-    private fun textOrNull(file: File?): String? {
-        val readable = file?.takeIf { candidate -> candidate.isFile } ?: return null
-        return readable.readText()
+    private fun existingOrNull(property: RegularFileProperty): File? {
+        val file = property.asFile.orNull
+        return file?.takeIf { candidate -> candidate.isFile }
     }
 
     private fun trustProblemsOrNull(file: File?): List<TrustProblem>? {
-        val readable = file?.takeIf { candidate -> candidate.isFile } ?: return null
-        return auditVerificationMetadata(readable.readBytes())
+        val readable = file ?: return null
+        val context = TrustCheckContext(
+            settingsPluginApplied = repositoryRoute.isPresent,
+            localModeActive = true,
+            davilsKeyFingerprint = signingKeyFingerprint.get(),
+            committedVerificationMode = committedVerificationMode.orNull,
+            continuousIntegration = false,
+            effectiveVerificationMode = STRICT_MODE
+        )
+        return auditVerificationMetadata(readable.readBytes(), context)
+    }
+
+    private fun columnsOf(library: LocalLibrary): String {
+        val name = escapedForMessage(library.library).padEnd(NAME_WIDTH)
+        val version = escapedForMessage(library.version).padEnd(VERSION_WIDTH)
+        return "$name $version"
     }
 
     private fun reportMode() {
@@ -183,17 +216,17 @@ internal abstract class LocalStatus : KreateTask(
         val missing = missingArtifacts(repository, library)
         val marker = markerFor(missing)
 
-        logger.lifecycle(
-            "  $marker ${library.library.padEnd(NAME_WIDTH)} ${library.version.padEnd(VERSION_WIDTH)} " +
-                "${age(library.publishedAtInstant()).padEnd(AGE_WIDTH)} ${library.repository}"
-        )
-        logger.lifecycle("      ${library.modules.size} module(s), published by Kreate ${library.kreateVersion}")
+        val location = escapedForMessage(library.repository.toString())
+        val age = age(library.publishedAtInstant()).padEnd(AGE_WIDTH)
+        val publisher = escapedForMessage(library.kreateVersion)
+        logger.lifecycle("  $marker ${columnsOf(library)} $age $location")
+        logger.lifecycle("      ${library.modules.size} module(s), published by Kreate $publisher")
 
         if (missing.isNotEmpty()) {
             logger.warn(
                 "      ! ${missing.size} recorded coordinate(s) are not installed: " +
-                    "${missing.joinToString()}. Re-publish with " +
-                    "cd ${library.repository} && ./gradlew ${LocalWorkflowTaskNames.PUBLISH}"
+                    "${missing.joinToString(transform = ::escapedForMessage)}. Re-publish with " +
+                    "cd $location && ./gradlew ${LocalWorkflowTaskNames.PUBLISH}"
             )
         }
     }
@@ -229,5 +262,9 @@ internal abstract class LocalStatus : KreateTask(
         private const val VERSION_WIDTH: Int = 20
 
         private const val AGE_WIDTH: Int = 12
+
+        private const val BUILD_LOGIC_DIRECTORY: String = "build-logic"
+
+        private const val STRICT_MODE: String = "STRICT"
     }
 }

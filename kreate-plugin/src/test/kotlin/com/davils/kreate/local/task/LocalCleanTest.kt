@@ -156,6 +156,23 @@ class LocalCleanTest : FunSpec({
             log shouldContain "Removed 2 directories and 1 record(s)."
         }
 
+        test("never sweeps beyond the recorded groups, whatever a record claims") {
+            val state = workspace.freshDirectory("state")
+            val repository = workspace.freshDirectory("m2")
+            val modules = listOf(LocalModule(".", "core"), LocalModule(GROUP, "core"))
+            val traversing = library("core").copy(modules = modules)
+            writeLocalLibrary(state, traversing)
+            installed(repository, "core", VERSION)
+            val foreign = moduleDirectory(repository, LocalModule("org.other", "lib"), "2.0.0-SNAPSHOT")
+            foreign.mkdirs()
+            foreign.resolve("lib-2.0.0-SNAPSHOT.jar").writeText("")
+            val task = cleanTask(state, repository, true, false)
+
+            capturedLogOf { task.clean() }
+
+            foreign.shouldExist()
+        }
+
         test("keeps a state directory that still holds other files") {
             val state = workspace.freshDirectory("state")
             val repository = workspace.freshDirectory("m2")

@@ -20,6 +20,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import org.gradle.testkit.runner.TaskOutcome
 
 class LocalPublishFunctionalTest : FunSpec({
@@ -225,14 +226,17 @@ class LocalPublishFunctionalTest : FunSpec({
                 result.output shouldContain ":kreateLocalTrustCheck SKIPPED"
             }
 
-            test("fails verification metadata without the trust rule") {
+            test("fails verification metadata that trusts com.davils beyond the trust rule") {
                 val fixture = producer()
                 fixture.write(
                     "gradle/verification-metadata.xml",
                     """
                     <verification-metadata xmlns="https://schema.gradle.org/dependency-verification">
                        <configuration>
+                          <verify-metadata>true</verify-metadata>
+                          <verify-signatures>true</verify-signatures>
                           <trusted-artifacts>
+                             ${KreateBuildFixture.LOCAL_TRUST_RULE}
                              <trust group="com.davils" regex="false"/>
                           </trusted-artifacts>
                        </configuration>
@@ -242,8 +246,7 @@ class LocalPublishFunctionalTest : FunSpec({
 
                 val result = fixture.buildAndFail("kreateLocalTrustCheck", "--dependency-verification=off")
 
-                result.output shouldContain "The trust rule for local builds is missing."
-                result.output shouldContain "trusts com.davils artifacts beyond local builds"
+                result.output shouldContain "may match com.davils artifacts beyond local builds"
             }
         }
 
@@ -349,6 +352,47 @@ class LocalPublishFunctionalTest : FunSpec({
                 result.output shouldContain "Refusing to publish com.example:producer:1.4.0-local-SNAPSHOT"
                 result.output shouldContain "to the repository 'Shared'"
                 fixture.file("build/shared-registry").exists() shouldBe false
+            }
+
+            test("refuses to upload a local build to an Ivy repository") {
+                val fixture = producer(
+                    extraPlugins = listOf("""id("ivy-publish")"""),
+                    extra = """
+                        publishing {
+                            publications { create<IvyPublication>("ivy") { from(components["java"]) } }
+                            repositories {
+                                ivy {
+                                    name = "SharedIvy"
+                                    url = uri(layout.buildDirectory.dir("shared-ivy"))
+                                }
+                            }
+                        }
+                    """.trimIndent()
+                )
+
+                val result = fixture.buildAndFail(
+                    "publishIvyPublicationToSharedIvyRepository",
+                    "-Pkreate.local.publish=true"
+                )
+
+                result.output shouldContain "Refusing to publish com.example:producer:1.4.0-local-SNAPSHOT"
+                result.output shouldContain "'SharedIvy'"
+            }
+
+            test("refuses to upload a local build to the Gradle Plugin Portal") {
+                val fixture = producer(
+                    extra = """
+                        tasks.register("publishPlugins") {
+                            doLast { println("UPLOADED TO THE PORTAL") }
+                        }
+                    """.trimIndent()
+                )
+
+                val result = fixture.buildAndFail("publishPlugins", "-Pkreate.local.publish=true")
+
+                result.output shouldContain "Refusing to publish com.example:producer:1.4.0-local-SNAPSHOT"
+                result.output shouldContain "'Gradle Plugin Portal'"
+                result.output shouldNotContain "UPLOADED TO THE PORTAL"
             }
 
             test("refuses to write verification metadata that would record a local build") {

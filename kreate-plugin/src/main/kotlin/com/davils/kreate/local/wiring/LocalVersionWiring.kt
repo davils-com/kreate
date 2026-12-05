@@ -22,7 +22,7 @@ import com.davils.kreate.settings.local.LOCAL_PROPERTY
 import com.davils.kreate.settings.local.LocalVersionGuard
 import com.davils.kreate.settings.local.gatherLocalModeInputs
 import com.davils.kreate.settings.local.isActive
-import com.davils.kreate.settings.local.mavenLocalOf
+import com.davils.kreate.settings.local.isContinuousIntegrationValue
 import com.davils.kreate.settings.local.resolveLocalMode
 import org.gradle.api.Action
 import org.gradle.api.GradleException
@@ -30,10 +30,11 @@ import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
 import org.gradle.api.invocation.Gradle
 
-internal fun Project.guardLocalVersions(extension: KreateExtension) {
-    val localRepository = mavenLocalOf(providers)
-    repositories.configureEach(ProjectRepositoryExclusion(localRepository.absolutePath))
+internal fun Project.excludeLocalVersions() {
+    repositories.configureEach(ProjectRepositoryExclusion())
+}
 
+internal fun Project.guardLocalVersions(extension: KreateExtension) {
     val ciVariables = extension.local.ciEnvironmentVariables.get()
     val ciVariable = ciVariables.firstOrNull { variable -> isEnvironmentVariableSet(variable) }
     if (ciVariable != null) guardAgainstLocalVersionsInCi(ciVariable)
@@ -42,8 +43,8 @@ internal fun Project.guardLocalVersions(extension: KreateExtension) {
 }
 
 private fun Project.isEnvironmentVariableSet(variable: String): Boolean {
-    val value = providers.environmentVariable(variable).getOrElse("")
-    return value.isNotBlank()
+    val value = providers.environmentVariable(variable).orNull
+    return isContinuousIntegrationValue(value)
 }
 
 private fun Project.guardAgainstLocalVersionsInCi(ciVariable: String) {

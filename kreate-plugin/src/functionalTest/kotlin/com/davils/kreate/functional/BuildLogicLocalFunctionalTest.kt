@@ -107,12 +107,6 @@ class BuildLogicLocalFunctionalTest : FunSpec({
                 id("com.davils.kreate.settings")
             }
 
-            dependencyResolutionManagement {
-                repositories {
-                    mavenCentral()
-                }
-            }
-
             rootProject.name = "build-logic"
             """.trimIndent()
         )
@@ -123,6 +117,12 @@ class BuildLogicLocalFunctionalTest : FunSpec({
 
     fun davilsSettings(name: String, extra: String = ""): String =
         """
+        pluginManagement {
+            repositories {
+                gradlePluginPortal()
+            }
+        }
+
         plugins {
             id("com.davils.kreate.settings")
         }
@@ -159,7 +159,7 @@ class BuildLogicLocalFunctionalTest : FunSpec({
                   <verify-metadata>true</verify-metadata>
                   <verify-signatures>true</verify-signatures>
                   <trusted-artifacts>
-                     <trust group="^com[.]davils($|([.].*))" version=".*-local-SNAPSHOT" regex="true" reason="Local"/>
+                     ${KreateBuildFixture.LOCAL_TRUST_RULE}
                   </trusted-artifacts>
                </configuration>
                <components/>

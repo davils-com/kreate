@@ -62,6 +62,12 @@ class LocalWorkspaceVerificationFunctionalTest : FunSpec({
 
     fun settingsOf(name: String, classpath: File, releases: File): String =
         """
+            pluginManagement {
+                repositories {
+                    gradlePluginPortal()
+                }
+            }
+
             buildscript {
                 dependencies {
                     classpath(files(java.io.File("${classpath.invariantSeparatorsPath}").readLines()))
@@ -131,8 +137,7 @@ class LocalWorkspaceVerificationFunctionalTest : FunSpec({
 
     val toolchainTrust = """<trust group="^(?!com[.]davils).*${'$'}" regex="true" reason="The toolchain."/>"""
 
-    val localTrust = """<trust group="^com[.]davils(${'$'}|([.].*))" version=".*-local-SNAPSHOT" regex="true" """ +
-        """reason="Local"/>"""
+    val localTrust = KreateBuildFixture.LOCAL_TRUST_RULE
 
     val verificationMetadata = """
         <?xml version="1.0" encoding="UTF-8"?>

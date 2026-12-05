@@ -28,6 +28,7 @@ import com.davils.kreate.local.task.LocalStatus
 import com.davils.kreate.local.task.LocalTrustCheck
 import com.davils.kreate.local.workspace.WorkspaceLibrary
 import com.davils.kreate.local.workspace.topologicalOrder
+import com.davils.kreate.settings.local.LOCAL_MODE_ACTIVE_PROPERTY
 import com.davils.kreate.settings.local.LOCAL_PROPERTY
 import com.davils.kreate.settings.local.LOCAL_REPOSITORY_ROUTE_PROPERTY
 import com.davils.kreate.settings.local.LOCAL_VARIABLE
@@ -37,11 +38,15 @@ import com.davils.kreate.settings.local.LocalModeInputs
 import com.davils.kreate.settings.local.SNAPSHOT_SUFFIX
 import com.davils.kreate.settings.local.VERIFICATION_METADATA_PATH
 import com.davils.kreate.settings.local.gatherLocalModeInputs
+import com.davils.kreate.settings.local.isContinuousIntegrationValue
 import com.davils.kreate.settings.local.mavenLocalOf
+import com.davils.kreate.settings.local.requireCiVariables
 import com.davils.kreate.settings.local.resolveLocalMode
 import com.davils.kreate.settings.local.stateDirectoryOf
 import org.gradle.api.GradleException
 import org.gradle.api.Project
+import org.gradle.api.invocation.Gradle
+import org.gradle.api.provider.Provider
 import org.gradle.api.publish.PublishingExtension
 import org.gradle.api.publish.maven.MavenPublication
 import org.gradle.kotlin.dsl.register
@@ -61,30 +66,52 @@ private const val DISABLED_VALUE: String = "false"
 
 private const val BUILD_LOGIC_SETTINGS: String = "build-logic/settings.gradle.kts"
 
+private const val BUILD_LOGIC_GROOVY_SETTINGS: String = "build-logic/settings.gradle"
+
+private const val ROOT_SETTINGS: String = "settings.gradle.kts"
+
+private const val ROOT_GROOVY_SETTINGS: String = "settings.gradle"
+
 private const val PROJECT_PROPERTIES: String = "gradle.properties"
 
 private const val TRUST_CHECK_RESULT: String = "kreate/local/trust-check.txt"
 
+private const val VERIFICATION_MODE_PROPERTY: String = "org.gradle.dependency.verification"
+
 internal fun Project.initializeLocalWorkflow(extension: KreateExtension) {
     val local = extension.local
+    val ciVariables = local.ciEnvironmentVariables.get()
+    requireCiVariables(ciVariables)
+    val inCi = ciVariables.any { variable -> isEnvironmentVariableSet(variable) }
+
+    registerLocalTrustCheck(extension, inCi)
     if (!local.enabled.get()) return
 
     val state = stateDirectoryOf(providers, gradle.gradleUserHomeDir)
     val repository = mavenLocalOf(providers)
-    val ciVariables = local.ciEnvironmentVariables.get()
-    val inCi = ciVariables.any { variable -> isEnvironmentVariableSet(variable) }
 
     registerLocalPublish(state, repository, inCi)
     registerLocalStatus(extension, state, repository)
     registerLocalClean(state, repository, inCi)
     registerLocalPublishAll(extension)
-    registerLocalTrustCheck()
 }
 
-private fun Project.registerLocalTrustCheck() {
+private fun Project.registerLocalTrustCheck(extension: KreateExtension, inCi: Boolean) {
     val metadata = layout.projectDirectory.file(VERIFICATION_METADATA_PATH)
+    val committedMode = committedVerificationModeOf()
+    val extras = extensions.extraProperties
+    val settingsApplied = extras.has(LOCAL_REPOSITORY_ROUTE_PROPERTY)
+    val active = extras.has(LOCAL_MODE_ACTIVE_PROPERTY) && extras.get(LOCAL_MODE_ACTIVE_PROPERTY) == ENABLED_VALUE
+    val startParameter = gradle.rootBuild().startParameter
+
     val trustCheck = tasks.register<LocalTrustCheck>(LocalWorkflowTaskNames.TRUST_CHECK) {
         verificationMetadata.from(metadata)
+        settingsPluginApplied.set(settingsApplied)
+        localModeActive.set(active)
+        signingKeyFingerprint.set(extension.local.signingKeyFingerprint)
+        committedVerificationMode.set(committedMode)
+        continuousIntegration.set(inCi)
+        effectiveVerificationMode.set(startParameter.dependencyVerificationMode.name)
         result.set(layout.buildDirectory.file(TRUST_CHECK_RESULT))
     }
     tasks.matching { task -> task.name == LifecycleBasePlugin.CHECK_TASK_NAME }.configureEach {
@@ -92,9 +119,27 @@ private fun Project.registerLocalTrustCheck() {
     }
 }
 
+private fun Project.rootSettingsName(): String {
+    val isGroovy = !file(ROOT_SETTINGS).isFile && file(ROOT_GROOVY_SETTINGS).isFile
+    if (isGroovy) return ROOT_GROOVY_SETTINGS
+    return ROOT_SETTINGS
+}
+
+private fun Project.committedVerificationModeOf(): Provider<String> {
+    val properties = providers.fileContents(layout.projectDirectory.file(PROJECT_PROPERTIES))
+    return properties.asText.map { text -> verificationModeOf(text) }
+}
+
+private fun verificationModeOf(properties: String): String? {
+    val committed = Properties().apply { load(StringReader(properties)) }
+    return committed.getProperty(VERIFICATION_MODE_PROPERTY)
+}
+
+private fun Gradle.rootBuild(): Gradle = generateSequence(this) { build -> build.parent }.last()
+
 private fun Project.isEnvironmentVariableSet(variable: String): Boolean {
-    val value = providers.environmentVariable(variable).getOrElse("")
-    return value.isNotBlank()
+    val value = providers.environmentVariable(variable).orNull
+    return isContinuousIntegrationValue(value)
 }
 
 private fun Project.registerLocalPublishAll(extension: KreateExtension) {
@@ -169,6 +214,8 @@ private fun Project.registerLocalStatus(
     val route = provider { repositoryRouteOrNull() }
     val switchedOff = localSwitchOffSource()
     val projectDirectory = layout.projectDirectory
+    val committedMode = committedVerificationModeOf()
+    val settingsName = rootSettingsName()
 
     tasks.register<LocalStatus>(LocalWorkflowTaskNames.STATUS) {
         stateDirectory.set(state)
@@ -176,7 +223,11 @@ private fun Project.registerLocalStatus(
         inactiveReason.set(reasonResolvedEvenWhenActivationFails)
         kreateVersion.set(releasedKreateVersion())
         repositoryRoute.set(route)
+        rootSettingsName.set(settingsName)
         buildLogicSettings.set(projectDirectory.file(BUILD_LOGIC_SETTINGS))
+        buildLogicGroovySettings.set(projectDirectory.file(BUILD_LOGIC_GROOVY_SETTINGS))
+        signingKeyFingerprint.set(extension.local.signingKeyFingerprint)
+        committedVerificationMode.set(committedMode)
         verificationMetadata.set(projectDirectory.file(VERIFICATION_METADATA_PATH))
         localSwitchedOff.set(switchedOff)
     }

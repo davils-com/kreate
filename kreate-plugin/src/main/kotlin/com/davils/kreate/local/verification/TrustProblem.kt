@@ -13,7 +13,6 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package com.davils.kreate.local.verification
 
 import com.davils.kreate.settings.local.TRUST_RULE_XML
@@ -23,25 +22,79 @@ internal sealed interface TrustProblem {
 
     val fix: String
 
-    data object Unreadable : TrustProblem {
-        override val summary: String = "The file is not readable dependency verification metadata."
+    data class Unreadable(val problem: String) : TrustProblem {
+        override val summary: String = "The file cannot be read: $problem"
         override val fix: String = "Restore it from version control, or regenerate it with local mode off."
     }
 
+    data class Ambiguous(val problem: String) : TrustProblem {
+        override val summary: String = "The file is refused, because $problem"
+        override val fix: String =
+            "Keep the structure Gradle writes: one <configuration>, one <components>, no namespaced " +
+                "or unknown elements and attributes."
+    }
+
     data object RuleMissing : TrustProblem {
-        override val summary: String = "The trust rule for local builds is missing."
+        override val summary: String = "Local mode is on, but the trust rule for local builds is missing."
         override val fix: String = "Add inside <trusted-artifacts>: $TRUST_RULE_XML"
+    }
+
+    data class RuleVariant(val entry: String) : TrustProblem {
+        override val summary: String = "$entry is a variant of the trust rule for local builds."
+        override val fix: String =
+            "Replace it with the exact rule, which the pipeline removes by its text before Gradle runs: " +
+                TRUST_RULE_XML
+    }
+
+    data object RuleNotVerbatim : TrustProblem {
+        override val summary: String = "The trust rule for local builds is not written exactly as Kreate prints it."
+        override val fix: String =
+            "Write it on one line, attributes in this order, so the pipeline can remove it by its text: " +
+                TRUST_RULE_XML
+    }
+
+    data object StrayLocalText : TrustProblem {
+        override val summary: String = "The file mentions -local-SNAPSHOT outside the trust rule for local builds."
+        override val fix: String =
+            "Remove every other mention. The pipeline removes the rule and fails on any -local-SNAPSHOT that remains."
     }
 
     data class BroaderException(val entry: String, val reason: String) : TrustProblem {
         override val summary: String = "$entry $reason"
         override val fix: String =
-            "Remove the entry. A com.davils artifact other than a local build has to be verified by its signature."
+            "Remove the entry, or restrict it to a literal group outside com.davils. A com.davils artifact " +
+                "other than a local build has to be verified by its signature."
+    }
+
+    data class VerificationOff(val element: String) : TrustProblem {
+        override val summary: String = "<$element> is not true."
+        override val fix: String = "Set <$element>true</$element>."
+    }
+
+    data class ForeignKey(val entry: String, val expected: String) : TrustProblem {
+        override val summary: String = "$entry trusts a key other than the Davils key for com.davils artifacts."
+        override val fix: String =
+            "Trust only the key $expected for com.davils, or restrict the entry to a literal group outside it."
+    }
+
+    data class UnsignedComponent(val component: String, val artifacts: String) : TrustProblem {
+        override val summary: String = "The com.davils component $component is verified by checksum only: $artifacts."
+        override val fix: String = "Remove its <component> entry, so that its signature is verified instead."
     }
 
     data class LocalChecksums(val component: String) : TrustProblem {
         override val summary: String = "Checksums of the local build $component are recorded."
         override val fix: String =
             "Remove its <component> entry. A local build exists on one machine and its checksums on no other."
+    }
+
+    data class LenientProperty(val value: String) : TrustProblem {
+        override val summary: String = "gradle.properties sets org.gradle.dependency.verification=$value."
+        override val fix: String = "Remove the property, or set it to strict."
+    }
+
+    data class NotStrictInCi(val mode: String) : TrustProblem {
+        override val summary: String = "Dependency verification runs in mode $mode in CI."
+        override val fix: String = "Run CI with strict dependency verification: drop --dependency-verification."
     }
 }

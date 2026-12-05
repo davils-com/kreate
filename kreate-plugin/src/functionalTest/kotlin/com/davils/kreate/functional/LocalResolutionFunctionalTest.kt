@@ -60,12 +60,6 @@ class LocalResolutionFunctionalTest : FunSpec({
                 id("com.davils.kreate.settings")
             }
 
-            dependencyResolutionManagement {
-                repositories {
-                    mavenCentral()
-                }
-            }
-
             rootProject.name = "consumer"
             """.trimIndent()
         )

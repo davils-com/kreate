@@ -40,8 +40,9 @@ internal fun Project.initializeDependencyLocking(extension: KreateExtension) {
     val lockingExtension = extension.project.dependencyLocking
     if (!lockingExtension.enabled.get()) return
 
-    if (localModeOf(extension).isActive) {
-        deactivateLockingForLocalMode()
+    val localMode = localModeOf(extension)
+    if (localMode.isActive) {
+        deactivateLockingForLocalMode(localMode)
         return
     }
 
@@ -81,9 +82,9 @@ private fun Project.localModeOf(extension: KreateExtension): LocalMode = resolve
     )
 )
 
-private fun Project.deactivateLockingForLocalMode() {
+private fun Project.deactivateLockingForLocalMode(localMode: LocalMode) {
     if (gradle.startParameter.isWriteDependencyLocks) {
-        throw GradleException(localLockWriteRefusal(localSubstitutions()))
+        throw GradleException(localLockWriteRefusal(localSubstitutionsOf(localMode)))
     }
 
     dependencyLocking.unlockAllConfigurations()
@@ -92,10 +93,7 @@ private fun Project.deactivateLockingForLocalMode() {
     )
 }
 
-private fun Project.localSubstitutions(): List<Map.Entry<String, String>> {
-    val localMode = resolveLocalMode(
-        gatherLocalModeInputs(providers, gradle.gradleUserHomeDir, emptyList())
-    )
+private fun localSubstitutionsOf(localMode: LocalMode): List<Map.Entry<String, String>> {
     val substitutions = localMode.workspace.substitutions
     return substitutions.entries.sortedBy { it.key }
 }

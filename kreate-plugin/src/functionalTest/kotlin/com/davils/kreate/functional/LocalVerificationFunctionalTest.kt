@@ -23,9 +23,7 @@ import java.io.File
 
 private const val LIBRARY: String = "com.davils.fixture:library"
 
-private const val TRUST_RULE: String =
-    """<trust group="^com[.]davils($|([.].*))" version=".*-local-SNAPSHOT" regex="true" """ +
-        """reason="Local builds are unsigned."/>"""
+private val TRUST_RULE: String = KreateBuildFixture.LOCAL_TRUST_RULE
 
 class LocalVerificationFunctionalTest : FunSpec({
 
@@ -125,6 +123,12 @@ class LocalVerificationFunctionalTest : FunSpec({
         fixture.write(
             "settings.gradle.kts",
             """
+            pluginManagement {
+                repositories {
+                    gradlePluginPortal()
+                }
+            }
+
             plugins {
                 id("com.davils.kreate.settings")
             }
@@ -194,7 +198,16 @@ class LocalVerificationFunctionalTest : FunSpec({
 
             val result = app.buildAndFail("printResolved")
 
-            result.output shouldContain "has no trust rule for local builds"
+            result.output shouldContain "carries a variant of the trust rule for local builds"
+        }
+
+        test("fails with the rule hidden behind a namespace prefix, which Gradle ignores") {
+            val prefixed = TRUST_RULE.replace("<trust ", "<a:trust xmlns:a=\"urn:a\" ")
+            val app = consumer(published(), trust = prefixed)
+
+            val result = app.buildAndFail("printResolved")
+
+            result.output shouldContain "is refused, because <a:trust> is not expected inside <trusted-artifacts>"
         }
 
         test("fails with the snippet when the settings script does not declare the local repository") {

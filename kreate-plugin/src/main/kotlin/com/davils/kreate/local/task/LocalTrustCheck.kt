@@ -13,9 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package com.davils.kreate.local.task
 
+import com.davils.kreate.local.verification.TrustCheckContext
 import com.davils.kreate.local.verification.TrustProblem
 import com.davils.kreate.local.verification.auditVerificationMetadata
 import com.davils.kreate.settings.local.VERIFICATION_METADATA_PATH
@@ -24,8 +24,11 @@ import com.davils.kreate.task.KreateTaskGroup
 import org.gradle.api.GradleException
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.Property
 import org.gradle.api.tasks.CacheableTask
+import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
+import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -40,6 +43,25 @@ internal abstract class LocalTrustCheck : KreateTask(
     @get:PathSensitive(PathSensitivity.RELATIVE)
     public abstract val verificationMetadata: ConfigurableFileCollection
 
+    @get:Input
+    public abstract val settingsPluginApplied: Property<Boolean>
+
+    @get:Input
+    public abstract val localModeActive: Property<Boolean>
+
+    @get:Input
+    public abstract val signingKeyFingerprint: Property<String>
+
+    @get:Input
+    @get:Optional
+    public abstract val committedVerificationMode: Property<String>
+
+    @get:Input
+    public abstract val continuousIntegration: Property<Boolean>
+
+    @get:Input
+    public abstract val effectiveVerificationMode: Property<String>
+
     @get:OutputFile
     public abstract val result: RegularFileProperty
 
@@ -52,11 +74,20 @@ internal abstract class LocalTrustCheck : KreateTask(
             return
         }
 
-        val problems = auditVerificationMetadata(metadata.readBytes())
+        val problems = auditVerificationMetadata(metadata.readBytes(), contextOf())
         if (problems.isNotEmpty()) throw GradleException(failureOf(problems))
 
         output.writeText("$VERIFICATION_METADATA_PATH admits local builds and nothing broader.\n")
     }
+
+    private fun contextOf(): TrustCheckContext = TrustCheckContext(
+        settingsPluginApplied = settingsPluginApplied.get(),
+        localModeActive = localModeActive.get(),
+        davilsKeyFingerprint = signingKeyFingerprint.get(),
+        committedVerificationMode = committedVerificationMode.orNull,
+        continuousIntegration = continuousIntegration.get(),
+        effectiveVerificationMode = effectiveVerificationMode.get()
+    )
 
     private fun failureOf(problems: List<TrustProblem>): String = buildString {
         appendLine("$VERIFICATION_METADATA_PATH does not admit local builds the way Kreate requires:")

@@ -17,7 +17,6 @@
 package com.davils.kreate.local.setup
 
 import com.davils.kreate.settings.local.LOCAL_PROPERTY
-import com.davils.kreate.settings.local.LOCAL_REPOSITORY_CALL
 import com.davils.kreate.settings.local.LOCAL_REPOSITORY_SNIPPET
 import com.davils.kreate.settings.local.LOCAL_VARIABLE
 import com.davils.kreate.settings.local.LocalRepositoryRoute
@@ -25,9 +24,7 @@ import com.davils.kreate.settings.local.SETTINGS_PLUGIN_ID
 
 private const val EXCLUSIVE_CONTENT: String = "exclusiveContent"
 
-private const val ROOT_SETTINGS: String = "settings.gradle.kts"
-
-private const val BUILD_LOGIC_SETTINGS: String = "build-logic/settings.gradle.kts"
+private const val LOCAL_REPOSITORY_METHOD: String = "kreateSettings.localRepository("
 
 private const val PROJECT_SWITCH_FIX: String = "Remove $LOCAL_PROPERTY=false from gradle.properties."
 
@@ -51,14 +48,16 @@ private fun pluginSnippet(facts: SetupFacts): String =
     """.trimIndent()
 
 private fun rootPluginCheck(facts: SetupFacts): SetupCheck {
-    val subject = "The settings plugin is applied in $ROOT_SETTINGS"
+    val settings = facts.rootSettingsName
+    val subject = "The settings plugin is applied in $settings"
     if (facts.route != null) return SetupCheck(subject, null)
-    return SetupCheck(subject, "Add to $ROOT_SETTINGS:\n${pluginSnippet(facts)}")
+    return SetupCheck(subject, "Add to $settings:\n${pluginSnippet(facts)}")
 }
 
 private fun rootRepositoryCheck(facts: SetupFacts): SetupCheck {
-    val subject = "The local repository is declared in the exclusiveContent block of $ROOT_SETTINGS"
-    val repositoryFix = "Declare it in $ROOT_SETTINGS:\n$LOCAL_REPOSITORY_SNIPPET"
+    val settings = facts.rootSettingsName
+    val subject = "The local repository is declared in the exclusiveContent block of $settings"
+    val repositoryFix = "Declare it in $settings:\n$LOCAL_REPOSITORY_SNIPPET"
     val route = facts.route ?: return SetupCheck(subject, repositoryFix)
 
     val isDeclared = route == LocalRepositoryRoute.SETTINGS.name
@@ -73,20 +72,22 @@ private fun rootRepositoryCheck(facts: SetupFacts): SetupCheck {
 }
 
 private fun buildLogicPluginCheck(facts: SetupFacts): SetupCheck {
-    val subject = "The settings plugin is applied in $BUILD_LOGIC_SETTINGS"
-    val settings = facts.buildLogicSettings ?: return SetupCheck("There is no $BUILD_LOGIC_SETTINGS", null)
+    val settings = facts.buildLogicSettings ?: return SetupCheck("There is no build-logic settings script", null)
+    val name = facts.buildLogicSettingsName.orEmpty()
+    val subject = "The settings plugin is applied in $name"
     if (SETTINGS_PLUGIN_ID in settings) return SetupCheck(subject, null)
-    return SetupCheck(subject, "Add to $BUILD_LOGIC_SETTINGS:\n${pluginSnippet(facts)}")
+    return SetupCheck(subject, "Add to $name:\n${pluginSnippet(facts)}")
 }
 
 private fun buildLogicRepositoryCheck(facts: SetupFacts): SetupCheck {
-    val subject = "The local repository is declared in the exclusiveContent block of $BUILD_LOGIC_SETTINGS"
     val settings = facts.buildLogicSettings
         ?: return SetupCheck("There is no build-logic to reach Kreate through", null)
+    val name = facts.buildLogicSettingsName.orEmpty()
+    val subject = "The local repository is declared in the exclusiveContent block of $name"
 
-    val declares = LOCAL_REPOSITORY_CALL in settings && EXCLUSIVE_CONTENT in settings
+    val declares = LOCAL_REPOSITORY_METHOD in settings && EXCLUSIVE_CONTENT in settings
     if (declares) return SetupCheck(subject, null)
-    return SetupCheck(subject, "Declare it in $BUILD_LOGIC_SETTINGS:\n$LOCAL_REPOSITORY_SNIPPET")
+    return SetupCheck(subject, "Declare it in $name:\n$LOCAL_REPOSITORY_SNIPPET")
 }
 
 private fun trustRuleCheck(facts: SetupFacts): SetupCheck {

@@ -19,13 +19,15 @@ package com.davils.kreate.publish.wiring
 import com.davils.kreate.local.LocalWorkflowTaskNames
 import com.davils.kreate.settings.local.LOCAL_PUBLISH_PROPERTY
 import com.davils.kreate.settings.local.LOCAL_VERSION_SUFFIX
-import com.davils.kreate.settings.local.isLocalVersion
+import com.davils.kreate.settings.local.escapedForMessage
 import org.gradle.api.Action
 import org.gradle.api.GradleException
 import org.gradle.api.Task
 import org.gradle.api.provider.Provider
 
 private const val VERSION_SEPARATOR: Char = ':'
+
+private const val LOCAL_MARKER: String = "-local"
 
 internal class LocalVersionUploadRefusal(
     private val coordinate: Provider<String>,
@@ -34,11 +36,14 @@ internal class LocalVersionUploadRefusal(
     override fun execute(task: Task) {
         val published = coordinate.get()
         val version = published.substringAfterLast(VERSION_SEPARATOR)
-        if (!isLocalVersion(version)) return
+        val isLocal = version.contains(LOCAL_MARKER, ignoreCase = true)
+        if (!isLocal) return
 
+        val shown = escapedForMessage(published)
+        val repository = escapedForMessage(repositoryName.get())
         throw GradleException(
             """
-                |Refusing to publish $published to the repository '${repositoryName.get()}'.
+                |Refusing to publish $shown to the repository '$repository'.
                 |
                 |A version ending in $LOCAL_VERSION_SUFFIX is a local build. It exists to be installed
                 |into the local Maven repository by ${LocalWorkflowTaskNames.PUBLISH}, and nowhere else:

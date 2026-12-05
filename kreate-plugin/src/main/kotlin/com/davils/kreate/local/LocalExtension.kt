@@ -24,6 +24,8 @@ import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Nested
 import javax.inject.Inject
 
+private const val DAVILS_SIGNING_KEY_FINGERPRINT: String = "36F578E8AD2D4391E0FA6C18154C625FAD370063"
+
 /**
  * Extension for the local development workflow.
  *
@@ -68,15 +70,31 @@ public abstract class LocalExtension @Inject constructor(
     /**
      * The environment variables whose presence means the build is running in CI.
      *
-     * Defaults to `CI`, `GITLAB_CI`, `GITHUB_ACTIONS` and `CI_PIPELINE_ID`. Local mode is always
-     * off when one of them is set, and a runner that additionally carries local state fails the
-     * build rather than resolving from it.
+     * Defaults to `CI`, `GITLAB_CI`, `GITHUB_ACTIONS`, `CI_PIPELINE_ID`, `JENKINS_URL`,
+     * `TEAMCITY_VERSION` and `TF_BUILD`. Local mode is always off when one of them is set to anything
+     * but a blank value, `false` or `0`, and a runner that additionally carries local state fails the
+     * build rather than resolving from it. An empty list is refused.
      *
      * @since 3.2.0
      */
     public val ciEnvironmentVariables: ListProperty<String> = factory
         .listProperty(String::class.java)
         .convention(DEFAULT_CI_VARIABLES)
+
+    /**
+     * The fingerprint of the key that signs every released `com.davils` artifact.
+     *
+     * Defaults to `36F578E8AD2D4391E0FA6C18154C625FAD370063`, the Davils release key. In a build that
+     * admits local builds, `kreateLocalTrustCheck` fails when a `<trusted-key>` of
+     * `gradle/verification-metadata.xml` that can cover a `com.davils` artifact names any other key,
+     * so that the exception for local builds is the only way an unsigned or foreign-signed
+     * `com.davils` artifact gets in. The check runs even when [enabled] is `false`.
+     *
+     * @since 5.7.0
+     */
+    public val signingKeyFingerprint: Property<String> = factory
+        .property(String::class.java)
+        .convention(DAVILS_SIGNING_KEY_FINGERPRINT)
 
     /**
      * Configuration for orchestrating local publishes across several repositories.

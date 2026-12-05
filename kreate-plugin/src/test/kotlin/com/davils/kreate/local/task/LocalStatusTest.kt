@@ -71,6 +71,8 @@ class LocalStatusTest : FunSpec({
         task.mavenLocal.set(repository)
         task.inactiveReason.set(inactiveReason)
         task.kreateVersion.set("5.7.0")
+        task.rootSettingsName.set("settings.gradle.kts")
+        task.signingKeyFingerprint.set("36F578E8AD2D4391E0FA6C18154C625FAD370063")
         return task
     }
 
@@ -195,8 +197,8 @@ class LocalStatusTest : FunSpec({
             task.verificationMetadata.set(
                 write(
                     File(directory, "gradle/verification-metadata.xml"),
-                    "<verification-metadata><configuration><trusted-artifacts>$TRUST_RULE_XML" +
-                        "</trusted-artifacts></configuration></verification-metadata>"
+                    "<verification-metadata><configuration><verify-signatures>true</verify-signatures>" +
+                        "<trusted-artifacts>$TRUST_RULE_XML</trusted-artifacts></configuration></verification-metadata>"
                 )
             )
 
@@ -204,6 +206,38 @@ class LocalStatusTest : FunSpec({
 
             status shouldContain "  ok   The local repository is declared in the exclusiveContent block of settings"
             status shouldContain "The build is set up for local development."
+        }
+
+        test("reads a Groovy build-logic settings script and names it") {
+            val directory = workspace.freshDirectory("groovy")
+            val task = taskOf(workspace.freshDirectory("state"), workspace.freshDirectory("m2"), null)
+            task.rootSettingsName.set("settings.gradle")
+            task.buildLogicSettings.set(File(directory, "build-logic/settings.gradle.kts"))
+            task.buildLogicGroovySettings.set(
+                write(File(directory, "build-logic/settings.gradle"), "plugins { id 'com.davils.kreate.settings' }")
+            )
+
+            val status = capturedLogOf { task.report() }
+
+            status shouldContain "  GAP  The settings plugin is applied in settings.gradle\n"
+            status shouldContain "  ok   The settings plugin is applied in build-logic/settings.gradle\n"
+            status shouldContain
+                "  GAP  The local repository is declared in the exclusiveContent block of build-logic/settings.gradle\n"
+        }
+
+        test("reports a missing trust rule even while local mode is off, with the gaps of the policy") {
+            val directory = workspace.freshDirectory("policy")
+            val task = taskOf(workspace.freshDirectory("state"), workspace.freshDirectory("m2"), "it is off")
+            task.repositoryRoute.set("SETTINGS")
+            task.committedVerificationMode.set("lenient")
+            task.verificationMetadata.set(
+                write(File(directory, "gradle/verification-metadata.xml"), "<verification-metadata/>")
+            )
+
+            val status = capturedLogOf { task.report() }
+
+            status shouldContain "Local mode is on, but the trust rule for local builds is missing."
+            status shouldContain "gradle.properties sets org.gradle.dependency.verification=lenient."
         }
     }
 })

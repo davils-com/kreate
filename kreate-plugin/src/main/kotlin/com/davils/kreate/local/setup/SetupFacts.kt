@@ -21,6 +21,8 @@ import com.davils.kreate.local.verification.TrustProblem
 internal data class SetupFacts(
     val kreateVersion: String,
     val route: String?,
+    val rootSettingsName: String,
+    val buildLogicSettingsName: String?,
     val buildLogicSettings: String?,
     val trustProblems: List<TrustProblem>?,
     val localSwitchedOff: SwitchOffSource?

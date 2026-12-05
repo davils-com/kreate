@@ -50,4 +50,17 @@ class LocalVersionUploadRefusalTest : FunSpec({
         message shouldContain "'DavilsSnapshots'"
         message shouldContain "-Pkreate.local.publish=true"
     }
+
+    test("refuses any version that carries -local, in any case") {
+        shouldThrow<GradleException> { refusal("com.davils:kore-core:3.1.0-local").execute(mockk<Task>()) }
+        shouldThrow<GradleException> { refusal("com.davils:kore-core:3.1.0-LOCAL-SNAPSHOT").execute(mockk<Task>()) }
+    }
+
+    test("escapes control characters of the coordinate it echoes") {
+        val failure = shouldThrow<GradleException> {
+            refusal("com.davils:kore\u001B[2J:3.1.0-local-SNAPSHOT").execute(mockk<Task>())
+        }
+
+        failure.message.orEmpty() shouldContain "kore\\u001B[2J"
+    }
 })

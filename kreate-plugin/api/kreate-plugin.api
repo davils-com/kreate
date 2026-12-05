@@ -785,6 +785,7 @@ public abstract class com/davils/kreate/local/LocalExtension {
 	public fun <init> (Lorg/gradle/api/model/ObjectFactory;)V
 	public final fun getCiEnvironmentVariables ()Lorg/gradle/api/provider/ListProperty;
 	public final fun getEnabled ()Lorg/gradle/api/provider/Property;
+	public final fun getSigningKeyFingerprint ()Lorg/gradle/api/provider/Property;
 	public abstract fun getWorkspace ()Lcom/davils/kreate/local/LocalWorkspaceExtension;
 	public final fun workspace (Lorg/gradle/api/Action;)V
 }

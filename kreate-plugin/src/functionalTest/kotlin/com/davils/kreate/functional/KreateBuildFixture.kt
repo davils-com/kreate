@@ -208,7 +208,20 @@ class KreateBuildFixture(
     }
 
     companion object {
-        val CI_VARIABLES: Set<String> = setOf("CI", "GITLAB_CI", "GITHUB_ACTIONS", "CI_PIPELINE_ID")
+        val CI_VARIABLES: Set<String> = setOf(
+            "CI",
+            "GITLAB_CI",
+            "GITHUB_ACTIONS",
+            "CI_PIPELINE_ID",
+            "JENKINS_URL",
+            "TEAMCITY_VERSION",
+            "TF_BUILD"
+        )
+
+        val LOCAL_TRUST_RULE: String =
+            """<trust group="^com[.]davils(${'$'}|([.].*))" version=".*-local-SNAPSHOT" regex="true" """ +
+                """reason="Builds installed by kreateLocalPublish are unsigned and exist on this machine only. """ +
+                """Every other com.davils artifact is verified by its signature."/>"""
 
         val RELEASE_VARIABLES: Set<String> = setOf(
             "GITHUB_REF_TYPE",

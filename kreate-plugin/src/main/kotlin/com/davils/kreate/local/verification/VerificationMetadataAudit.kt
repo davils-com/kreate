@@ -13,125 +13,148 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package com.davils.kreate.local.verification
 
+import com.davils.kreate.settings.local.LOCAL_VERSION_SUFFIX
+import com.davils.kreate.settings.local.TRUST_RULE_XML
+import com.davils.kreate.settings.local.escapedForMessage
 import com.davils.kreate.settings.local.isLocalTrustRule
-import com.davils.kreate.settings.local.isLocalVersion
-import com.davils.kreate.xml.UntrustedXml
-import com.davils.kreate.xml.attributeValue
-import com.davils.kreate.xml.child
-import com.davils.kreate.xml.children
-import com.davils.kxml.core.node.XmlNode
-import java.util.regex.PatternSyntaxException
+import com.davils.kreate.settings.local.isLocalTrustRuleVariant
+import com.davils.kreate.settings.verification.ComponentEntry
+import com.davils.kreate.settings.verification.TrustEntry
+import com.davils.kreate.settings.verification.TrustedKeyEntry
+import com.davils.kreate.settings.verification.VerificationMetadataDocument
+import com.davils.kreate.settings.verification.VerificationMetadataReading
+import com.davils.kreate.settings.verification.readVerificationMetadata
 
-private const val ROOT_ELEMENT: String = "verification-metadata"
-private const val CONFIGURATION_ELEMENT: String = "configuration"
-private const val TRUSTED_ARTIFACTS_ELEMENT: String = "trusted-artifacts"
 private const val TRUST_ELEMENT: String = "trust"
-private const val COMPONENTS_ELEMENT: String = "components"
-private const val COMPONENT_ELEMENT: String = "component"
 
-private const val GROUP_ATTRIBUTE: String = "group"
-private const val NAME_ATTRIBUTE: String = "name"
-private const val VERSION_ATTRIBUTE: String = "version"
-private const val FILE_ATTRIBUTE: String = "file"
-private const val REGEX_ATTRIBUTE: String = "regex"
-private const val REGEX_ENABLED: String = "true"
+private const val TRUSTED_KEY_ELEMENT: String = "trusted-key"
 
-private const val NAMESPACE: String = "com.davils"
-private const val NAMESPACE_PREFIX: String = "$NAMESPACE."
-private const val NAMESPACE_MARKER: String = "davils"
+private const val VERIFY_METADATA_ELEMENT: String = "verify-metadata"
 
-private val SAMPLE_GROUPS: List<String> = listOf(NAMESPACE, "com.davils.kreate", "com.davils.kore")
+private const val VERIFY_SIGNATURES_ELEMENT: String = "verify-signatures"
 
-private val SAMPLE_FILES: List<String> = listOf(
-    "kreate-5.6.3.jar",
-    "kreate-5.6.3.pom",
-    "kreate-5.6.3.module",
-    "kore-core-jvm-2.6.0.jar",
-    "kore-core-2.6.0.klib",
-    "kore-core-2.6.0-all.jar",
-    "konnect-ipc-1.0.0-linux-x86_64.jar",
-    "kreate-5.6.3.aar",
-    "kreate-5.6.3.zip"
-)
+private const val LOCAL_MARKER: String = "-local-"
+
+private const val STRICT_MODE: String = "strict"
+
+private const val ARTIFACT_SEPARATOR: String = ", "
 
 private const val EVERY_GROUP_REASON: String =
-    "applies to every group, com.davils included. Restrict it with a group attribute."
+    "applies to every group, com.davils included. Restrict it with a literal group outside com.davils."
 
 private const val DAVILS_GROUP_REASON: String =
-    "trusts com.davils artifacts beyond local builds."
+    "may match com.davils artifacts beyond local builds. Its group has to be a literal outside com.davils, " +
+        "or start with one."
 
-private const val INVALID_PATTERN_REASON: String =
-    "carries a pattern that is not a valid regular expression."
-
-internal fun auditVerificationMetadata(bytes: ByteArray): List<TrustProblem> {
-    val root = UntrustedXml.rootOf(bytes) ?: return listOf(TrustProblem.Unreadable)
-    val isMetadata = root.name.local == ROOT_ELEMENT
-    if (!isMetadata) return listOf(TrustProblem.Unreadable)
-
-    val trusted = root.child(CONFIGURATION_ELEMENT)?.child(TRUSTED_ARTIFACTS_ELEMENT)
-    val trustElements = trusted?.children(TRUST_ELEMENT).orEmpty()
-    val entries = trustElements.map(::attributesOf)
-    val ruleProblems = listOfNotNull(TrustProblem.RuleMissing.takeIf { entries.none(::isLocalTrustRule) })
-
-    val exceptions = entries.filterNot(::isLocalTrustRule).mapNotNull(::exceptionOf)
-    val checksums = localComponentsOf(root).map { component -> TrustProblem.LocalChecksums(component) }
-    return ruleProblems + exceptions + checksums
-}
-
-private fun attributesOf(element: XmlNode.Element): Map<String, String> =
-    element.attributes.associate { attribute -> attribute.name.local to attribute.value }
-
-private fun exceptionOf(entry: Map<String, String>): TrustProblem? {
-    val reason = try {
-        exceptionReasonOf(entry)
-    } catch (_: PatternSyntaxException) {
-        INVALID_PATTERN_REASON
+internal fun auditVerificationMetadata(bytes: ByteArray, context: TrustCheckContext): List<TrustProblem> =
+    when (val reading = readVerificationMetadata(bytes)) {
+        is VerificationMetadataReading.Unreadable -> listOf(TrustProblem.Unreadable(reading.problem))
+        is VerificationMetadataReading.Refused -> listOf(TrustProblem.Ambiguous(reading.problem))
+        is VerificationMetadataReading.Read -> auditDocument(reading.document, String(bytes), context)
     }
-    if (reason == null) return null
-    return TrustProblem.BroaderException(rendered(entry), reason)
+
+private fun auditDocument(
+    document: VerificationMetadataDocument,
+    text: String,
+    context: TrustCheckContext
+): List<TrustProblem> {
+    val hasRule = document.trustEntries.any(::isLocalTrustRule)
+    val hasVariant = document.trustEntries.any(::isLocalTrustRuleVariant)
+    val isAdopted = hasRule || hasVariant || context.settingsPluginApplied
+
+    val missing = listOfNotNull(TrustProblem.RuleMissing.takeIf { !hasRule && context.localModeActive })
+    val always = missing + ruleTextProblemsOf(document, text, hasRule)
+    if (!isAdopted) return always
+    return always + policyProblemsOf(document, context)
 }
 
-private fun exceptionReasonOf(entry: Map<String, String>): String? {
-    val isRegex = entry[REGEX_ATTRIBUTE] == REGEX_ENABLED
-    val group = entry[GROUP_ATTRIBUTE]
-    if (group != null) return DAVILS_GROUP_REASON.takeIf { targetsNamespace(group, isRegex) }
+private fun ruleTextProblemsOf(
+    document: VerificationMetadataDocument,
+    text: String,
+    hasRule: Boolean
+): List<TrustProblem> {
+    val variants = document.trustEntries.filter(::isLocalTrustRuleVariant)
+    val variantProblems = variants.map { entry ->
+        TrustProblem.RuleVariant(rendered(TRUST_ELEMENT, entry.attributes))
+    }
+    val localComponents = document.components.filter { component -> LOCAL_MARKER in component.version }
+    val componentProblems = localComponents.map { component -> TrustProblem.LocalChecksums(coordinateOf(component)) }
 
-    val file = entry[FILE_ATTRIBUTE] ?: return EVERY_GROUP_REASON
-    val coversArtifacts = SAMPLE_FILES.any { sample -> matches(file, isRegex, sample) }
-    return EVERY_GROUP_REASON.takeIf { coversArtifacts }
+    val isVerbatim = TRUST_RULE_XML in text
+    val notVerbatim = listOfNotNull(TrustProblem.RuleNotVerbatim.takeIf { hasRule && !isVerbatim })
+
+    val explained = variantProblems + componentProblems + notVerbatim
+    val remaining = text.replace(TRUST_RULE_XML, "")
+    val isStray = LOCAL_VERSION_SUFFIX in remaining && explained.isEmpty()
+    return explained + listOfNotNull(TrustProblem.StrayLocalText.takeIf { isStray })
 }
 
-private fun targetsNamespace(group: String, isRegex: Boolean): Boolean {
-    if (!isRegex) return group == NAMESPACE || group.startsWith(NAMESPACE_PREFIX)
-
-    val mentionsNamespace = group.contains(NAMESPACE_MARKER, ignoreCase = true)
-    return mentionsNamespace || SAMPLE_GROUPS.any { sample -> matches(group, isRegex = true, value = sample) }
+private fun policyProblemsOf(document: VerificationMetadataDocument, context: TrustCheckContext): List<TrustProblem> {
+    val exceptions = document.trustEntries.mapNotNull(::exceptionOf)
+    val switches = switchProblemsOf(document)
+    val keys = document.trustedKeys.mapNotNull { key -> foreignKeyOf(key, context.davilsKeyFingerprint) }
+    val unsigned = document.components.mapNotNull(::unsignedComponentOf)
+    return exceptions + switches + keys + unsigned + modeProblemsOf(context)
 }
 
-private fun matches(pattern: String, isRegex: Boolean, value: String): Boolean {
-    if (!isRegex) return pattern == value
-    return Regex(pattern).matches(value)
+private fun exceptionOf(entry: TrustEntry): TrustProblem? {
+    val isAccepted = isLocalTrustRule(entry) || isLocalTrustRuleVariant(entry) || isSafeTrustForm(entry)
+    if (isAccepted) return null
+
+    val reason = exceptionReasonOf(entry) ?: return null
+    return TrustProblem.BroaderException(rendered(TRUST_ELEMENT, entry.attributes), reason)
 }
 
-private fun localComponentsOf(root: XmlNode.Element): List<String> {
-    val section = root.child(COMPONENTS_ELEMENT)
-    val components = section?.children(COMPONENT_ELEMENT).orEmpty()
-    return components.mapNotNull(::localCoordinateOf)
+private fun exceptionReasonOf(entry: TrustEntry): String? {
+    if (entry.group == null) return EVERY_GROUP_REASON
+
+    val mayMatch = mayMatchDavils(entry.group, entry.isRegex)
+    return DAVILS_GROUP_REASON.takeIf { mayMatch }
 }
 
-private fun localCoordinateOf(component: XmlNode.Element): String? {
-    val version = component.attributeValue(VERSION_ATTRIBUTE) ?: return null
-    if (!isLocalVersion(version)) return null
-
-    val group = component.attributeValue(GROUP_ATTRIBUTE).orEmpty()
-    val name = component.attributeValue(NAME_ATTRIBUTE).orEmpty()
-    return "$group:$name:$version"
+private fun switchProblemsOf(document: VerificationMetadataDocument): List<TrustProblem> {
+    val metadata = TrustProblem.VerificationOff(VERIFY_METADATA_ELEMENT).takeIf { !document.verifyMetadata }
+    val signatures = TrustProblem.VerificationOff(VERIFY_SIGNATURES_ELEMENT).takeIf { !document.verifySignatures }
+    return listOfNotNull(metadata, signatures)
 }
 
-private fun rendered(entry: Map<String, String>): String {
-    val attributes = entry.entries.joinToString(" ") { (key, value) -> "$key=\"$value\"" }
-    return "<$TRUST_ELEMENT $attributes/>"
+private fun foreignKeyOf(key: TrustedKeyEntry, fingerprint: String): TrustProblem? {
+    val covers = mayMatchDavils(key.group, key.isRegex)
+    val isDavilsKey = key.id.equals(fingerprint, ignoreCase = true)
+    if (!covers || isDavilsKey) return null
+
+    val attributes = mapOf("id" to key.id) + key.attributes
+    return TrustProblem.ForeignKey(rendered(TRUSTED_KEY_ELEMENT, attributes), fingerprint)
+}
+
+private fun unsignedComponentOf(component: ComponentEntry): TrustProblem? {
+    val isUnsigned = isDavilsGroup(component.group) && component.unsignedArtifacts.isNotEmpty()
+    if (!isUnsigned) return null
+
+    val artifacts = component.unsignedArtifacts.joinToString(ARTIFACT_SEPARATOR, transform = ::escapedForMessage)
+    return TrustProblem.UnsignedComponent(coordinateOf(component), artifacts)
+}
+
+private fun modeProblemsOf(context: TrustCheckContext): List<TrustProblem> {
+    val committed = context.committedVerificationMode?.trim()
+    val isLenient = committed != null && !committed.equals(STRICT_MODE, ignoreCase = true)
+    val shown = escapedForMessage(committed.orEmpty())
+    val property = TrustProblem.LenientProperty(shown).takeIf { isLenient }
+
+    val mode = context.effectiveVerificationMode
+    val isStrict = mode.equals(STRICT_MODE, ignoreCase = true)
+    val ci = TrustProblem.NotStrictInCi(mode).takeIf { context.continuousIntegration && !isStrict }
+    return listOfNotNull(property, ci)
+}
+
+private fun coordinateOf(component: ComponentEntry): String =
+    escapedForMessage("${component.group}:${component.name}:${component.version}")
+
+private fun rendered(element: String, attributes: Map<String, String>): String {
+    val rendered = attributes.entries.joinToString(" ") { (key, value) ->
+        "${escapedForMessage(key)}=\"${escapedForMessage(value)}\""
+    }
+    return "<$element $rendered/>"
 }

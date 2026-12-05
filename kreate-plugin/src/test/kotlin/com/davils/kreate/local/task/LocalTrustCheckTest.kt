@@ -43,13 +43,18 @@ class LocalTrustCheckTest : FunSpec({
         val task = project.tasks.register("trust", LocalTrustCheck::class.java).get()
         val result = File(directory, "build/trust.txt")
         task.verificationMetadata.from(file)
+        task.settingsPluginApplied.set(false)
+        task.localModeActive.set(true)
+        task.signingKeyFingerprint.set("36F578E8AD2D4391E0FA6C18154C625FAD370063")
+        task.continuousIntegration.set(false)
+        task.effectiveVerificationMode.set("STRICT")
         task.result.set(result)
         return task to result
     }
 
     fun withTrusted(entries: String): String =
-        "<verification-metadata><configuration><trusted-artifacts>$entries</trusted-artifacts>" +
-            "</configuration></verification-metadata>"
+        "<verification-metadata><configuration><verify-signatures>true</verify-signatures>" +
+            "<trusted-artifacts>$entries</trusted-artifacts></configuration></verification-metadata>"
 
     test("passes a build without verification metadata") {
         val (task, result) = checkOf(null)
@@ -74,7 +79,7 @@ class LocalTrustCheckTest : FunSpec({
 
         val failure = shouldThrow<GradleException> { task.check() }
 
-        failure.message.orEmpty() shouldContain "  - The trust rule for local builds is missing."
+        failure.message.orEmpty() shouldContain "  - Local mode is on, but the trust rule for local builds is missing."
         failure.message.orEmpty() shouldContain "    Add inside <trusted-artifacts>: $TRUST_RULE_XML"
     }
 
@@ -84,7 +89,30 @@ class LocalTrustCheckTest : FunSpec({
 
         val failure = shouldThrow<GradleException> { task.check() }
 
-        failure.message.orEmpty() shouldContain "trusts com.davils artifacts beyond local builds"
+        failure.message.orEmpty() shouldContain "may match com.davils artifacts beyond local builds"
         failure.message.orEmpty() shouldContain "Every other com.davils artifact stays verified by its signature."
+    }
+
+    test("passes metadata without the rule while local mode is off, as in CI after the pipeline removed it") {
+        val (task, result) = checkOf(withTrusted(""))
+        task.localModeActive.set(false)
+        task.continuousIntegration.set(true)
+        result.parentFile.mkdirs()
+
+        task.check()
+
+        result.readText() shouldContain "admits local builds and nothing broader"
+    }
+
+    test("holds the policy where the settings plugin is applied, even without the rule") {
+        val (task, _) = checkOf(withTrusted("""<trust group="com.davils"/>"""))
+        task.localModeActive.set(false)
+        task.settingsPluginApplied.set(true)
+        task.committedVerificationMode.set("off")
+
+        val failure = shouldThrow<GradleException> { task.check() }
+
+        failure.message.orEmpty() shouldContain "may match com.davils artifacts beyond local builds"
+        failure.message.orEmpty() shouldContain "org.gradle.dependency.verification=off"
     }
 })

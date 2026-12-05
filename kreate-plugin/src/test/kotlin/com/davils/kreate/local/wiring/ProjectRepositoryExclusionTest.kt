@@ -16,6 +16,7 @@
 
 package com.davils.kreate.local.wiring
 
+import com.davils.kreate.settings.local.LocalRepositoryRegistry
 import io.kotest.core.spec.style.FunSpec
 import io.mockk.every
 import io.mockk.mockk
@@ -33,7 +34,7 @@ class ProjectRepositoryExclusionTest : FunSpec({
 
     val localRepository = File("/home/dev/.m2/repository")
 
-    val exclusion = ProjectRepositoryExclusion(localRepository.path)
+    val exclusion = ProjectRepositoryExclusion()
 
     fun maven(address: URI): MavenArtifactRepository {
         val repository = mockk<MavenArtifactRepository>()
@@ -64,8 +65,17 @@ class ProjectRepositoryExclusionTest : FunSpec({
         assertExcludesLocalVersions(mockk<IvyArtifactRepository>())
     }
 
-    test("leaves the local Maven repository alone") {
+    test("excludes local versions from a mavenLocal() of the build, which Kreate did not declare") {
+        assertExcludesLocalVersions(maven(localRepository.toURI()))
+    }
+
+    test("excludes local versions from a Maven repository without reading its url, which may be unset") {
+        assertExcludesLocalVersions(mockk<MavenArtifactRepository>())
+    }
+
+    test("leaves alone the exact repository Kreate declared") {
         val repository = maven(localRepository.toURI())
+        LocalRepositoryRegistry.register(repository)
 
         exclusion.execute(repository)
 
