@@ -56,10 +56,11 @@ public abstract class LocalPublishTask : DefaultTask() {
             "$LOCAL_PUBLISH_TASK is a developer workflow and must not run in CI. A pipeline " +
                 "publishes to a shared registry from a tag, which is a different thing entirely."
         }
-        check(version.endsWith(SNAPSHOT_SUFFIX)) {
+        check(version.endsWith(LOCAL_VERSION_SUFFIX)) {
             "Refusing to install '$version' into the local Maven repository: a local publication " +
-                "has to carry the '$SNAPSHOT_SUFFIX' suffix so that it can never shadow a " +
-                "release. Every build without a release tag carries it, so unset CI_COMMIT_TAG."
+                "has to carry the '$LOCAL_VERSION_SUFFIX' suffix so that it can never shadow a " +
+                "release, nor be shadowed by a snapshot from a remote repository. Run " +
+                "$LOCAL_PUBLISH_TASK by name, or pass -Pkreate.local.publish=true."
         }
 
         val published = coordinates.get()

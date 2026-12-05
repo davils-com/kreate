@@ -26,3 +26,13 @@ tasks.register("verify") {
     }
     dependsOn(":example:check")
 }
+
+tasks.register("kreateLocalPublish") {
+    group = "kreate local"
+    description = "Installs the plugin, the settings plugin and the Detekt rule set into the local Maven repository."
+
+    includedBuilds.forEach { name ->
+        val includedBuild = gradle.includedBuild(name)
+        dependsOn(includedBuild.task(":kreateLocalPublish"))
+    }
+}

@@ -18,6 +18,7 @@ package com.davils.buildlogic
 
 import org.gradle.api.GradleException
 import org.gradle.api.Project
+import org.gradle.api.invocation.Gradle
 import org.gradle.api.provider.ProviderFactory
 import org.gradle.plugin.devel.GradlePluginDevelopmentExtension
 import java.io.File
@@ -29,6 +30,12 @@ import java.util.Properties
 
 public const val SNAPSHOT_SUFFIX: String = "-SNAPSHOT"
 
+public const val LOCAL_VERSION_SUFFIX: String = "-local$SNAPSHOT_SUFFIX"
+
+private const val LOCAL_PUBLISH_PROPERTY: String = "kreate.local.publish"
+
+private const val TASK_PATH_SEPARATOR: Char = ':'
+
 public const val LOCAL_PUBLISH_TASK: String = "kreateLocalPublish"
 
 public const val LOCAL_TASK_GROUP: String = "kreate local"
@@ -36,6 +43,17 @@ public const val LOCAL_TASK_GROUP: String = "kreate local"
 private const val STATE_DIRECTORY: String = "kreate/local"
 
 private val CI_VARIABLES: List<String> = listOf("CI", "GITLAB_CI", "GITHUB_ACTIONS", "CI_PIPELINE_ID")
+
+public fun requestsLocalPublish(gradle: Gradle, providers: ProviderFactory): Boolean {
+    val requested = providers.gradleProperty(LOCAL_PUBLISH_PROPERTY)
+    val isRequestedByProperty = requested.map { value -> value.equals("true", ignoreCase = true) }.getOrElse(false)
+    if (isRequestedByProperty) return true
+
+    val rootBuild = generateSequence(gradle) { build -> build.parent }.last()
+    return rootBuild.startParameter.taskNames.any { name ->
+        name.substringAfterLast(TASK_PATH_SEPARATOR) == LOCAL_PUBLISH_TASK
+    }
+}
 
 public fun isContinuousIntegration(providers: ProviderFactory): Boolean =
     CI_VARIABLES.any { variable -> isSet(providers, variable) }
@@ -57,11 +75,11 @@ public fun writeLocalState(
     kreateVersion: String,
     modules: List<String>
 ): File {
-    if (!version.endsWith(SNAPSHOT_SUFFIX)) {
+    if (!version.endsWith(LOCAL_VERSION_SUFFIX)) {
         throw GradleException(
             "Refusing to record '$group:$library:$version' as a local build: a local " +
-                "publication has to carry the '$SNAPSHOT_SUFFIX' suffix so that it can never " +
-                "shadow a release."
+                "publication has to carry the '$LOCAL_VERSION_SUFFIX' suffix so that it can never " +
+                "shadow a release, nor be shadowed by a snapshot from a remote repository."
         )
     }
 

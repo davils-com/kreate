@@ -22,6 +22,7 @@ import com.davils.buildlogic.SNAPSHOT_SUFFIX
 import com.davils.buildlogic.isContinuousIntegration
 import com.davils.buildlogic.publishedPluginCoordinates
 import com.davils.buildlogic.publishedVersion
+import com.davils.buildlogic.requestsLocalPublish
 import com.davils.buildlogic.registerDavilsRepository
 
 plugins {
@@ -29,7 +30,7 @@ plugins {
     signing
 }
 
-version = publishedVersion(providers, layout.settingsDirectory)
+version = publishedVersion(providers, layout.settingsDirectory, requestsLocalPublish(gradle, providers))
 
 val resolvedVersion = version.toString()
 val isRelease = !resolvedVersion.endsWith(SNAPSHOT_SUFFIX)
