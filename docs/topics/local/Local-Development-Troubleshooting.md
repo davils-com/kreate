@@ -108,6 +108,12 @@ A pipeline that fails with "Kreate refuses to resolve a local build in CI" resol
 `-local-SNAPSHOT` version from somewhere. `./gradlew dependencyInsight --dependency <group:name>`
 names what requested it.
 
+A pipeline that fails with "Kreate refuses to build in CI" at settings time checked out
+`gradle/verification-metadata.xml` with the trust rule for local builds, or a variant of it, still
+in place. The pipeline step that removes the rule by its exact text did not run before Gradle, or
+the file carries the rule in a form that step cannot remove. Run that step first, and run
+`./gradlew kreateLocalTrustCheck` locally to see why the rule cannot be removed.
+
 ## My own tests drive a local publish and fail only on CI
 
 A test harness that runs Gradle builds — Gradle TestKit, or anything that shells out to a wrapper —

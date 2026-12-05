@@ -106,8 +106,8 @@ pluginManagement.repositories {
 }
 ```
 
-A build whose verification metadata carries the trust rule below must declare its plugin
-repositories explicitly. Without a `pluginManagement { repositories { } }` block, Gradle resolves
+A build whose verification metadata carries the trust rule below, and every build of a composite
+whose root build carries it, must declare its plugin repositories explicitly. Without a `pluginManagement { repositories { } }` block, Gradle resolves
 plugins from a Gradle Plugin Portal it adds on its own, and that implicit repository cannot be told
 to refuse a `-local-SNAPSHOT` version. The settings plugin fails such a build and prints the block
 to add:
@@ -142,9 +142,11 @@ Only the root build's metadata decides what is verified. An included build such 
 verified by the file of the build that includes it, so `build-logic/gradle/verification-metadata.xml`
 needs the rule only for running `build-logic` on its own.
 
-A root build that carries the rule fails while one of its included builds, or its `buildSrc`, does
-not apply the settings plugin: such a build would declare repositories that nothing stops from
-serving a local version. The failure names the build and prints the `plugins { }` block it needs.
+A root build that carries the rule fails while any build of its composite does not apply the
+settings plugin: an included build, a build an included build includes, a plugin build named in
+`pluginManagement { includeBuild() }`, or the `buildSrc` of any of them. Such a build would declare
+repositories that nothing stops from serving a local version. The failure names the build and
+prints the `plugins { }` block it needs.
 
 A repository that adopts the rule, or applies the settings plugin, also takes on what makes the
 rule safe. `kreateLocalTrustCheck` requires of it:
@@ -152,9 +154,10 @@ rule safe. `kreateLocalTrustCheck` requires of it:
 - `<verify-metadata>` and `<verify-signatures>` both `true`;
 - no trusted artifact broader than the rule (see
   [](Local-Development-Safety.md#dependency-verification) for what is allowed);
-- every `<trusted-key>` that covers `com.davils` is the Davils signing key,
-  `36F578E8AD2D4391E0FA6C18154C625FAD370063`;
-- no `com.davils` component recorded with checksums but no `<pgp>`;
+- every `<trusted-key>` that covers `com.davils` names the Davils signing key by its full
+  fingerprint, `36F578E8AD2D4391E0FA6C18154C625FAD370063`;
+- no `<ignored-key>` names that key;
+- no `com.davils` component recorded with a checksum or a `<pgp>` of its own;
 - no `org.gradle.dependency.verification=lenient` or `off` in `gradle.properties`, and in CI a
   build started in strict mode.
 
@@ -215,11 +218,10 @@ kreateSettings {
     // The name the local repository is reported under in resolution errors.
     repositoryName = "KreateLocal"
 
-    // The variables that mean CI when set to anything but an empty value, "false" or "0".
-    // Must match the project plugin's list, and must not be empty.
-    ciEnvironmentVariables = listOf(
-        "CI", "GITLAB_CI", "GITHUB_ACTIONS", "CI_PIPELINE_ID", "JENKINS_URL", "TEAMCITY_VERSION", "TF_BUILD"
-    )
+    // Further variables that mean CI when set to anything but an empty value, "false" or "0".
+    // CI, GITLAB_CI, GITHUB_ACTIONS, CI_PIPELINE_ID, JENKINS_URL, TEAMCITY_VERSION and TF_BUILD
+    // always count; this list can only add to them.
+    ciEnvironmentVariables = listOf("BUILDKITE")
 }
 ```
 
@@ -231,7 +233,8 @@ kreate {
         // kreateLocalTrustCheck stays registered.
         enabled = false
 
-        // The key every <trusted-key> that covers com.davils must name.
+        // The key every <trusted-key> that covers com.davils must name: a full fingerprint,
+        // 40 hexadecimal characters.
         signingKeyFingerprint = "36F578E8AD2D4391E0FA6C18154C625FAD370063"
     }
 }

@@ -34,7 +34,8 @@ A CI build also refuses to resolve a local version that reaches it some other wa
 repository or a version typed by hand. In a build that applies the settings plugin, every
 configuration of its projects and of their build scripts is checked once it has resolved, so the
 guard holds even with local mode switched off. A variable counts as set unless it is empty,
-`false` or `0`, so `CI=false` is no CI:
+`false` or `0`, so `CI=false` is no CI. The seven default variables always count: a
+`ciEnvironmentVariables` list can add variables, never remove one:
 
 ```
 Kreate refuses to resolve a local build in CI.
@@ -133,7 +134,9 @@ The rule is the whole line, reason included, exactly as written in
 the file with the same parser, which reads it as Gradle does and refuses what Gradle would read
 differently from a plain reading: a DOCTYPE, prefixed elements or attributes, unknown elements,
 unknown attributes on a `<trust>`, a repeated `<configuration>`, `<trusted-artifacts>` or
-`<components>`, and a nested `<trusted-artifacts>`. A file it refuses fails the build.
+`<components>`, and a nested `<trusted-artifacts>`. It also refuses a file that is not UTF-8 and a
+`<trust>` written with a character or entity reference such as `&#36;`, because the pipeline
+removes the rule by its exact UTF-8 text. A file it refuses fails the build.
 
 What the rule allows: any artifact of `com.davils` or one of its subgroups whose version ends in
 `-local-SNAPSHOT` is accepted without a signature and without a checksum, from whichever repository
@@ -159,20 +162,30 @@ Two checks keep it narrow:
 A repository *adopts* the rule when its metadata carries the rule or a variant of it, or when it
 applies the settings plugin.
 
-| Rule                                                                                    | Applies to      |
-|-----------------------------------------------------------------------------------------|-----------------|
-| The file is readable and unambiguous                                                    | every build     |
-| The rule is present, but only while local mode is on; otherwise the status reports it  | every build     |
-| No variant of the rule: another reason, attribute, value or a broader version           | every build     |
-| The rule appears verbatim in the text, so the pipeline can remove it                    | every build     |
-| No `-local-SNAPSHOT` text outside the rule                                              | every build     |
-| No `<component>` at a `-local-` version                                                 | every build     |
-| Every `<trust>` is the rule, a safe form, or a group outside `com.davils` (below)       | adopted builds  |
-| `<verify-metadata>` and `<verify-signatures>` are `true`                                | adopted builds  |
-| Every `<trusted-key>` covering `com.davils` is `signingKeyFingerprint`                  | adopted builds  |
-| No `com.davils` artifact recorded with checksums but no `<pgp>`                         | adopted builds  |
-| `org.gradle.dependency.verification` in `gradle.properties` is not `lenient` or `off`   | adopted builds  |
-| In CI, the build runs with strict verification                                          | adopted builds  |
+| Rule                                                                                       | Applies to     |
+|--------------------------------------------------------------------------------------------|----------------|
+| The file is UTF-8, readable and unambiguous, with no reference inside a `<trust>`          | every build    |
+| The rule is present, but only while local mode is on; otherwise the status reports it     | every build    |
+| No variant of the rule: another reason, attribute, value or a broader version              | every build    |
+| Removing the rule by its exact text leaves neither the rule nor a variant (see below)      | every build    |
+| No `-local-SNAPSHOT` text outside the rule                                                 | every build    |
+| No `<component>` at a `-local-` version                                                    | every build    |
+| Every `<trust>` is the rule, a safe form, or a group outside `com.davils` (below)          | adopted builds |
+| `<verify-metadata>` and `<verify-signatures>` are `true`                                   | adopted builds |
+| `signingKeyFingerprint` is a full fingerprint, 40 hexadecimal characters                   | adopted builds |
+| Every `<trusted-key>` covering `com.davils` names that fingerprint, not a long id           | adopted builds |
+| No `<ignored-key>`, global or per artifact, names that key or a suffix of it               | adopted builds |
+| No `com.davils` `<component>` records a checksum or a `<pgp>` of its own                   | adopted builds |
+| `org.gradle.dependency.verification` in `gradle.properties` is not `lenient` or `off`      | adopted builds |
+| In CI, the build runs with strict verification                                             | adopted builds |
+
+A `com.davils` artifact is verified by the trusted Davils key alone. Gradle accepts an artifact on a
+per-component `<pgp>` or checksum, and on its checksum once the signing key is ignored, so any of
+these would let an artifact signed by another key, or not signed at all, through.
+
+The rule passes the removal check when it is written exactly as printed, outside any comment or
+`CDATA` section, once for every entry Gradle reads as the rule, and when the file without that text
+admits no local build any more.
 
 A `<trust>` entry of an adopted repository passes only when it is one of these:
 
@@ -187,8 +200,15 @@ A `<trust>` entry of an adopted repository passes only when it is one of these:
 An entry without a `group` trusts every group and fails, unless it is a safe form. A missing
 `reason` does not make an entry broader.
 
-The default fingerprint is the Davils signing key, `36F578E8AD2D4391E0FA6C18154C625FAD370063`.
-A repository that neither carries the rule nor applies the settings plugin passes the check.
+The default fingerprint is the Davils signing key, `36F578E8AD2D4391E0FA6C18154C625FAD370063`,
+compared ignoring case. A `<trusted-key>` that names it by its 16-character long id is refused with
+the full fingerprint to use instead. A repository that neither carries the rule nor applies the
+settings plugin passes the check.
+
+The check reads `gradle/verification-metadata.xml` and `gradle.properties` of the settings
+directory, which Gradle reads, even when the root project is relocated. It audits the build it is
+registered in: when that build runs as an included build, the metadata of the root build governs
+verification, and the root build's own check is the one that counts.
 
 ## CI builds never see the rule
 
@@ -199,6 +219,10 @@ repository's copy admits on a developer's machine. This is why the rule has to b
 a variant would survive the removal, and is refused by both checks for that reason.
 `kreateLocalTrustCheck` passes on the file without the rule, because local mode is never active in
 CI.
+
+The settings plugin checks the result before anything else of a CI build: when the root build's
+metadata still carries the rule, a variant of it, or cannot be read, it fails at settings time, so no
+plugin, build script or dependency is resolved against a file that still admits local builds.
 
 ## No remote serves a local version
 
@@ -211,9 +235,10 @@ as well: only the repository %product% declared may serve a local version, and i
 else. A remote that served such a version, by mistake or on purpose, is never asked for it, so the
 trust rule above can only ever admit what `kreateLocalPublish` installed on this machine.
 
-A root build that carries the rule fails while an included build or `buildSrc` does not apply the
-settings plugin, and a build that carries the rule fails when it leaves its plugin repositories to
-the implicit Gradle Plugin Portal.
+A root build that carries the rule governs every build of its composite: it fails while any build of
+it does not apply the settings plugin, an included build, a build an included build includes, a
+plugin build named in `pluginManagement { includeBuild() }`, or the `buildSrc` of any of them, and
+while any of them leaves its plugin repositories to the implicit Gradle Plugin Portal.
 
 A plain `-SNAPSHOT` would not do: Davils publishes real snapshots, so a remote snapshot of the same
 version would compete with the local build, and could win.
@@ -257,9 +282,14 @@ block.
 - **Detached configurations.** Gradle offers no hook on a configuration created with
   `detachedConfiguration`, so the CI guard does not see it. It resolves from the project's
   repositories, which exclude local versions, so it cannot reach one from a remote.
-- **Builds without the settings plugin.** An included build or `buildSrc` is required to apply it
-  only when the root build carries the rule. A build that applies neither plugin is not protected
-  at all.
+- **The settings script's own `plugins { }` block.** Gradle resolves it before any settings plugin
+  applies, from repositories %product% cannot reach yet. Only the explicit plugin repositories and
+  the CI failure at settings time stand between it and a local version.
+- **Builds without the settings plugin.** The builds of a composite are required to apply it only
+  when the root build carries the rule. A build that applies neither plugin is not protected at all.
+- **Javadoc and sources of `com.davils`.** The safe forms `file=".*-javadoc[.]jar"` and
+  `file=".*-sources[.]jar"` trust every group, `com.davils` included, so these jars are accepted
+  unsigned. This is accepted because they are never on a compile or runtime classpath.
 - **Every repository needs 5.7.0.** The rails are enforced by the plugins of the repository that
   builds, not by the one that published. A repository on an older %product% applies none of them.
 

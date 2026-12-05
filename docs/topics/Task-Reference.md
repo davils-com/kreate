@@ -604,7 +604,10 @@ tasks do nothing until one is run by name, and all of them refuse to run in CI. 
             carries a variant of the trust rule for local builds, lacks it while local mode is on,
             or records the checksums of a local build. In a repository that adopts the rule, also
             when it trusts <code>com.davils</code> artifacts beyond it, does not verify signatures
-            and metadata, trusts another key for <code>com.davils</code>, or verifies leniently.
+            and metadata, trusts another key for <code>com.davils</code>, ignores the signing key,
+            records a checksum or a key of its own for a <code>com.davils</code> component, or
+            verifies leniently, and when removing the rule by its exact text would leave it in
+            force.
             Stays registered with <code>local { enabled = false }</code>. Part of
             <code>check</code>.
         </td>
