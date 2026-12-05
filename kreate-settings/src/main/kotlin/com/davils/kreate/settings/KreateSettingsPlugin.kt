@@ -134,7 +134,8 @@ public class KreateSettingsPlugin : Plugin<Settings> {
 private fun Settings.refuseTrustRuleInCi(state: LocalModeState) {
     val isRootBuild = gradle.parent == null
     val ciVariable = state.inputs.ciVariable
-    if (!isRootBuild || ciVariable == null || !governsLocalBuilds()) return
+    if (!isRootBuild || ciVariable == null || startParameter.writesVerificationMetadata()) return
+    if (!governsLocalBuilds()) return
 
     throw trustRuleInCiFailure(File(settingsDir, VERIFICATION_METADATA_PATH), ciVariable)
 }

@@ -261,6 +261,7 @@ class KreateSettingsPluginTest : FunSpec({
             val failure = shouldThrow<GradleException> { fake.evaluate() }
 
             failure.message.orEmpty() shouldContain "refuses to build in CI, detected by GITHUB_ACTIONS"
+            failure.message.orEmpty() shouldContain "admits local builds"
         }
 
         test("fails in CI while the metadata carries a variant of the rule") {
@@ -269,7 +270,26 @@ class KreateSettingsPluginTest : FunSpec({
             val providers = fakeProviders(environment = mapOf("CI" to "1"))
             val fake = applied(extension(), providers, settingsDirectory = directory)
 
-            shouldThrow<GradleException> { fake.evaluate() }
+            val failure = shouldThrow<GradleException> { fake.evaluate() }
+
+            failure.message.orEmpty() shouldContain "refuses to build in CI, detected by CI"
+            failure.message.orEmpty() shouldContain "admits local builds"
+        }
+
+        test("lets a CI job regenerate the metadata, which keeps the rule") {
+            val directory = workspace.freshDirectory("settings")
+            verificationMetadata(directory, TRUST_RULE_XML)
+            val providers = fakeProviders(environment = mapOf("GITHUB_ACTIONS" to "true"))
+            val fake = applied(
+                extension(),
+                providers,
+                settingsDirectory = directory,
+                writtenVerifications = listOf("sha256")
+            )
+
+            fake.evaluate()
+
+            beforeProjectActions(fake).filterIsInstance<LocalCiGuardAction>().size shouldBe 1
         }
 
         test("builds in CI once the pipeline removed the rule") {

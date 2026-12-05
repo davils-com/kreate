@@ -43,6 +43,15 @@ private const val INCLUDED_TASK: String = "dependsOn(gradle.includedBuild(\"incl
 
 private const val NESTED_TASK: String = "dependsOn(gradle.includedBuild(\"nested\").task(\":z\"))"
 
+private const val LOCAL_LIBRARY_BUILD: String = """
+plugins { `java-library` }
+group = "com.davils.fixture"
+version = "1.1.0-local-SNAPSHOT"
+"""
+
+private fun includeBuildOf(build: KreateBuildFixture): String =
+    "\nincludeBuild(\"${build.rootDirectory.invariantSeparatorsPath}\")\n"
+
 private fun settingsNamed(name: String): String =
     "plugins { id(\"com.davils.kreate.settings\") }\nrootProject.name = \"$name\""
 
@@ -225,6 +234,29 @@ class LocalSafetyFunctionalTest : FunSpec({
             val result = app.buildAndFail("help")
 
             result.output shouldContain "while running in CI"
+        }
+
+        test("a configured list of CI variables cannot switch the defaults off in the project guard") {
+            val included = KreateBuildFixture.createIn(workspace)
+            included.write("settings.gradle.kts", "rootProject.name = \"dependency\"")
+            included.write("build.gradle.kts", LOCAL_LIBRARY_BUILD)
+            val app = producer()
+            app.file("settings.gradle.kts").appendText(includeBuildOf(included))
+            app.file("build.gradle.kts").appendText(
+                """
+
+                kreate { local { ciEnvironmentVariables.set(listOf("UNUSED")) } }
+                val library = configurations.create("library")
+                dependencies { library("com.davils.fixture:dependency:1.1.0-local-SNAPSHOT") }
+                ${printTask("library")}
+                """.trimIndent()
+            )
+            app.withEnvironment("GITHUB_ACTIONS", "true")
+
+            val result = app.buildAndFail("printResolved")
+
+            result.output shouldContain "Kreate refuses to resolve a local build in CI."
+            result.output shouldContain "Detected by:   GITHUB_ACTIONS"
         }
 
         test("a configured list of CI variables cannot switch the defaults off in the project plugin") {
@@ -519,6 +551,35 @@ class LocalSafetyFunctionalTest : FunSpec({
             val result = app.buildAndFail("help", "--dependency-verification=off")
 
             result.output shouldContain "refuses to build in CI, detected by GITHUB_ACTIONS"
+            result.output shouldContain "admits local builds"
+        }
+
+        test("lets a CI job regenerate the metadata with the rule, while a local version stays refused") {
+            val included = KreateBuildFixture.createIn(workspace)
+            included.write("settings.gradle.kts", PLUGIN_REPOSITORIES + settingsNamed("library"))
+            included.write("build.gradle.kts", LOCAL_LIBRARY_BUILD)
+            val app = KreateBuildFixture.createIn(workspace)
+            app.write(
+                "settings.gradle.kts",
+                PLUGIN_REPOSITORIES + settingsNamed("app") + includeBuildOf(included)
+            )
+            app.write(
+                "build.gradle.kts",
+                """
+                val library = configurations.create("library")
+                dependencies { library("$LIBRARY:1.1.0-local-SNAPSHOT") }
+                ${printTask("library")}
+                """.trimIndent()
+            )
+            app.admitLocalBuilds()
+            app.withEnvironment("GITHUB_ACTIONS", "true")
+
+            val regenerated = app.build("help", "--write-verification-metadata", "sha256")
+            val resolving = app.buildAndFail("printResolved", "--write-verification-metadata", "sha256")
+
+            regenerated.output shouldNotContain "refuses to build in CI"
+            app.file("gradle/verification-metadata.xml").readText() shouldContain KreateBuildFixture.LOCAL_TRUST_RULE
+            resolving.output shouldContain "Kreate refuses to resolve a local build in CI."
         }
     }
 
