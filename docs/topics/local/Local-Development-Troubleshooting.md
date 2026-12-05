@@ -57,7 +57,9 @@ Kreate local mode is on, but this build cannot reach the local repository.
 ```
 
 The build rejects project repositories (`FAIL_ON_PROJECT_REPOS`) or ignores them
-(`PREFER_SETTINGS`), and its settings script does not declare the local repository. Declare it
+(`PREFER_SETTINGS`), or prefers them (`PREFER_PROJECT`) while its settings script declares
+repositories of its own, which Gradle would drop for every project that declares one. Its settings
+script does not declare the local repository. Declare it
 with `kreateSettings.localRepository(this)` and hand it to the `exclusiveContent` block, as in
 [](Local-Development-Setup.md#declare-the-local-repository). The message prints the snippet.
 
@@ -76,7 +78,8 @@ has no trust rule for local builds.
 ```
 
 Add the rule the message prints inside `<trusted-artifacts>`. A rule with a different group, a
-different version pattern or no `regex="true"` is not the rule: copy it as printed. Switch local
+different version pattern, no `regex="true"` or another reason is a variant, and is refused: copy it
+as printed, on one line, because the pipeline removes it by its exact text. Switch local
 mode off for a single build with `-Pkreate.local=false`.
 
 ## kreateLocalStatus lists records "written by a Kreate older than 5.7.0"

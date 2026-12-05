@@ -133,8 +133,9 @@ Kreate reacts to the Kotlin plugin you applied rather than guessing at your proj
   never reach a committed lock file; `--write-verification-metadata` is refused the same way.
 - **Strict repositories welcome**: `kreateSettings.localRepository(this)` hands the local repository
   to `exclusiveContent` in builds that reject project repositories, and one narrow trust rule admits
-  the unsigned `-local-SNAPSHOT` builds to dependency verification. No remote is ever asked for such
-  a version, and none is ever uploaded.
+  the unsigned `-local-SNAPSHOT` builds to dependency verification. No remote of a build with the
+  settings plugin is asked for such a version, none is ever uploaded, and the pipeline removes the
+  rule before every CI build. Every repository that takes part needs 5.7.0 or later.
 - **Whole workspaces**: `kreateLocalPublishAll --from core` republishes a library and everything
   downstream of it, in dependency order.
 

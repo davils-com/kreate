@@ -44,7 +44,10 @@ plugins {
 ## Declare the local repository
 
 A build that lets projects declare repositories (`RepositoriesMode.PREFER_PROJECT`, the Gradle
-default) needs nothing more: %product% adds the local repository to every project.
+default) and whose settings script declares **no** repositories needs nothing more: %product% adds
+the local repository to every project. As soon as the settings script declares a repository,
+Gradle drops every repository of the settings script for a project that declares its own, so
+%product% does not add one to the projects and fails instead, with the snippet below.
 
 A Davils repository rejects project repositories with `FAIL_ON_PROJECT_REPOS` and claims
 `com.davils` for its own repositories with `exclusiveContent`. A repository added anywhere else is
@@ -82,9 +85,40 @@ repository serves snapshots only, and only the modules a `kreateLocalPublish` re
 to `exclusiveContent` widens nothing else. A `kreateSettings { }` block, where there is one, comes
 before the call: the call fixes the settings it reads.
 
-A build that rejects project repositories and does not declare the local repository fails as soon
-as local mode is on, and prints this snippet. A build that declares it but keeps it out of
+A build that does not declare the local repository fails as soon as local mode is on, and prints
+this snippet. A build that declares it but keeps it out of
 `exclusiveContent` fails when it resolves a local build, and names the same fix.
+
+## Plugin repositories
+
+`kreateSettings.localRepository(this)` cannot be called inside the `pluginManagement { }` block:
+Gradle evaluates that block before it applies any settings plugin, so `kreateSettings` does not
+exist there yet. To reach local builds of a plugin, declare the local repository in a
+`pluginManagement.repositories { }` block placed after the `plugins { }` block:
+
+```kotlin
+plugins {
+    id("%plugin_id%.settings") version "%version%"
+}
+
+pluginManagement.repositories {
+    kreateSettings.localRepository(this)
+}
+```
+
+A build whose verification metadata carries the trust rule below must declare its plugin
+repositories explicitly. Without a `pluginManagement { repositories { } }` block, Gradle resolves
+plugins from a Gradle Plugin Portal it adds on its own, and that implicit repository cannot be told
+to refuse a `-local-SNAPSHOT` version. The settings plugin fails such a build and prints the block
+to add:
+
+```kotlin
+pluginManagement {
+    repositories {
+        gradlePluginPortal()
+    }
+}
+```
 
 ## Admit local builds to dependency verification
 
@@ -98,13 +132,33 @@ rule inside `<configuration>`:
 </trusted-artifacts>
 ```
 
-Keep the existing entries of `<trusted-artifacts>` next to it. The reason is free text; the group,
-the version and `regex="true"` are checked exactly. What the rule admits, and what it does not, is
+Keep the existing entries of `<trusted-artifacts>` next to it. Copy the line exactly as written,
+reason included: the pipeline removes it by its exact text before every CI build (see
+[](Local-Development-Safety.md#ci-builds-never-see-the-rule)), and every other form of it, such as
+another reason, another attribute order or a broader version, is refused as a variant. What the rule admits, and what it does not, is
 spelled out in [](Local-Development-Safety.md#dependency-verification).
 
-Only the root build's metadata counts. An included build such as `build-logic` is verified by the
-file of the build that includes it, so `build-logic/gradle/verification-metadata.xml` needs the
-rule only for running `build-logic` on its own.
+Only the root build's metadata decides what is verified. An included build such as `build-logic` is
+verified by the file of the build that includes it, so `build-logic/gradle/verification-metadata.xml`
+needs the rule only for running `build-logic` on its own.
+
+A root build that carries the rule fails while one of its included builds, or its `buildSrc`, does
+not apply the settings plugin: such a build would declare repositories that nothing stops from
+serving a local version. The failure names the build and prints the `plugins { }` block it needs.
+
+A repository that adopts the rule, or applies the settings plugin, also takes on what makes the
+rule safe. `kreateLocalTrustCheck` requires of it:
+
+- `<verify-metadata>` and `<verify-signatures>` both `true`;
+- no trusted artifact broader than the rule (see
+  [](Local-Development-Safety.md#dependency-verification) for what is allowed);
+- every `<trusted-key>` that covers `com.davils` is the Davils signing key,
+  `36F578E8AD2D4391E0FA6C18154C625FAD370063`;
+- no `com.davils` component recorded with checksums but no `<pgp>`;
+- no `org.gradle.dependency.verification=lenient` or `off` in `gradle.properties`, and in CI a
+  build started in strict mode.
+
+A repository that neither carries the rule nor applies the settings plugin passes the check.
 
 ## The project plugin
 
@@ -161,7 +215,8 @@ kreateSettings {
     // The name the local repository is reported under in resolution errors.
     repositoryName = "KreateLocal"
 
-    // The variables whose presence means CI. Must match the project plugin's list.
+    // The variables that mean CI when set to anything but an empty value, "false" or "0".
+    // Must match the project plugin's list, and must not be empty.
     ciEnvironmentVariables = listOf(
         "CI", "GITLAB_CI", "GITHUB_ACTIONS", "CI_PIPELINE_ID", "JENKINS_URL", "TEAMCITY_VERSION", "TF_BUILD"
     )
@@ -173,7 +228,11 @@ kreateSettings {
 kreate {
     local {
         // Do not register the local development tasks in this repository.
+        // kreateLocalTrustCheck stays registered.
         enabled = false
+
+        // The key every <trusted-key> that covers com.davils must name.
+        signingKeyFingerprint = "36F578E8AD2D4391E0FA6C18154C625FAD370063"
     }
 }
 ```

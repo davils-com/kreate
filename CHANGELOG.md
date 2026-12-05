@@ -7,17 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## 5.7.0 - 2026-12-05
 
+Every repository that takes part in local development needs 5.7.0 or later, the one that publishes and every one that
+resolves: the safety rails below are enforced by the plugins of the build that runs, and a repository on an older Kreate
+applies none of them.
+
 ### Added
 
 - **`kreateSettings.localRepository(repositories)` declares the local repository in the settings script** and returns
   it, or declares nothing and returns `null` while local mode is off. A build with `FAIL_ON_PROJECT_REPOS` hands it to
   the `exclusiveContent` block that claims `com.davils`, in `settings.gradle.kts` and in
-  `build-logic/settings.gradle.kts`; a build that allows project repositories still gets it added to every project.
-- **`kreateLocalTrustCheck` checks the trust rule for local builds**, as part of `check`. It fails when
-  `gradle/verification-metadata.xml` lacks the rule, trusts `com.davils` artifacts beyond it, or records the checksums
-  of a local build.
+  `build-logic/settings.gradle.kts`; a build that allows project repositories and declares none in its settings script
+  still gets it added to every project. It cannot be called inside `pluginManagement { }`; a
+  `pluginManagement.repositories { }` block after `plugins { }` reaches local builds of a plugin.
+- **`kreateLocalTrustCheck` checks the trust rule for local builds**, as part of `check`, and stays registered with
+  `local { enabled = false }`. In every build it fails on a file it cannot read unambiguously, on a variant of the
+  rule, on `-local-SNAPSHOT` text outside the rule, on a component at a `-local-` version, and on a missing rule while
+  local mode is on. In a repository that adopts the rule, by carrying it or by applying the settings plugin, it also
+  fails on a trusted artifact that may cover `com.davils` and is not one of the known safe forms, on
+  `verify-metadata` or `verify-signatures` off, on a trusted key for `com.davils` other than
+  `kreate { local { signingKeyFingerprint } }`, on a `com.davils` artifact with checksums but no signature, on
+  `org.gradle.dependency.verification=lenient` or `off` in `gradle.properties`, and in CI on a build not run in strict
+  mode.
+- **`local { signingKeyFingerprint }`** names the key every trusted key covering `com.davils` must be, by default the
+  Davils signing key `36F578E8AD2D4391E0FA6C18154C625FAD370063`.
 - **`kreateLocalStatus` diagnoses the setup.** It checks the settings plugin and the local repository in the root and
-  in `build-logic`, the trust rule, and a `kreate.local=false` switch, and prints the fix for every gap.
+  in `build-logic`, Kotlin or Groovy, the trust rule, and a `kreate.local=false` switch, and prints the fix for every
+  gap.
+- **API:** `kreate-settings` gains `readVerificationMetadata` with `VerificationMetadataReading`,
+  `VerificationMetadataDocument`, `TrustEntry`, `TrustedKeyEntry` and `ComponentEntry` in
+  `com.davils.kreate.settings.verification`, and `escapedForMessage` and `LocalRepositoryRegistry` in
+  `com.davils.kreate.settings.local`, all `@InternalKreateApi` and shared with the project plugin.
+  `LocalExtension` gains `signingKeyFingerprint`.
 
 ### Changed
 
@@ -27,24 +47,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`./gradlew kreateLocalPublish` at the root of Kreate installs the plugin, the settings plugin and the Detekt rule
   set together.** The plugin depends on the other two at its own version, which a local build of the plugin alone left
   unresolvable.
-- **No repository but the local one is asked for a `-local-SNAPSHOT` version.** The settings plugin excludes such
-  versions from every other repository of `pluginManagement` and `dependencyResolutionManagement`, and the project
-  plugin from every repository of its projects, so a remote cannot shadow a local build.
 - **A build that cannot reach the local repository fails while local mode is on**, with the snippet that declares it:
-  when project repositories are rejected or ignored and the settings script declares none, or when `exclusiveContent`
-  keeps the declared one out.
-- **Dependency verification admits local builds through exactly one rule**:
-  `<trust group="^com[.]davils($|([.].*))" version=".*-local-SNAPSHOT" regex="true" reason="..."/>`. While local mode
-  is on, a root build whose verification metadata lacks it fails before anything resolves and prints it.
-- **The CI variables of the settings plugin are documented completely.** The KDoc of `ciEnvironmentVariables` named
-  four of the seven.
+  when project repositories are rejected or ignored, or preferred while the settings script declares repositories of
+  its own, and the settings script does not declare the local one, or when `exclusiveContent` keeps the declared one
+  out.
+- **Dependency verification admits local builds through exactly one rule**, written verbatim, reason included:
+  `<trust group="^com[.]davils($|([.].*))" version=".*-local-SNAPSHOT" regex="true" reason="Builds installed by
+  kreateLocalPublish are unsigned and exist on this machine only. Every other com.davils artifact is verified by its
+  signature."/>`. The pipeline removes it by its exact text before a CI build. While local mode is on, a root build
+  whose verification metadata lacks it, carries a variant of it or cannot be read fails before anything resolves.
+- **Both plugins read `gradle/verification-metadata.xml` with one parser that reads it as Gradle does** and refuses
+  what could be read two ways: a DOCTYPE, prefixed elements or attributes, unknown elements, unknown attributes on a
+  `<trust>`, a repeated `<configuration>`, `<trusted-artifacts>` or `<components>`, and a nested
+  `<trusted-artifacts>`.
+- **A CI variable set to an empty value, `false` or `0` no longer means CI**, in both plugins and in Kreate's own build,
+  which now knows all seven variables. An empty `ciEnvironmentVariables` is refused.
+- **`LocalModule` refuses names that could leave the local repository**, such as `..`, and `kreateLocalClean` compares
+  canonical paths and skips a group outside the repository.
+- **Values a failure message echoes are escaped**, so a control character in a coordinate, a library name or a path
+  cannot rewrite the message.
 
 ### Security
 
-- **A `-local-SNAPSHOT` version is never uploaded.** Every upload to a Maven repository refuses it, in consuming
-  builds and in Kreate's own build.
-- **A CI build refuses to resolve a `-local-SNAPSHOT` version** that reaches it through any repository, included build
-  or declaration, even with local mode off.
+- **No repository but the local one is asked for a `-local-SNAPSHOT` version.** The settings plugin excludes such
+  versions from every other repository of `pluginManagement` and `dependencyResolutionManagement` and from the
+  repositories and build script repositories of every project, and the project plugin from every repository of its
+  projects. A `mavenLocal()` the build declares itself is excluded too: only the repository Kreate declared is exempt,
+  and it serves nothing but `-local-SNAPSHOT` versions. The repositories of a `buildscript { }` block of the settings
+  script are resolved before any settings plugin applies and cannot be excluded.
+- **A root build that carries the trust rule fails while an included build or `buildSrc` lacks the settings plugin,
+  or while it leaves its plugin repositories to the implicit Gradle Plugin Portal**, and prints the block to add.
+- **A `-local` version is never uploaded.** Every upload to a Maven or Ivy repository and `publishPlugins` refuse it,
+  in consuming builds and in Kreate's own build.
+- **A CI build refuses to resolve a `-local-SNAPSHOT` version** in any configuration of the projects of a build that
+  applies the settings plugin and of their build scripts, even with local mode off. A detached configuration is not
+  seen, and relies on the exclusion from every remote.
 - **`--write-verification-metadata` is refused while local mode is on**, by the settings plugin and the project
   plugin, like `--write-locks`, so the checksums of a local build never reach the committed metadata.
 

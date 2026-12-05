@@ -600,9 +600,13 @@ tasks do nothing until one is run by name, and all of them refuse to run in CI. 
     <tr>
         <td><code>kreateLocalTrustCheck</code></td>
         <td>
-            Fails when <code>gradle/verification-metadata.xml</code> lacks the trust rule for
-            local builds, trusts <code>com.davils</code> artifacts beyond it, or records the
-            checksums of a local build. Part of <code>check</code>.
+            Fails when <code>gradle/verification-metadata.xml</code> cannot be read unambiguously,
+            carries a variant of the trust rule for local builds, lacks it while local mode is on,
+            or records the checksums of a local build. In a repository that adopts the rule, also
+            when it trusts <code>com.davils</code> artifacts beyond it, does not verify signatures
+            and metadata, trusts another key for <code>com.davils</code>, or verifies leniently.
+            Stays registered with <code>local { enabled = false }</code>. Part of
+            <code>check</code>.
         </td>
         <td><code>build/kreate/local/trust-check.txt</code></td>
     </tr>

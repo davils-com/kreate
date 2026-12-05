@@ -21,6 +21,10 @@ not the version catalog, not `gradle.properties`, not a lock file. A repository 
 been set up once, as [](Local-Development-Setup.md) describes: the settings plugin, and in a build
 that rejects project repositories or verifies signatures, the local repository and one trust rule.
 
+Every repository that takes part needs %product% 5.7.0 or later, the one that publishes and every
+one that resolves: the safety rails are enforced by the plugins of the build that runs, and a
+repository on an older %product% applies none of them.
+
 ## The two halves
 
 The feature is two plugins, and a repository needs both.
@@ -56,9 +60,10 @@ Kreate local mode is ON — 1 library resolved from /home/dev/.m2/repository:
 - **Local versions.** A local build of `3.0.0` is installed as `3.0.0-local-SNAPSHOT`, and the
   local repository is declared `snapshotsOnly()`. A local build can never be served in place of
   a release or a remote snapshot of the same version.
-- **No remote poses as local.** Every other repository is barred from serving a
-  `-local-SNAPSHOT` version, so the one trust rule that admits unsigned local builds to dependency
-  verification admits nothing from a remote.
+- **No remote poses as local.** Every other repository of a build that applies the settings
+  plugin is barred from serving a `-local-SNAPSHOT` version, so the one trust rule that admits
+  unsigned local builds to dependency verification admits nothing from a remote. The limits are
+  listed in [](Local-Development-Safety.md#what-the-rails-do-not-cover).
 - **Exact coordinates.** Only what a publish actually installed is substituted, and the local
   repository is filtered to those modules. A sibling artefact in the same group still resolves the
   way it always did.
