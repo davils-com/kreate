@@ -805,6 +805,7 @@ public final class com/davils/kreate/local/LocalWorkflowTaskNames {
 	public static final field PUBLISH Ljava/lang/String;
 	public static final field PUBLISH_ALL Ljava/lang/String;
 	public static final field STATUS Ljava/lang/String;
+	public static final field TRUST_CHECK Ljava/lang/String;
 }
 
 public abstract class com/davils/kreate/local/LocalWorkspaceExtension {

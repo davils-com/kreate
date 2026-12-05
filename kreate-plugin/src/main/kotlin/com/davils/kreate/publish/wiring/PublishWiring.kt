@@ -23,10 +23,13 @@ import com.davils.kreate.settings.local.isActive
 import com.davils.kreate.settings.local.resolveLocalMode
 import com.davils.kreate.settings.local.workspace
 import org.gradle.api.Project
+import org.gradle.api.publish.maven.MavenPublication
 import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
 import org.gradle.kotlin.dsl.withType
 
 internal fun Project.initializePublish(extension: KreateExtension) {
+    refuseLocalVersionUploads()
+
     val publishConfig = extension.project.publish
     if (!publishConfig.enabled.get()) return
 
@@ -37,6 +40,18 @@ internal fun Project.initializePublish(extension: KreateExtension) {
     registerReleaseGuard(extension)
     guardRemotePublishing(extension)
 }
+
+private fun Project.refuseLocalVersionUploads() {
+    tasks.withType<PublishToMavenRepository>()
+        .configureEach {
+            val upload = this
+            val coordinate = providers.provider { upload.publication.coordinateOf() }
+            val target = providers.provider { upload.repository.name }
+            doFirst(LocalVersionUploadRefusal(coordinate, target))
+        }
+}
+
+private fun MavenPublication.coordinateOf(): String = "$groupId:$artifactId:$version"
 
 private fun Project.guardRemotePublishing(extension: KreateExtension) {
     val mode = resolveLocalMode(

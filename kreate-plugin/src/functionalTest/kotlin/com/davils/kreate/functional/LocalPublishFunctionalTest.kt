@@ -85,7 +85,7 @@ class LocalPublishFunctionalTest : FunSpec({
                 val result = fixture.build("kreateLocalPublish")
 
                 result.task(":kreateLocalPublish")?.outcome shouldBe TaskOutcome.SUCCESS
-                fixture.mavenRepository.resolve("com/example/producer/1.4.0-SNAPSHOT")
+                fixture.mavenRepository.resolve("com/example/producer/1.4.0-local-SNAPSHOT")
                     .isDirectory shouldBe true
             }
 
@@ -107,7 +107,7 @@ class LocalPublishFunctionalTest : FunSpec({
                 record.isFile shouldBe true
 
                 val contents = record.readText()
-                contents shouldContain "version=1.4.0-SNAPSHOT"
+                contents shouldContain "version=1.4.0-local-SNAPSHOT"
                 contents shouldContain "producer"
             }
 
@@ -189,8 +189,61 @@ class LocalPublishFunctionalTest : FunSpec({
                 val result = fixture.build("kreateLocalStatus")
 
                 result.output shouldContain "producer"
-                result.output shouldContain "2.0.0-SNAPSHOT"
+                result.output shouldContain "2.0.0-local-SNAPSHOT"
                 result.output shouldContain "Local mode is ON"
+            }
+        }
+
+        context("kreateLocalStatus diagnosing the setup") {
+            test("names every gap with its fix") {
+                val fixture = producer()
+
+                val result = fixture.build("kreateLocalStatus")
+
+                result.output shouldContain "Setup of this build:"
+                result.output shouldContain "GAP  The settings plugin is applied in settings.gradle.kts"
+                result.output shouldContain "kreateSettings.localRepository(this)"
+                result.output shouldContain "gap(s) in the setup. Each one names its fix."
+            }
+
+            test("names a switch in the project properties") {
+                val fixture = producer()
+                fixture.write("gradle.properties", "producer.version=1.4.0\nkreate.local=false")
+
+                val result = fixture.build("kreateLocalStatus")
+
+                result.output shouldContain "Remove kreate.local=false from gradle.properties."
+            }
+        }
+
+        context("kreateLocalTrustCheck") {
+            test("runs with check") {
+                val fixture = producer()
+
+                val result = fixture.build("check", "--dry-run")
+
+                result.output shouldContain ":kreateLocalTrustCheck SKIPPED"
+            }
+
+            test("fails verification metadata without the trust rule") {
+                val fixture = producer()
+                fixture.write(
+                    "gradle/verification-metadata.xml",
+                    """
+                    <verification-metadata xmlns="https://schema.gradle.org/dependency-verification">
+                       <configuration>
+                          <trusted-artifacts>
+                             <trust group="com.davils" regex="false"/>
+                          </trusted-artifacts>
+                       </configuration>
+                    </verification-metadata>
+                    """.trimIndent()
+                )
+
+                val result = fixture.buildAndFail("kreateLocalTrustCheck", "--dependency-verification=off")
+
+                result.output shouldContain "The trust rule for local builds is missing."
+                result.output shouldContain "trusts com.davils artifacts beyond local builds"
             }
         }
 
@@ -201,7 +254,7 @@ class LocalPublishFunctionalTest : FunSpec({
 
                 fixture.build("kreateLocalClean")
 
-                fixture.mavenRepository.resolve("com/example/producer/1.4.0-SNAPSHOT")
+                fixture.mavenRepository.resolve("com/example/producer/1.4.0-local-SNAPSHOT")
                     .exists() shouldBe false
                 fixture.stateDirectory.resolve("com.example.producer.properties")
                     .exists() shouldBe false
@@ -237,7 +290,7 @@ class LocalPublishFunctionalTest : FunSpec({
                 val result = fixture.buildAndFail("kreateResolveAndLockAll", "--write-locks")
 
                 result.output shouldContain "Refusing to write lock files"
-                result.output shouldContain "com.example:producer:1.4.0-SNAPSHOT"
+                result.output shouldContain "com.example:producer:1.4.0-local-SNAPSHOT"
             }
 
             test("turns dependency locking off rather than failing every build") {
@@ -272,7 +325,40 @@ class LocalPublishFunctionalTest : FunSpec({
                 val result = fixture.buildAndFail("publishAllPublicationsToSharedRepository")
 
                 result.output shouldContain "Refusing to publish to a remote repository"
-                result.output shouldContain "producer:1.4.0-SNAPSHOT"
+                result.output shouldContain "producer:1.4.0-local-SNAPSHOT"
+            }
+
+            test("refuses to upload a local build to any repository but the local one") {
+                val fixture = producer(
+                    extraPlugins = listOf("""id("maven-publish")"""),
+                    extra = """
+                        publishing {
+                            repositories {
+                                maven {
+                                    name = "Shared"
+                                    url = uri(layout.buildDirectory.dir("shared-registry"))
+                                }
+                            }
+                        }
+                    """.trimIndent()
+                )
+
+                val upload = "publishAllPublicationsToSharedRepository"
+                val result = fixture.buildAndFail(upload, "-Pkreate.local.publish=true")
+
+                result.output shouldContain "Refusing to publish com.example:producer:1.4.0-local-SNAPSHOT"
+                result.output shouldContain "to the repository 'Shared'"
+                fixture.file("build/shared-registry").exists() shouldBe false
+            }
+
+            test("refuses to write verification metadata that would record a local build") {
+                val fixture = producer()
+                fixture.build("kreateLocalPublish")
+
+                val result = fixture.buildAndFail("help", "--write-verification-metadata", "sha256")
+
+                result.output shouldContain "Refusing --write-verification-metadata"
+                fixture.file("gradle/verification-metadata.xml").exists() shouldBe false
             }
 
             test("still allows the local publication itself, which is the point") {

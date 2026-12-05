@@ -28,12 +28,13 @@ internal object VersionFeature : KreateFeature {
     override fun apply(project: Project, extension: KreateExtension) {
         val versionExtension = extension.project.version
         val isLocalPublish = isLocalPublish(project, extension)
-        val isSnapshot = isLocalPublish || project.requestsSnapshot(versionExtension)
+        val isSnapshot = project.requestsSnapshot(versionExtension)
 
         project.configureVersion(
             environmentVariable = versionExtension.environment.get(),
             propertyName = versionExtension.property.get(),
-            snapshot = isSnapshot
+            snapshot = isSnapshot,
+            local = isLocalPublish
         )
         project.configureDescription(projectExtension = extension.project)
     }

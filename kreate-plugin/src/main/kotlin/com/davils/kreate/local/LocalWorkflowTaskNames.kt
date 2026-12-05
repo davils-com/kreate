@@ -51,4 +51,12 @@ public object LocalWorkflowTaskNames {
      * @since 4.0.0
      */
     public const val CLEAN: String = LocalTaskNames.CLEAN
+
+    /**
+     * Checks that `gradle/verification-metadata.xml` admits local builds of `com.davils` and nothing
+     * broader. Part of `check`.
+     *
+     * @since 5.7.0
+     */
+    public const val TRUST_CHECK: String = LocalTaskNames.TRUST_CHECK
 }

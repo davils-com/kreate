@@ -25,6 +25,8 @@ internal object LocalWorkflowFeature : KreateFeature {
     override val phase: FeaturePhase = FeaturePhase.LOCAL_WORKFLOW
 
     override fun apply(project: Project, extension: KreateExtension) {
+        project.guardLocalVersions(extension)
+
         val isRootProject = project.parent == null
         if (!isRootProject) return
 
