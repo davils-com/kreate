@@ -134,9 +134,11 @@ The rule is the whole line, reason included, exactly as written in
 the file with the same parser, which reads it as Gradle does and refuses what Gradle would read
 differently from a plain reading: a DOCTYPE, prefixed elements or attributes, unknown elements,
 unknown attributes on a `<trust>`, a repeated `<configuration>`, `<trusted-artifacts>` or
-`<components>`, and a nested `<trusted-artifacts>`. It also refuses a file that is not UTF-8 and a
-`<trust>` written with a character or entity reference such as `&#36;`, because the pipeline
-removes the rule by its exact UTF-8 text. A file it refuses fails the build.
+`<components>`, and a nested `<trusted-artifacts>`. It also refuses a file that is not UTF-8, and a
+`<trust>` that may cover `com.davils` artifacts with a character or entity reference such as `&#36;`
+anywhere but in its `reason`, because the pipeline removes the rule by its exact UTF-8 text. A
+reference in a `reason`, or in an entry whose group stays outside `com.davils`, is read as Gradle
+reads it. A file it refuses fails the build.
 
 What the rule allows: any artifact of `com.davils` or one of its subgroups whose version ends in
 `-local-SNAPSHOT` is accepted without a signature and without a checksum, from whichever repository
@@ -164,7 +166,7 @@ applies the settings plugin.
 
 | Rule                                                                                       | Applies to     |
 |--------------------------------------------------------------------------------------------|----------------|
-| The file is UTF-8, readable and unambiguous, with no reference inside a `<trust>`          | every build    |
+| UTF-8, readable, unambiguous, no reference in a `<trust>` that may cover `com.davils`      | every build    |
 | The rule is present, but only while local mode is on; otherwise the status reports it     | every build    |
 | No variant of the rule: another reason, attribute, value or a broader version              | every build    |
 | Removing the rule by its exact text leaves neither the rule nor a variant (see below)      | every build    |
@@ -220,9 +222,17 @@ a variant would survive the removal, and is refused by both checks for that reas
 `kreateLocalTrustCheck` passes on the file without the rule, because local mode is never active in
 CI.
 
-The settings plugin checks the result before anything else of a CI build: when the root build's
-metadata still carries the rule, a variant of it, or cannot be read, it fails at settings time, so no
-plugin, build script or dependency is resolved against a file that still admits local builds.
+The settings plugin checks the result once the root build's settings script has been evaluated:
+when the root build's metadata still carries the rule, a variant of it, or cannot be read, it fails
+there, before any included build is loaded and before any project is configured. What Gradle
+resolves before that point, the settings script's own `buildscript { }` and `plugins { }` blocks and
+the plugin builds the root names in `pluginManagement { includeBuild() }`, is listed under
+[](#what-the-rails-do-not-cover).
+
+A CI job that regenerates the file with `--write-verification-metadata` restores the committed file,
+rule included, before it runs Gradle. The settings plugin lets such a run through, so that the job
+can record the checksums of an update. Everything else stays in force: no remote serves a local
+version, and a local version that reaches the build any other way still fails it.
 
 ## No remote serves a local version
 
@@ -235,10 +245,21 @@ as well: only the repository %product% declared may serve a local version, and i
 else. A remote that served such a version, by mistake or on purpose, is never asked for it, so the
 trust rule above can only ever admit what `kreateLocalPublish` installed on this machine.
 
-A root build that carries the rule governs every build of its composite: it fails while any build of
-it does not apply the settings plugin, an included build, a build an included build includes, a
-plugin build named in `pluginManagement { includeBuild() }`, or the `buildSrc` of any of them, and
-while any of them leaves its plugin repositories to the implicit Gradle Plugin Portal.
+A root build that carries the rule governs the other builds of its composite: an included build, a
+build an included build includes, a plugin build an included build names in
+`pluginManagement { includeBuild() }`, and the `buildSrc` of the root or of any of them. Each of them
+has to apply the settings plugin and declare its plugin repositories, rather than leave them to the
+implicit Gradle Plugin Portal. The check runs once that build's settings script has been evaluated,
+before Gradle loads its projects, so a build that fails it never resolves its build script classpath.
+A plugin build the root itself names in `pluginManagement { includeBuild() }` is the exception: Gradle
+configures it while it resolves the root's settings plugins, before %product% runs at all. It is
+checked as soon as the settings plugin applies, and fails the build then, after its build script has
+been resolved.
+
+To see each build as Gradle adds it, the settings plugin uses two internals of Gradle: the build
+registry, and the listener manager of the build tree, which it reaches through the parent of the
+root build's listener manager. When a Gradle version no longer offers either, a root build that
+carries the rule fails with a message saying so, rather than leave its composite unchecked.
 
 A plain `-SNAPSHOT` would not do: Davils publishes real snapshots, so a remote snapshot of the same
 version would compete with the local build, and could win.
@@ -287,6 +308,10 @@ block.
   the CI failure at settings time stand between it and a local version.
 - **Builds without the settings plugin.** The builds of a composite are required to apply it only
   when the root build carries the rule. A build that applies neither plugin is not protected at all.
+- **Plugin builds of the root.** A build the root names in `pluginManagement { includeBuild() }` is
+  configured before the root's settings plugin applies. %product% fails the build when it lacks the
+  settings plugin, but only after Gradle has resolved its build script, so a local version a remote
+  served to that build script has been loaded by then. Apply the settings plugin in such a build.
 - **Javadoc and sources of `com.davils`.** The safe forms `file=".*-javadoc[.]jar"` and
   `file=".*-sources[.]jar"` trust every group, `com.davils` included, so these jars are accepted
   unsigned. This is accepted because they are never on a compile or runtime classpath.

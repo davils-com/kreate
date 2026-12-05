@@ -144,9 +144,14 @@ needs the rule only for running `build-logic` on its own.
 
 A root build that carries the rule fails while any build of its composite does not apply the
 settings plugin: an included build, a build an included build includes, a plugin build named in
-`pluginManagement { includeBuild() }`, or the `buildSrc` of any of them. Such a build would declare
-repositories that nothing stops from serving a local version. The failure names the build and
-prints the `plugins { }` block it needs.
+`pluginManagement { includeBuild() }`, or the `buildSrc` of the root or of any of them. Such a build
+would declare repositories that nothing stops from serving a local version. The failure names the
+settings directory of the build and prints the `plugins { }` block it needs. The check runs before
+Gradle loads that build's projects, so a `buildSrc` or an included build that applies the plugin
+passes, and one that does not fails before its build script is resolved. A plugin build the root
+names itself is configured before any settings plugin of the root applies, so give it the settings
+plugin from the start (see
+[](Local-Development-Safety.md#what-the-rails-do-not-cover)).
 
 A repository that adopts the rule, or applies the settings plugin, also takes on what makes the
 rule safe. `kreateLocalTrustCheck` requires of it:
