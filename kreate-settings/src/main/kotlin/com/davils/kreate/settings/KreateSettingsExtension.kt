@@ -65,11 +65,11 @@ public abstract class KreateSettingsExtension @Inject constructor(
     /**
      * The environment variables whose presence means the build is running in CI.
      *
-     * Defaults to `CI`, `GITLAB_CI`, `GITHUB_ACTIONS`, `CI_PIPELINE_ID`, `JENKINS_URL`,
-     * `TEAMCITY_VERSION` and `TF_BUILD`. A blank value, `false` and `0`, in any case, count as
-     * unset, and an empty list is refused. Must agree with the project plugin's list: a build whose
-     * settings substituted a snapshot while its projects still enforced lock files would fail in a
-     * way neither half explains.
+     * `CI`, `GITLAB_CI`, `GITHUB_ACTIONS`, `CI_PIPELINE_ID`, `JENKINS_URL`, `TEAMCITY_VERSION` and
+     * `TF_BUILD` always count, whatever this list holds: it can only add variables, never remove one.
+     * A blank value, `false` and `0`, in any case, count as unset. Must agree with the project
+     * plugin's list: a build whose settings substituted a snapshot while its projects still enforced
+     * lock files would fail in a way neither half explains.
      *
      * @since 3.2.0
      */

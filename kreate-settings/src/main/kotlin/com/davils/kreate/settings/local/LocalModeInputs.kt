@@ -29,9 +29,6 @@ private const val LIBRARY_SEPARATOR: Char = ','
 
 private const val ZERO_VALUE: String = "0"
 
-private const val EMPTY_CI_VARIABLES: String =
-    "ciEnvironmentVariables is empty, so no pipeline would be recognised as CI. Keep at least one variable."
-
 /**
  * The inputs the activation rule is evaluated against.
  *
@@ -83,9 +80,8 @@ public data class LocalModeInputs(
  *
  * @param providers The provider factory of the surrounding `Project` or `Settings`.
  * @param gradleUserHome The Gradle user home holding the state directory.
- * @param ciVariables The environment variables whose presence means CI.
+ * @param ciVariables The configured environment variables that mean CI, in addition to [DEFAULT_CI_VARIABLES].
  * @return The gathered inputs.
- * @throws GradleException If [ciVariables] is empty.
  * @since 3.2.0
  */
 @InternalKreateApi
@@ -97,8 +93,8 @@ public fun gatherLocalModeInputs(
     val requestProperty = providers.gradleProperty(LOCAL_PROPERTY)
     val requested = requestProperty.orElse(providers.environmentVariable(LOCAL_VARIABLE)).orNull
 
-    requireCiVariables(ciVariables)
-    val ciVariable = ciVariables.firstOrNull { variable -> providers.isEnvironmentVariableSet(variable) }
+    val effectiveCiVariables = ciVariablesWith(ciVariables)
+    val ciVariable = effectiveCiVariables.firstOrNull { variable -> providers.isEnvironmentVariableSet(variable) }
 
     val directory = stateDirectoryOf(providers, gradleUserHome)
 
@@ -135,17 +131,18 @@ public fun isContinuousIntegrationValue(value: String?): Boolean {
 }
 
 /**
- * Refuses an empty list of CI environment variables, which would let every pipeline resolve local
- * state.
+ * Returns the environment variables that mean CI: [DEFAULT_CI_VARIABLES], followed by the configured
+ * ones.
  *
- * @param ciVariables The configured variables.
- * @throws GradleException If the list is empty.
+ * The defaults always count, so configuring the list can only add variables and never switch the
+ * detection of a common pipeline off.
+ *
+ * @param configured The variables a build configured.
+ * @return The defaults and the configured variables, without duplicates.
  * @since 5.7.0
  */
 @InternalKreateApi
-public fun requireCiVariables(ciVariables: List<String>) {
-    if (ciVariables.isEmpty()) throw GradleException(EMPTY_CI_VARIABLES)
-}
+public fun ciVariablesWith(configured: List<String>): List<String> = (DEFAULT_CI_VARIABLES + configured).distinct()
 
 /**
  * Parses the value of [LOCAL_PROPERTY].

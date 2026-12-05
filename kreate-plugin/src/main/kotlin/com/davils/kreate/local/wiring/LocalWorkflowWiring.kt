@@ -37,10 +37,10 @@ import com.davils.kreate.settings.local.LocalMode
 import com.davils.kreate.settings.local.LocalModeInputs
 import com.davils.kreate.settings.local.SNAPSHOT_SUFFIX
 import com.davils.kreate.settings.local.VERIFICATION_METADATA_PATH
+import com.davils.kreate.settings.local.ciVariablesWith
 import com.davils.kreate.settings.local.gatherLocalModeInputs
 import com.davils.kreate.settings.local.isContinuousIntegrationValue
 import com.davils.kreate.settings.local.mavenLocalOf
-import com.davils.kreate.settings.local.requireCiVariables
 import com.davils.kreate.settings.local.resolveLocalMode
 import com.davils.kreate.settings.local.stateDirectoryOf
 import org.gradle.api.GradleException
@@ -80,8 +80,7 @@ private const val VERIFICATION_MODE_PROPERTY: String = "org.gradle.dependency.ve
 
 internal fun Project.initializeLocalWorkflow(extension: KreateExtension) {
     val local = extension.local
-    val ciVariables = local.ciEnvironmentVariables.get()
-    requireCiVariables(ciVariables)
+    val ciVariables = ciVariablesWith(local.ciEnvironmentVariables.get())
     val inCi = ciVariables.any { variable -> isEnvironmentVariableSet(variable) }
 
     registerLocalTrustCheck(extension, inCi)

@@ -20,6 +20,7 @@ import com.davils.kreate.KreateExtension
 import com.davils.kreate.local.LocalWorkflowTaskNames
 import com.davils.kreate.settings.local.LOCAL_PROPERTY
 import com.davils.kreate.settings.local.LocalVersionGuard
+import com.davils.kreate.settings.local.ciVariablesWith
 import com.davils.kreate.settings.local.gatherLocalModeInputs
 import com.davils.kreate.settings.local.isActive
 import com.davils.kreate.settings.local.isContinuousIntegrationValue
@@ -35,7 +36,7 @@ internal fun Project.excludeLocalVersions() {
 }
 
 internal fun Project.guardLocalVersions(extension: KreateExtension) {
-    val ciVariables = extension.local.ciEnvironmentVariables.get()
+    val ciVariables = ciVariablesWith(extension.local.ciEnvironmentVariables.get())
     val ciVariable = ciVariables.firstOrNull { variable -> isEnvironmentVariableSet(variable) }
     if (ciVariable != null) guardAgainstLocalVersionsInCi(ciVariable)
 

@@ -16,12 +16,9 @@
 
 package com.davils.kreate.settings.local
 
-import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.shouldBe
-import io.kotest.matchers.string.shouldContain
-import org.gradle.api.GradleException
 import java.io.File
 
 class LocalModeInputsTest : FunSpec({
@@ -102,11 +99,11 @@ class LocalModeInputsTest : FunSpec({
 
         context("continuous integration") {
 
-            test("names the first configured variable that is set") {
+            test("names the first variable that is set, the defaults first") {
                 val home = workspace.freshDirectory()
-                val providers = fakeProviders(environment = mapOf("GITLAB_CI" to "true", "CI" to "true"))
+                val providers = fakeProviders(environment = mapOf("GITLAB_CI" to "true", "BUILDKITE" to "true"))
 
-                val inputs = gatherLocalModeInputs(providers, home, listOf("GITLAB_CI", "CI"))
+                val inputs = gatherLocalModeInputs(providers, home, listOf("BUILDKITE"))
 
                 inputs.continuousIntegration shouldBe true
                 inputs.ciVariable shouldBe "GITLAB_CI"
@@ -134,19 +131,29 @@ class LocalModeInputsTest : FunSpec({
                 isContinuousIntegrationValue(null) shouldBe false
             }
 
-            test("refuses an empty list of variables") {
+            test("keeps the defaults when the list is empty") {
                 val home = workspace.freshDirectory()
+                val providers = fakeProviders(environment = mapOf("TF_BUILD" to "True"))
 
-                val failure = shouldThrow<GradleException> { gatherLocalModeInputs(fakeProviders(), home, emptyList()) }
-
-                failure.message.orEmpty() shouldContain "ciEnvironmentVariables is empty"
+                gatherLocalModeInputs(providers, home, emptyList()).ciVariable shouldBe "TF_BUILD"
             }
 
-            test("only looks at the configured variables") {
+            test("cannot switch a default off by configuring another variable") {
                 val home = workspace.freshDirectory()
-                val providers = fakeProviders(environment = mapOf("CI" to "true"))
+                val providers = fakeProviders(environment = mapOf("GITHUB_ACTIONS" to "true"))
 
-                gatherLocalModeInputs(providers, home, listOf("BUILDKITE")).ciVariable shouldBe null
+                gatherLocalModeInputs(providers, home, listOf("UNUSED")).ciVariable shouldBe "GITHUB_ACTIONS"
+            }
+
+            test("adds a configured variable to the defaults") {
+                val home = workspace.freshDirectory()
+                val providers = fakeProviders(environment = mapOf("BUILDKITE" to "true"))
+
+                gatherLocalModeInputs(providers, home, listOf("BUILDKITE")).ciVariable shouldBe "BUILDKITE"
+            }
+
+            test("lists the defaults first and drops duplicates") {
+                ciVariablesWith(listOf("CI", "BUILDKITE")) shouldBe DEFAULT_CI_VARIABLES + "BUILDKITE"
             }
         }
 

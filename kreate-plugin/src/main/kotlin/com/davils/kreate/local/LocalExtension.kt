@@ -70,10 +70,11 @@ public abstract class LocalExtension @Inject constructor(
     /**
      * The environment variables whose presence means the build is running in CI.
      *
-     * Defaults to `CI`, `GITLAB_CI`, `GITHUB_ACTIONS`, `CI_PIPELINE_ID`, `JENKINS_URL`,
-     * `TEAMCITY_VERSION` and `TF_BUILD`. Local mode is always off when one of them is set to anything
-     * but a blank value, `false` or `0`, and a runner that additionally carries local state fails the
-     * build rather than resolving from it. An empty list is refused.
+     * `CI`, `GITLAB_CI`, `GITHUB_ACTIONS`, `CI_PIPELINE_ID`, `JENKINS_URL`, `TEAMCITY_VERSION` and
+     * `TF_BUILD` always count, whatever this list holds: it can only add variables, never remove one.
+     * Local mode is always off when one of them is set to anything but a blank value, `false` or `0`,
+     * and a runner that additionally carries local state fails the build rather than resolving from
+     * it.
      *
      * @since 3.2.0
      */
