@@ -142,15 +142,19 @@ Only the root build's metadata decides what is verified. An included build such 
 verified by the file of the build that includes it, so `build-logic/gradle/verification-metadata.xml`
 needs the rule only for running `build-logic` on its own.
 
-A root build that carries the rule fails while any build of its composite does not apply the
-settings plugin: an included build, a build an included build includes, a plugin build named in
-`pluginManagement { includeBuild() }`, or the `buildSrc` of the root or of any of them. Such a build
-would declare repositories that nothing stops from serving a local version. The failure names the
-settings directory of the build and prints the `plugins { }` block it needs. The check runs before
-Gradle loads that build's projects, so a `buildSrc` or an included build that applies the plugin
-passes, and one that does not fails before its build script is resolved. A plugin build the root
-names itself is configured before any settings plugin of the root applies, so give it the settings
-plugin from the start (see
+A root build that carries the rule protects every other build of its composite itself: an included
+build, a build an included build includes, a plugin build an included build names in
+`pluginManagement { includeBuild() }`, and the `buildSrc` of the root or of any of them. Before
+Gradle runs the settings script of such a build, the settings plugin of the root excludes local
+versions from the repositories of its `buildscript { }` block, of its plugins, of its dependency
+resolution and of its projects, whether that build applies the settings plugin, an older Kreate or
+none. Each of them must still declare its plugin repositories as shown above.
+
+A plugin build the root names in its own `pluginManagement { includeBuild() }` is configured before
+any settings plugin of the root applies. It has to apply the settings plugin 5.7.0 or later itself,
+or the build fails once the root's settings plugin applies, after that plugin build's build script
+has been resolved. To protect such a build from the start, apply Kreate in the root through the
+settings `buildscript { }` block, with nothing else in the root's `plugins { }` block (see
 [](Local-Development-Safety.md#what-the-rails-do-not-cover)).
 
 A repository that adopts the rule, or applies the settings plugin, also takes on what makes the
