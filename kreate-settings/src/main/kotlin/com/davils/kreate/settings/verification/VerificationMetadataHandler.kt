@@ -101,6 +101,10 @@ internal class VerificationMetadataHandler : DefaultHandler() {
         }
     }
 
+    override fun processingInstruction(target: String, data: String?) {
+        refuse("The file contains the processing instruction <?${shown(target)}?>.")
+    }
+
     override fun characters(characters: CharArray, start: Int, length: Int) {
         val frame = path.lastOrNull() ?: return
         val chunk = String(characters, start, length)

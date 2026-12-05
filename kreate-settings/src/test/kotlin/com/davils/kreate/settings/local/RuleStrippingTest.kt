@@ -79,4 +79,20 @@ class RuleStrippingTest : FunSpec({
 
         problemOf(file(TRUST_RULE_XML + variant)).shouldNotBeNull() shouldContain "still admits local builds"
     }
+
+    test("refuses the rule inside a processing instruction") {
+        val document = readVerificationMetadata(file(TRUST_RULE_XML))
+            .shouldBeInstanceOf<VerificationMetadataReading.Read>()
+        val hidden = file("<?k $TRUST_RULE_XML ?>")
+
+        ruleStrippingProblemOf(hidden, document.document).shouldNotBeNull() shouldContain "processing instruction"
+    }
+
+    test("refuses a removal that changes more of the file than the rule") {
+        val document = readVerificationMetadata(file(TRUST_RULE_XML))
+            .shouldBeInstanceOf<VerificationMetadataReading.Read>()
+        val larger = file(TRUST_RULE_XML + """<trust group="com.davils"/>""")
+
+        ruleStrippingProblemOf(larger, document.document).shouldNotBeNull() shouldContain "changes more of the file"
+    }
 })

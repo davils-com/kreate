@@ -20,7 +20,7 @@ import com.davils.kreate.settings.verification.VerificationMetadataDocument
 import com.davils.kreate.settings.verification.VerificationMetadataReading
 import com.davils.kreate.settings.verification.readVerificationMetadata
 
-private val HIDDEN_SECTIONS: Regex = Regex("""<!--.*?-->|<!\[CDATA\[.*?]]>""", RegexOption.DOT_MATCHES_ALL)
+private val HIDDEN_SECTIONS: Regex = Regex("""<!--.*?-->|<!\[CDATA\[.*?]]>|<\?.*?\?>""", RegexOption.DOT_MATCHES_ALL)
 
 /**
  * Checks that removing the trust rule for local builds by its exact text, as the pipeline does
@@ -46,7 +46,10 @@ public fun ruleStrippingProblemOf(bytes: ByteArray, document: VerificationMetada
     val sections = HIDDEN_SECTIONS.findAll(text)
     val hidden = sections.map { section -> section.range }.toList()
     val isHidden = occurrences.any { index -> hidden.any { range -> index in range } }
-    if (isHidden) return "the trust rule for local builds is written inside a comment or a CDATA section"
+    if (isHidden) {
+        return "the trust rule for local builds is written inside a comment, a CDATA section " +
+            "or a processing instruction"
+    }
 
     if (parsed != occurrences.size) {
         return "Gradle reads the trust rule for local builds $parsed time(s), but it is written exactly " +
@@ -57,6 +60,10 @@ public fun ruleStrippingProblemOf(bytes: ByteArray, document: VerificationMetada
     val reading = readVerificationMetadata(stripped)
     val remaining = reading as? VerificationMetadataReading.Read
         ?: return "the file can no longer be read once the trust rule for local builds is removed"
+    val expected = document.copy(trustEntries = document.trustEntries.filterNot(::isLocalTrustRule))
+    if (remaining.document != expected) {
+        return "removing the trust rule for local builds by its exact text changes more of the file than the rule"
+    }
     val entries = remaining.document.trustEntries
     val admitsLocalBuilds = entries.any { entry -> isLocalTrustRule(entry) || isLocalTrustRuleVariant(entry) }
     return "the file still admits local builds once the trust rule is removed by its exact text".takeIf {

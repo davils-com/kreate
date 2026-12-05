@@ -233,6 +233,16 @@ class VerificationMetadataReaderTest : FunSpec({
             parsed(trusted("""<trust group="org.example" reason="a > b"/>""")).trustEntries.size shouldBe 1
         }
 
+        test("is refused with a processing instruction") {
+            refused(trusted("<?k a?>$RULE")) shouldContain "processing instruction"
+        }
+
+        test("is refused with the payload a processing instruction swaps in once the rule is removed") {
+            val swapped = "<?k a?$RULE><trust group=\"com.davils\"/><!--?>$RULE -->"
+
+            refused(trusted(swapped)) shouldContain "processing instruction"
+        }
+
         test("accepts a UTF-8 byte order mark") {
             val bytes = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + document("").toByteArray()
 
