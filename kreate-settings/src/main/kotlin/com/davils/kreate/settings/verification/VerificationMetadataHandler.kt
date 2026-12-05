@@ -24,6 +24,7 @@ import com.davils.kreate.settings.verification.VerificationGrammar.COMPONENT
 import com.davils.kreate.settings.verification.VerificationGrammar.COORDINATE_ATTRIBUTES
 import com.davils.kreate.settings.verification.VerificationGrammar.GROUP
 import com.davils.kreate.settings.verification.VerificationGrammar.ID
+import com.davils.kreate.settings.verification.VerificationGrammar.IGNORED_KEY
 import com.davils.kreate.settings.verification.VerificationGrammar.NAME
 import com.davils.kreate.settings.verification.VerificationGrammar.NAMESPACE_DECLARATION
 import com.davils.kreate.settings.verification.VerificationGrammar.NAMESPACE_DECLARATION_PREFIX
@@ -52,6 +53,12 @@ internal class VerificationMetadataHandler : DefaultHandler() {
 
     private val unsignedArtifacts: MutableList<String> = mutableListOf()
 
+    private val checkedArtifacts: MutableList<String> = mutableListOf()
+
+    private val componentIgnoredKeys: MutableList<String> = mutableListOf()
+
+    private val ignoredKeys: MutableList<String> = mutableListOf()
+
     private var verifyMetadata: Boolean = true
 
     private var verifySignatures: Boolean = false
@@ -72,7 +79,8 @@ internal class VerificationMetadataHandler : DefaultHandler() {
             verifySignatures = verifySignatures,
             trustEntries = trustEntries.toList(),
             trustedKeys = trustedKeys.toList(),
-            components = components.toList()
+            components = components.toList(),
+            ignoredKeys = ignoredKeys.toList()
         )
 
     override fun startElement(uri: String?, localName: String?, qName: String, attributes: Attributes) {
@@ -145,6 +153,7 @@ internal class VerificationMetadataHandler : DefaultHandler() {
             COMPONENT -> openComponent(values)
             ARTIFACT -> openArtifact(values)
             PGP -> artifactHasPgp = true
+            IGNORED_KEY -> recordIgnoredKey(values)
         }
         if (element in CHECKSUMS) artifactHasChecksum = true
     }
@@ -160,10 +169,22 @@ internal class VerificationMetadataHandler : DefaultHandler() {
         trustedKeys.add(TrustedKeyEntry(trustedKeyId, values - ID))
     }
 
+    private fun recordIgnoredKey(values: Map<String, String>) {
+        val id = values[ID].orEmpty()
+        val isInsideArtifact = path.any { frame -> frame.name == ARTIFACT }
+        if (isInsideArtifact) {
+            componentIgnoredKeys.add(id)
+            return
+        }
+        ignoredKeys.add(id)
+    }
+
     private fun openComponent(values: Map<String, String>) {
         listOf(GROUP, NAME, VERSION).forEach { attribute -> required(COMPONENT, values, attribute) }
         component = values
         unsignedArtifacts.clear()
+        checkedArtifacts.clear()
+        componentIgnoredKeys.clear()
     }
 
     private fun closeComponent() {
@@ -171,7 +192,9 @@ internal class VerificationMetadataHandler : DefaultHandler() {
             group = component.getValue(GROUP),
             name = component.getValue(NAME),
             version = component.getValue(VERSION),
-            unsignedArtifacts = unsignedArtifacts.toList()
+            unsignedArtifacts = unsignedArtifacts.toList(),
+            checkedArtifacts = checkedArtifacts.toList(),
+            ignoredKeys = componentIgnoredKeys.toList()
         )
         components.add(entry)
     }
@@ -185,6 +208,8 @@ internal class VerificationMetadataHandler : DefaultHandler() {
     private fun closeArtifact() {
         val isUnsigned = artifactHasChecksum && !artifactHasPgp
         if (isUnsigned) unsignedArtifacts.add(artifact)
+        val isChecked = artifactHasChecksum || artifactHasPgp
+        if (isChecked) checkedArtifacts.add(artifact)
     }
 
     private fun required(element: String, values: Map<String, String>, attribute: String): String =

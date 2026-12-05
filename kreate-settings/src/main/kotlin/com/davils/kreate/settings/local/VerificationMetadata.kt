@@ -19,6 +19,9 @@ import com.davils.kreate.settings.InternalKreateApi
 import com.davils.kreate.settings.verification.VerificationMetadataReading
 import com.davils.kreate.settings.verification.readVerificationMetadata
 import java.io.File
+import java.io.IOException
+
+private const val UNREADABLE_FILE: String = "the file cannot be read"
 
 /**
  * Reads whether a build's dependency verification metadata admits local builds.
@@ -34,11 +37,12 @@ import java.io.File
 public fun localTrustRuleStateOf(metadata: File): LocalTrustRuleState {
     if (!metadata.isFile) return LocalTrustRuleState.NO_METADATA
 
-    val reading = readVerificationMetadata(metadata)
+    val bytes = metadataBytesOf(metadata) ?: return LocalTrustRuleState.UNREADABLE
+    val reading = readVerificationMetadata(bytes)
     return when (reading) {
         is VerificationMetadataReading.Unreadable -> LocalTrustRuleState.UNREADABLE
         is VerificationMetadataReading.Refused -> LocalTrustRuleState.AMBIGUOUS
-        is VerificationMetadataReading.Read -> ruleStateOf(reading)
+        is VerificationMetadataReading.Read -> ruleStateOf(bytes, reading)
     }
 }
 
@@ -46,20 +50,31 @@ public fun localTrustRuleStateOf(metadata: File): LocalTrustRuleState {
  * Describes why a build's dependency verification metadata is refused or unreadable.
  *
  * @param metadata The `gradle/verification-metadata.xml` of the build.
- * @return The problem with control characters escaped, or `null` when the file is read.
+ * @return The problem with control characters escaped, or `null` when the file is read and removing
+ * the trust rule by its exact text is safe.
  * @since 5.7.0
  */
 @InternalKreateApi
 public fun verificationMetadataProblemOf(metadata: File): String? {
-    val reading = readVerificationMetadata(metadata)
+    val bytes = metadataBytesOf(metadata) ?: return UNREADABLE_FILE
+    val reading = readVerificationMetadata(bytes)
     return when (reading) {
         is VerificationMetadataReading.Unreadable -> reading.problem
         is VerificationMetadataReading.Refused -> reading.problem
-        is VerificationMetadataReading.Read -> null
+        is VerificationMetadataReading.Read -> ruleStrippingProblemOf(bytes, reading.document)
     }
 }
 
-private fun ruleStateOf(reading: VerificationMetadataReading.Read): LocalTrustRuleState {
+private fun metadataBytesOf(metadata: File): ByteArray? = try {
+    metadata.readBytes()
+} catch (ignored: IOException) {
+    null
+}
+
+private fun ruleStateOf(bytes: ByteArray, reading: VerificationMetadataReading.Read): LocalTrustRuleState {
+    val isStrippable = ruleStrippingProblemOf(bytes, reading.document) == null
+    if (!isStrippable) return LocalTrustRuleState.NOT_STRIPPABLE
+
     val entries = reading.document.trustEntries
     if (entries.any(::isLocalTrustRule)) return LocalTrustRuleState.PRESENT
     if (entries.any(::isLocalTrustRuleVariant)) return LocalTrustRuleState.VARIANT

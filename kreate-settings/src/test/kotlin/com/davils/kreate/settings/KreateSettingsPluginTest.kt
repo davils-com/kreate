@@ -20,6 +20,7 @@ import com.davils.kreate.settings.local.LocalLibrary
 import com.davils.kreate.settings.local.LocalModule
 import com.davils.kreate.settings.local.LocalWorkspace
 import com.davils.kreate.settings.local.MAVEN_REPO_LOCAL_PROPERTY
+import com.davils.kreate.settings.local.TRUST_RULE_REASON
 import com.davils.kreate.settings.local.TRUST_RULE_XML
 import com.davils.kreate.settings.local.fakeProviders
 import com.davils.kreate.settings.local.freshDirectory
@@ -30,6 +31,7 @@ import com.davils.kreate.settings.wiring.LocalRouteAction
 import com.davils.kreate.settings.wiring.ProjectRepositoryExclusionAction
 import com.davils.kreate.settings.wiring.RemoteRepositoryExclusion
 import com.davils.kreate.settings.wiring.WorkspaceMembersAction
+import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
@@ -248,6 +250,43 @@ class KreateSettingsPluginTest : FunSpec({
             fake.evaluate()
 
             beforeProjectActions(fake).filterIsInstance<LocalCiGuardAction>().size shouldBe 1
+        }
+
+        test("fails in CI while the metadata still admits local builds") {
+            val directory = workspace.freshDirectory("settings")
+            verificationMetadata(directory, TRUST_RULE_XML)
+            val providers = fakeProviders(environment = mapOf("GITHUB_ACTIONS" to "true"))
+            val fake = applied(extension(), providers, settingsDirectory = directory)
+
+            val failure = shouldThrow<GradleException> { fake.evaluate() }
+
+            failure.message.orEmpty() shouldContain "refuses to build in CI, detected by GITHUB_ACTIONS"
+        }
+
+        test("fails in CI while the metadata carries a variant of the rule") {
+            val directory = workspace.freshDirectory("settings")
+            verificationMetadata(directory, TRUST_RULE_XML.replace(TRUST_RULE_REASON, "r"))
+            val providers = fakeProviders(environment = mapOf("CI" to "1"))
+            val fake = applied(extension(), providers, settingsDirectory = directory)
+
+            shouldThrow<GradleException> { fake.evaluate() }
+        }
+
+        test("builds in CI once the pipeline removed the rule") {
+            val directory = workspace.freshDirectory("settings")
+            verificationMetadata(directory, "")
+            val providers = fakeProviders(environment = mapOf("GITHUB_ACTIONS" to "true"))
+            val fake = applied(extension(), providers, settingsDirectory = directory)
+
+            shouldNotThrowAny { fake.evaluate() }
+        }
+
+        test("leaves the rule alone outside CI") {
+            val directory = workspace.freshDirectory("settings")
+            verificationMetadata(directory, TRUST_RULE_XML)
+            val fake = applied(extension(), fakeProviders(), settingsDirectory = directory)
+
+            shouldNotThrowAny { fake.evaluate() }
         }
 
         test("installs no CI guard outside CI") {

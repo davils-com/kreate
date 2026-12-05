@@ -50,7 +50,9 @@ private const val UNREADABLE_FILE: String = "The file cannot be read"
  * an element outside the structure Gradle writes, an unknown attribute on `<trust>`,
  * `<trusted-key>` or `<trusting>`, and a repeated `<configuration>`, `<components>` or section of
  * `<configuration>`, so that what Kreate checks is exactly what Gradle enforces. A document type
- * declaration is refused outright, and the parser runs with secure processing on.
+ * declaration is refused outright, and the parser runs with secure processing on. A file that is not
+ * UTF-8, and a `<trust>` written with a character or entity reference, are refused as well, because
+ * the pipeline removes the trust rule for local builds by its exact UTF-8 text.
  *
  * @param bytes The content of the file.
  * @return What Gradle reads, or why the file is refused or unreadable.
@@ -58,6 +60,9 @@ private const val UNREADABLE_FILE: String = "The file cannot be read"
  */
 @InternalKreateApi
 public fun readVerificationMetadata(bytes: ByteArray): VerificationMetadataReading {
+    val rawProblem = rawTextProblemOf(bytes)
+    if (rawProblem != null) return VerificationMetadataReading.Refused(rawProblem)
+
     val handler = VerificationMetadataHandler()
     val source = InputSource(ByteArrayInputStream(bytes))
     return try {

@@ -119,6 +119,39 @@ class LocalTrustRuleTest : FunSpec({
             localTrustRuleStateOf(file) shouldBe LocalTrustRuleState.MISSING
         }
 
+        test("reports a rule the pipeline could not remove by its text") {
+            val reordered = """<trust version=".*-local-SNAPSHOT" group="$TRUST_RULE_GROUP" regex="true" """ +
+                """reason="$TRUST_RULE_REASON"/>"""
+
+            localTrustRuleStateOf(withTrusted(reordered)) shouldBe LocalTrustRuleState.NOT_STRIPPABLE
+            verificationMetadataProblemOf(withTrusted(reordered)).orEmpty() shouldContain "1 time(s)"
+        }
+
+        test("reports a rule that is written only inside a comment next to an equivalent entry") {
+            val reordered = """<trust version=".*-local-SNAPSHOT" group="$TRUST_RULE_GROUP" regex="true" """ +
+                """reason="$TRUST_RULE_REASON"/>"""
+
+            val file = withTrusted("<!-- $TRUST_RULE_XML -->", reordered)
+
+            localTrustRuleStateOf(file) shouldBe LocalTrustRuleState.NOT_STRIPPABLE
+            verificationMetadataProblemOf(file).orEmpty() shouldContain "comment"
+        }
+
+        test("refuses a second copy of the rule written with character references (V20)") {
+            val encoded = TRUST_RULE_XML.replace("$", "&#36;")
+
+            localTrustRuleStateOf(withTrusted(TRUST_RULE_XML, encoded)) shouldBe LocalTrustRuleState.AMBIGUOUS
+        }
+
+        test("refuses a file that is not UTF-8 (V25)") {
+            val file = withTrusted(TRUST_RULE_XML)
+            val declaresUtf16 = file.readText().replace("UTF-8", "UTF-16")
+            file.writeBytes(declaresUtf16.toByteArray(Charsets.UTF_16LE))
+
+            localTrustRuleStateOf(file) shouldBe LocalTrustRuleState.AMBIGUOUS
+            verificationMetadataProblemOf(file).orEmpty() shouldContain "UTF-8"
+        }
+
         test("reports a variant of the rule") {
             val variant = TRUST_RULE_XML.replace(TRUST_RULE_REASON, "Local builds are unsigned.")
 

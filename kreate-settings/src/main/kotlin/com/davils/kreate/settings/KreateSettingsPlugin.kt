@@ -28,6 +28,7 @@ import com.davils.kreate.settings.wiring.LocalResolutionAction
 import com.davils.kreate.settings.wiring.LocalRouteAction
 import com.davils.kreate.settings.wiring.announceLocalMode
 import com.davils.kreate.settings.wiring.excludeLocalVersions
+import com.davils.kreate.settings.wiring.governsLocalBuilds
 import com.davils.kreate.settings.wiring.recordSettingsPlugin
 import com.davils.kreate.settings.wiring.requirePluginInEveryBuild
 import com.davils.kreate.settings.wiring.requirePluginRepositories
@@ -35,6 +36,7 @@ import com.davils.kreate.settings.wiring.rootBuild
 import com.davils.kreate.settings.wiring.shareWorkspaceMembers
 import com.davils.kreate.settings.wiring.stateWriteRefusal
 import com.davils.kreate.settings.wiring.trustRuleFailure
+import com.davils.kreate.settings.wiring.trustRuleInCiFailure
 import com.davils.kreate.settings.wiring.unreachableRepositoryFailure
 import org.gradle.StartParameter
 import org.gradle.api.Plugin
@@ -115,6 +117,7 @@ public class KreateSettingsPlugin : Plugin<Settings> {
         settings.recordSettingsPlugin()
 
         settings.gradle.settingsEvaluated {
+            settings.refuseTrustRuleInCi(state)
             settings.requirePluginRepositories()
             settings.requirePluginInEveryBuild()
             settings.shareWorkspaceMembers()
@@ -122,6 +125,14 @@ public class KreateSettingsPlugin : Plugin<Settings> {
             settings.installLocalResolution(extension, state)
         }
     }
+}
+
+private fun Settings.refuseTrustRuleInCi(state: LocalModeState) {
+    val isRootBuild = gradle.parent == null
+    val ciVariable = state.inputs.ciVariable
+    if (!isRootBuild || ciVariable == null || !governsLocalBuilds()) return
+
+    throw trustRuleInCiFailure(File(settingsDir, VERIFICATION_METADATA_PATH), ciVariable)
 }
 
 private fun Settings.shareLocalRepositoryRoute(state: LocalModeState) {

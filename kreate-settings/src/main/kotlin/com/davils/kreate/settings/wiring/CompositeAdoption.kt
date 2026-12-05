@@ -26,34 +26,114 @@ import org.gradle.api.invocation.Gradle
 import java.io.File
 import java.util.Properties
 
-private const val ADOPTING_BUILDS_PROPERTY: String = "kreate.settings.builds"
+private const val COMPOSITE_PROPERTY: String = "kreate.settings.builds"
+
+private const val PLUGIN_KEY: String = "plugin:"
+
+private const val REPOSITORIES_KEY: String = "repositories:"
+
+private const val INCLUDES_KEY: String = "includes:"
+
+private const val BUILD_SRC_KEY: String = "buildSrc:"
+
+private const val GOVERNED_KEY: String = "governed"
+
+private const val PATH_SEPARATOR: String = "\n"
 
 private const val BUILD_SRC: String = "buildSrc"
 
 private const val LIST_SEPARATOR: String = "\n    "
 
+private val UNGOVERNED_STATES: Set<LocalTrustRuleState> =
+    setOf(LocalTrustRuleState.NO_METADATA, LocalTrustRuleState.MISSING)
+
 internal fun Settings.recordSettingsPlugin() {
-    val extras = gradle.rootBuild().extensions.extraProperties
-    val builds = synchronized(extras) {
-        if (!extras.has(ADOPTING_BUILDS_PROPERTY)) extras.set(ADOPTING_BUILDS_PROPERTY, Properties())
-        extras.get(ADOPTING_BUILDS_PROPERTY)
-    }
-    val record = builds as? Properties ?: return
-    record[rootDir.canonicalPath] = SETTINGS_PLUGIN_ID
+    val record = gradle.compositeRecord() ?: return
+    val directory = rootDir.canonicalPath
+    record[PLUGIN_KEY + directory] = SETTINGS_PLUGIN_ID
+
+    val buildSrc = File(settingsDir, BUILD_SRC)
+    if (buildSrc.isDirectory) record[BUILD_SRC_KEY + directory] = buildSrc.canonicalPath
+
+    val isRootBuild = gradle.parent == null
+    if (isRootBuild && governsLocalBuilds()) record[GOVERNED_KEY] = directory
 }
 
-internal fun Settings.admitsLocalBuilds(): Boolean {
+internal fun Settings.governsLocalBuilds(): Boolean {
     val metadata = File(settingsDir, VERIFICATION_METADATA_PATH)
-    return localTrustRuleStateOf(metadata) == LocalTrustRuleState.PRESENT
+    return localTrustRuleStateOf(metadata) !in UNGOVERNED_STATES
 }
 
 internal fun Settings.requirePluginRepositories() {
     val declaresRepositories = pluginManagement.repositories.isNotEmpty()
-    if (declaresRepositories || !admitsLocalBuilds()) return
+    val record = gradle.compositeRecord()
+    record?.set(REPOSITORIES_KEY + rootDir.canonicalPath, declaresRepositories.toString())
 
-    throw GradleException(
+    val isGoverned = governsLocalBuilds() || record?.containsKey(GOVERNED_KEY) == true
+    if (declaresRepositories || !isGoverned) return
+    throw missingRepositoriesFailure(listOf(settingsDir.path))
+}
+
+internal fun Settings.requirePluginInEveryBuild() {
+    val directory = rootDir.canonicalPath
+    val governsItself = governsLocalBuilds()
+    gradle.projectsLoaded { recordIncludedBuilds(directory, governsItself) }
+
+    val isRootBuild = gradle.parent == null
+    if (!isRootBuild) return
+    gradle.projectsEvaluated { requireWholeComposite() }
+}
+
+private fun Gradle.recordIncludedBuilds(directory: String, governsItself: Boolean) {
+    val record = compositeRecord() ?: return
+    val included = includedBuilds.map { build -> build.projectDir.canonicalPath }
+    record[INCLUDES_KEY + directory] = included.joinToString(PATH_SEPARATOR)
+
+    val isGoverned = governsItself || record.containsKey(GOVERNED_KEY)
+    if (isGoverned) requireAdopted(record, listOf(directory))
+}
+
+private fun Gradle.requireWholeComposite() {
+    val record = compositeRecord() ?: return
+    if (!record.containsKey(GOVERNED_KEY)) return
+
+    val builds = record.stringPropertyNames().filter { key -> key.startsWith(PLUGIN_KEY) }
+    requireAdopted(record, builds.map { key -> key.removePrefix(PLUGIN_KEY) })
+}
+
+private fun requireAdopted(record: Properties, builds: List<String>) {
+    val children = builds.flatMap { build -> childrenOf(record, build) }.distinct()
+    val withoutPlugin = children.filterNot { child -> record.containsKey(PLUGIN_KEY + child) }
+    if (withoutPlugin.isNotEmpty()) throw missingPluginFailure(withoutPlugin)
+
+    val candidates = (builds + children).distinct()
+    val withoutRepositories = candidates.filter { build -> record[REPOSITORIES_KEY + build] == false.toString() }
+    if (withoutRepositories.isNotEmpty()) throw missingRepositoriesFailure(withoutRepositories)
+}
+
+private fun childrenOf(record: Properties, build: String): List<String> {
+    val included = record.getProperty(INCLUDES_KEY + build).orEmpty()
+    val includedBuilds = included.split(PATH_SEPARATOR).filter { path -> path.isNotEmpty() }
+    return includedBuilds + listOfNotNull(record.getProperty(BUILD_SRC_KEY + build))
+}
+
+private fun Gradle.compositeRecord(): Properties? {
+    val extras = rootBuild().extensions.extraProperties
+    val record = synchronized(extras) {
+        if (!extras.has(COMPOSITE_PROPERTY)) extras.set(COMPOSITE_PROPERTY, Properties())
+        extras.get(COMPOSITE_PROPERTY)
+    }
+    return record as? Properties
+}
+
+private fun missingRepositoriesFailure(builds: List<String>): GradleException {
+    val listed = builds.map(::escapedForMessage)
+    return GradleException(
         """
-            |$settingsDir admits local builds, but its settings script declares no plugin repositories.
+            |These builds are governed by verification metadata that admits local builds, but their
+            |settings scripts declare no plugin repositories:
+            |
+            |    ${listed.joinToString(LIST_SEPARATOR)}
             |
             |Gradle then resolves plugins from the Gradle Plugin Portal it adds implicitly, which Kreate
             |cannot stop from serving a version ending in -local-SNAPSHOT. Declare the repositories
@@ -68,27 +148,8 @@ internal fun Settings.requirePluginRepositories() {
     )
 }
 
-internal fun Settings.requirePluginInEveryBuild() {
-    val isRootBuild = gradle.parent == null
-    if (!isRootBuild || !admitsLocalBuilds()) return
-
-    val buildSrc = File(settingsDir, BUILD_SRC)
-    val buildSrcDirectories = listOfNotNull(buildSrc.takeIf { directory -> directory.isDirectory })
-    gradle.projectsEvaluated {
-        val included = includedBuilds.map { build -> build.projectDir }
-        val missing = (included + buildSrcDirectories).filterNot { directory -> appliesSettingsPlugin(directory) }
-        if (missing.isNotEmpty()) throw missingPluginFailure(missing)
-    }
-}
-
-private fun Gradle.appliesSettingsPlugin(directory: File): Boolean {
-    val extras = rootBuild().extensions.extraProperties
-    val builds = extras.properties[ADOPTING_BUILDS_PROPERTY] as? Properties ?: return false
-    return builds.containsKey(directory.canonicalPath)
-}
-
-private fun missingPluginFailure(builds: List<File>): GradleException {
-    val listed = builds.map { build -> escapedForMessage(build.path) }
+private fun missingPluginFailure(builds: List<String>): GradleException {
+    val listed = builds.map(::escapedForMessage)
     return GradleException(
         """
             |This build admits local builds, but these builds of the composite do not apply the Kreate

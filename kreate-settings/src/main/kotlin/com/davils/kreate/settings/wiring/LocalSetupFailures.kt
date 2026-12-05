@@ -77,6 +77,21 @@ internal fun stateWriteRefusal(option: String, record: String, workspace: LocalW
     )
 }
 
+internal fun trustRuleInCiFailure(metadata: File, ciVariable: String): GradleException {
+    val problem = verificationMetadataProblemOf(metadata) ?: "still carries the trust rule for local builds"
+    return GradleException(
+        """
+            |Kreate refuses to build in CI, detected by ${escapedForMessage(ciVariable)}, while $metadata
+            |admits local builds: ${problem.removeSuffix(".")}.
+            |
+            |The pipeline removes the trust rule for local builds by its exact text before Gradle runs,
+            |so a CI build verifies every com.davils artifact by its signature. Whatever is left here
+            |would still admit an unsigned artifact. Write the rule exactly as Kreate prints it, once,
+            |outside any comment, and remove every variant of it.
+        """.trimMargin()
+    )
+}
+
 internal fun trustRuleFailure(metadata: File, state: LocalTrustRuleState): GradleException {
     val problem = trustRuleProblemOf(metadata, state)
     return GradleException(
@@ -102,6 +117,7 @@ private fun trustRuleProblemOf(metadata: File, state: LocalTrustRuleState): Stri
     LocalTrustRuleState.UNREADABLE -> "cannot be read: ${verificationMetadataProblemOf(metadata)}"
     LocalTrustRuleState.AMBIGUOUS -> "is refused, because ${verificationMetadataProblemOf(metadata)}"
     LocalTrustRuleState.VARIANT -> "carries a variant of the trust rule for local builds instead of the rule itself"
+    LocalTrustRuleState.NOT_STRIPPABLE -> "is refused, because ${verificationMetadataProblemOf(metadata)}"
     LocalTrustRuleState.MISSING -> MISSING_RULE
     LocalTrustRuleState.NO_METADATA -> MISSING_RULE
     LocalTrustRuleState.PRESENT -> MISSING_RULE

@@ -69,6 +69,8 @@ internal class FakeSettings(
 
     val projectsEvaluated = mutableListOf<Action<in Gradle>>()
 
+    val projectsLoaded = mutableListOf<Action<in Gradle>>()
+
     val includedBuilds: MutableList<IncludedBuild> = mutableListOf()
 
     private val evaluated = slot<Action<in Settings>>()
@@ -84,6 +86,7 @@ internal class FakeSettings(
         every { gradle.settingsEvaluated(capture(evaluated)) } returns Unit
         every { gradle.extensions } returns fakeExtensions()
         every { gradle.projectsEvaluated(capture(projectsEvaluated)) } returns Unit
+        every { gradle.projectsLoaded(capture(projectsLoaded)) } returns Unit
         every { gradle.includedBuilds } answers { includedBuilds }
         every { gradle.gradleUserHomeDir } returns gradleUserHome
         every { gradle.lifecycle } returns lifecycle
@@ -124,6 +127,10 @@ internal class FakeSettings(
 
     fun evaluateProjects() {
         projectsEvaluated.forEach { action -> action.execute(gradle) }
+    }
+
+    fun loadProjects() {
+        projectsLoaded.forEach { action -> action.execute(gradle) }
     }
 
     private fun descriptorOf(path: String, vararg children: ProjectDescriptor): ProjectDescriptor {

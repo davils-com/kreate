@@ -66,5 +66,13 @@ public enum class LocalTrustRuleState {
      *
      * @since 5.7.0
      */
-    VARIANT
+    VARIANT,
+
+    /**
+     * The metadata carries the rule, but removing it by its exact text, as the pipeline does before a
+     * CI build, would leave it or a variant in force.
+     *
+     * @since 5.7.0
+     */
+    NOT_STRIPPABLE
 }

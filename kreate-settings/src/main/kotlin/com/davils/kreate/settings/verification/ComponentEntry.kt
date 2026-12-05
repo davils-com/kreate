@@ -24,6 +24,9 @@ import com.davils.kreate.settings.InternalKreateApi
  * @property name The name of the component.
  * @property version The version of the component.
  * @property unsignedArtifacts The artifacts that carry a checksum but no `<pgp>` entry.
+ * @property checkedArtifacts The artifacts that carry a checksum or a `<pgp>` entry, which Gradle
+ * accepts on that entry alone.
+ * @property ignoredKeys The ids of every `<ignored-key>` of the component's artifacts.
  * @since 5.7.0
  */
 @InternalKreateApi
@@ -31,5 +34,7 @@ public data class ComponentEntry(
     public val group: String,
     public val name: String,
     public val version: String,
-    public val unsignedArtifacts: List<String>
+    public val unsignedArtifacts: List<String>,
+    public val checkedArtifacts: List<String>,
+    public val ignoredKeys: List<String>
 )

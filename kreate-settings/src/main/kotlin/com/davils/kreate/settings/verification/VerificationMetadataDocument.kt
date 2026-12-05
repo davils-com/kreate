@@ -25,6 +25,8 @@ import com.davils.kreate.settings.InternalKreateApi
  * @property trustEntries Every `<trust>` entry.
  * @property trustedKeys Every coordinate a trusted key is trusted for.
  * @property components Every `<component>` entry.
+ * @property ignoredKeys The ids of every `<ignored-key>` of `<configuration>`, which Gradle ignores
+ * for every artifact.
  * @since 5.7.0
  */
 @InternalKreateApi
@@ -33,5 +35,6 @@ public data class VerificationMetadataDocument(
     public val verifySignatures: Boolean,
     public val trustEntries: List<TrustEntry>,
     public val trustedKeys: List<TrustedKeyEntry>,
-    public val components: List<ComponentEntry>
+    public val components: List<ComponentEntry>,
+    public val ignoredKeys: List<String>
 )

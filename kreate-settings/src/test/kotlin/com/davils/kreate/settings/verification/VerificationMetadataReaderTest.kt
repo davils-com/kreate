@@ -134,6 +134,8 @@ class VerificationMetadataReaderTest : FunSpec({
             component.name shouldBe "kore"
             component.version shouldBe "1.0"
             component.unsignedArtifacts shouldContainExactly listOf("kore-1.0.pom")
+            component.checkedArtifacts shouldContainExactly listOf("kore-1.0.jar", "kore-1.0.pom")
+            component.ignoredKeys shouldContainExactly listOf("X")
         }
 
         test("reads key servers, ignored keys and the keyring format") {
@@ -143,7 +145,65 @@ class VerificationMetadataReaderTest : FunSpec({
                 <keyring-format>armored</keyring-format>
             """.trimIndent()
 
-            parsed(document(configuration)).trustEntries.shouldBeEmpty()
+            val read = parsed(document(configuration))
+
+            read.trustEntries.shouldBeEmpty()
+            read.ignoredKeys shouldContainExactly listOf("X")
+        }
+    }
+
+    context("a file the pipeline could not strip reliably") {
+
+        test("is refused when it is UTF-16") {
+            val declaresUtf16 = document("").replace("UTF-8", "UTF-16")
+            val bytes = declaresUtf16.toByteArray(Charsets.UTF_16)
+
+            val reading = readVerificationMetadata(bytes)
+
+            reading.shouldBeInstanceOf<VerificationMetadataReading.Refused>().problem shouldContain "UTF-8"
+        }
+
+        test("is refused when it is UTF-16 without a byte order mark") {
+            val declaresUtf16 = document("").replace("UTF-8", "UTF-16LE")
+            val bytes = declaresUtf16.toByteArray(Charsets.UTF_16LE)
+
+            readVerificationMetadata(bytes).shouldBeInstanceOf<VerificationMetadataReading.Refused>()
+        }
+
+        test("is refused when it declares another encoding") {
+            refused(document("").replace("UTF-8", "ISO-8859-1")) shouldContain "UTF-8"
+        }
+
+        test("is refused when its bytes are not UTF-8") {
+            val text = trusted("<trust group=\"org.example\" reason=\"caf\u00E9\"/>")
+
+            val reading = readVerificationMetadata(text.toByteArray(Charsets.ISO_8859_1))
+
+            reading.shouldBeInstanceOf<VerificationMetadataReading.Refused>().problem shouldContain "UTF-8"
+        }
+
+        test("is refused with a character reference inside a trust entry") {
+            refused(trusted("""<trust group="com&#46;davils"/>""")) shouldContain "reference"
+        }
+
+        test("is refused with an entity reference inside a trust entry") {
+            refused(trusted("""<trust group="org.example" reason="a &amp; b"/>""")) shouldContain "reference"
+        }
+
+        test("reads a reference outside the trust entries") {
+            val configuration = """<ignored-keys><ignored-key id="X" reason="a &amp; b"/></ignored-keys>"""
+
+            parsed(document(configuration)).ignoredKeys shouldContainExactly listOf("X")
+        }
+
+        test("reads a trust entry whose quoted value contains a closing bracket") {
+            parsed(trusted("""<trust group="org.example" reason="a > b"/>""")).trustEntries.size shouldBe 1
+        }
+
+        test("accepts a UTF-8 byte order mark") {
+            val bytes = byteArrayOf(0xEF.toByte(), 0xBB.toByte(), 0xBF.toByte()) + document("").toByteArray()
+
+            readVerificationMetadata(bytes).shouldBeInstanceOf<VerificationMetadataReading.Read>()
         }
     }
 
