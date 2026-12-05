@@ -13,7 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.davils.kreate.local.verification
+package com.davils.kreate.settings.verification
+
+import com.davils.kreate.settings.InternalKreateApi
 
 private const val NAMESPACE: String = "com.davils"
 
@@ -37,9 +39,29 @@ private const val DOT: Char = '.'
 
 private val LITERAL_CHARACTER: Regex = Regex("[A-Za-z0-9_-]")
 
-internal fun isDavilsGroup(group: String): Boolean = group == NAMESPACE || group.startsWith(NAMESPACE_PREFIX)
+/**
+ * Whether [group] is `com.davils` or one of its subgroups.
+ *
+ * @param group A literal group.
+ * @return `true` for `com.davils` and every group below it.
+ * @since 5.7.0
+ */
+@InternalKreateApi
+public fun isDavilsGroup(group: String): Boolean = group == NAMESPACE || group.startsWith(NAMESPACE_PREFIX)
 
-internal fun mayMatchDavils(group: String?, isRegex: Boolean): Boolean {
+/**
+ * Whether a `<trust>` entry with this [group] may cover a `com.davils` artifact.
+ *
+ * The answer errs towards `true`: a pattern Kreate cannot prove to stay outside `com.davils`
+ * counts as covering it.
+ *
+ * @param group The `group` attribute, or `null` when the entry has none and so covers every group.
+ * @param isRegex Whether Gradle reads [group] as a regular expression.
+ * @return `true` when the entry may cover a `com.davils` artifact.
+ * @since 5.7.0
+ */
+@InternalKreateApi
+public fun mayMatchDavils(group: String?, isRegex: Boolean): Boolean {
     if (group == null) return true
     if (!isRegex) return isDavilsGroup(group)
     return regexMayMatchDavils(group.removePrefix(START_ANCHOR))

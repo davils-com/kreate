@@ -26,6 +26,8 @@ import com.davils.kreate.settings.verification.TrustEntry
 import com.davils.kreate.settings.verification.TrustedKeyEntry
 import com.davils.kreate.settings.verification.VerificationMetadataDocument
 import com.davils.kreate.settings.verification.VerificationMetadataReading
+import com.davils.kreate.settings.verification.isDavilsGroup
+import com.davils.kreate.settings.verification.mayMatchDavils
 import com.davils.kreate.settings.verification.readVerificationMetadata
 
 private const val TRUST_ELEMENT: String = "trust"

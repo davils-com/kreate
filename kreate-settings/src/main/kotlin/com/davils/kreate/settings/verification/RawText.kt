@@ -29,8 +29,26 @@ private const val NOT_UTF8: String =
         "so the file has to be UTF-8, without a byte order mark of another encoding."
 
 private const val ENTITY_IN_TRUST: String =
-    "a <trust> entry is written with a character or entity reference. The pipeline removes the trust rule " +
-        "for local builds by its exact text, so every <trust> has to be written without references."
+    "a <trust> entry that may cover com.davils artifacts is written with a character or entity reference " +
+        "outside its reason. The pipeline removes the trust rule for local builds by its exact text, so such " +
+        "an entry has to be written without references."
+
+private const val REFERENCE_START: Char = '&'
+
+private const val HEXADECIMAL_PREFIX: String = "#x"
+
+private const val DECIMAL_PREFIX: String = "#"
+
+private const val HEXADECIMAL_RADIX: Int = 16
+
+private const val DECIMAL_RADIX: Int = 10
+
+private val PREDEFINED_ENTITIES: Map<String, String> =
+    mapOf("lt" to "<", "gt" to ">", "amp" to "&", "quot" to "\"", "apos" to "'")
+
+private val ATTRIBUTE: Regex = Regex("""([^\s=<>/]+)\s*=\s*(["'])(.*?)\2""", RegexOption.DOT_MATCHES_ALL)
+
+private val REFERENCE: Regex = Regex("""&(#x[0-9A-Fa-f]+|#[0-9]+|[A-Za-z][A-Za-z0-9]*);""")
 
 private val FOREIGN_BYTE_ORDER_MARKS: List<ByteArray> = listOf(
     byteArrayOf(0xFE.toByte(), 0xFF.toByte()),
@@ -47,8 +65,47 @@ internal fun rawTextProblemOf(bytes: ByteArray): String? {
     val declaresOther = declared != null && !declared.equals(UTF8_ENCODING, ignoreCase = true)
     if (declaresOther) return NOT_UTF8
 
-    val hasReference = TRUST_TAG_START.findAll(text).any { start -> '&' in tagAt(text, start.range.first) }
+    val tags = TRUST_TAG_START.findAll(text).map { start -> tagAt(text, start.range.first) }
+    val hasReference = tags.any(::referenceMayCoverDavils)
     return ENTITY_IN_TRUST.takeIf { hasReference }
+}
+
+private fun referenceMayCoverDavils(tag: String): Boolean {
+    val attributes = ATTRIBUTE.findAll(tag).associate { match -> match.groupValues[1] to match.groupValues[3] }
+    val matching = attributes.filterKeys { name -> name != VerificationGrammar.REASON }
+    val isReferenced = matching.values.any { value -> REFERENCE_START in value }
+    if (!isReferenced) return false
+
+    val group = attributes[VerificationGrammar.GROUP]
+    val regex = attributes[VerificationGrammar.REGEX]
+    val decodedGroup = group?.let(::decodedOrNull)
+    val decodedRegex = regex?.let(::decodedOrNull)
+    val isGroupUndecodable = group != null && decodedGroup == null
+    val isRegexUndecodable = regex != null && decodedRegex == null
+    if (isGroupUndecodable || isRegexUndecodable) return true
+    return mayMatchDavils(decodedGroup, decodedRegex.toBoolean())
+}
+
+private fun decodedOrNull(raw: String): String? {
+    val leftover = REFERENCE.replace(raw, "")
+    if (REFERENCE_START in leftover) return null
+
+    val references = REFERENCE.findAll(raw)
+    val characters = references.map { match -> characterOf(match.groupValues[1]) }
+    if (null in characters) return null
+    return REFERENCE.replace(raw) { match -> characterOf(match.groupValues[1]).orEmpty() }
+}
+
+private fun characterOf(reference: String): String? {
+    if (reference.startsWith(HEXADECIMAL_PREFIX)) return codePointOf(reference.drop(2), HEXADECIMAL_RADIX)
+    if (reference.startsWith(DECIMAL_PREFIX)) return codePointOf(reference.drop(1), DECIMAL_RADIX)
+    return PREDEFINED_ENTITIES[reference]
+}
+
+private fun codePointOf(digits: String, radix: Int): String? {
+    val codePoint = digits.toIntOrNull(radix) ?: return null
+    if (!Character.isValidCodePoint(codePoint)) return null
+    return String(Character.toChars(codePoint))
 }
 
 private fun utf8TextOf(bytes: ByteArray): String? {

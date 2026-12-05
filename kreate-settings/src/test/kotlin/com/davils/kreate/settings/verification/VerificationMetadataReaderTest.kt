@@ -186,8 +186,41 @@ class VerificationMetadataReaderTest : FunSpec({
             refused(trusted("""<trust group="com&#46;davils"/>""")) shouldContain "reference"
         }
 
-        test("is refused with an entity reference inside a trust entry") {
-            refused(trusted("""<trust group="org.example" reason="a &amp; b"/>""")) shouldContain "reference"
+        test("is refused with a reference in the version of an entry that may cover com.davils") {
+            refused(trusted("""<trust group="com.davils" version="1&amp;2"/>""")) shouldContain "reference"
+        }
+
+        test("is refused with a reference in the regex switch of an entry that may cover com.davils") {
+            refused(trusted("""<trust group="^com[.].*" regex="tru&#101;"/>""")) shouldContain "reference"
+        }
+
+        test("is refused with a reference in an entry that covers every group") {
+            refused(trusted("""<trust version=".*-l&#111;cal-SNAPSHOT" regex="true"/>""")) shouldContain "reference"
+        }
+
+        test("is refused with a reference Kreate cannot decode") {
+            refused(trusted("""<trust group="org.ex&unknown;" name="x&amp;"/>""")) shouldContain "reference"
+            val unknownCodePoint = """<trust group="org.example" name="&amp;" regex="&#xFFFFFFF;"/>"""
+
+            refused(trusted(unknownCodePoint)) shouldContain "reference"
+        }
+
+        test("reads an entity reference in the reason of a trust entry") {
+            val trust = """<trust group="com.davils" reason="Tom &amp; Jerry"/>"""
+
+            parsed(trusted(trust)).trustEntries.single().reason shouldBe "Tom & Jerry"
+        }
+
+        test("reads a reference in an entry that cannot cover com.davils") {
+            val trust = """<trust group="org.example" name="a&#45;b" version="1&amp;2"/>"""
+
+            parsed(trusted(trust)).trustEntries.single().name shouldBe "a-b"
+        }
+
+        test("reads a decoded regular expression that stays outside com.davils") {
+            val trust = """<trust group="^org[.]ex&#97;mple$" version="1&amp;2" regex="true"/>"""
+
+            parsed(trusted(trust)).trustEntries.single().group shouldBe "^org[.]example$"
         }
 
         test("reads a reference outside the trust entries") {

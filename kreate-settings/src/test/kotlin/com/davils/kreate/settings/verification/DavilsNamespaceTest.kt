@@ -13,7 +13,7 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-package com.davils.kreate.local.verification
+package com.davils.kreate.settings.verification
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
