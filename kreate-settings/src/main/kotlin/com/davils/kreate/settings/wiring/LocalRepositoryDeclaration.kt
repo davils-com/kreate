@@ -16,6 +16,8 @@
 
 package com.davils.kreate.settings.wiring
 
+import com.davils.kreate.settings.local.LOCAL_VERSION_PATTERN
+import com.davils.kreate.settings.local.LocalRepositoryRegistry
 import org.gradle.api.Action
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 import org.gradle.api.artifacts.repositories.MavenRepositoryContentDescriptor
@@ -23,6 +25,10 @@ import org.gradle.api.artifacts.repositories.RepositoryContentDescriptor
 import java.io.Serializable
 
 private const val COORDINATE_SEPARATOR: Char = ':'
+
+private const val ANY: String = ".*"
+
+private const val NOT_LOCAL_VERSION: String = "(?!$LOCAL_VERSION_PATTERN$).*"
 
 internal class LocalRepositoryDeclaration(
     private val repositoryName: String,
@@ -37,8 +43,10 @@ internal class LocalRepositoryDeclaration(
         val snapshotsOnly = Action<MavenRepositoryContentDescriptor> { snapshotsOnly() }
         val onlyPublished = Action<RepositoryContentDescriptor> {
             modules.forEach { (group, name) -> includeModule(group, name) }
+            excludeVersionByRegex(ANY, ANY, NOT_LOCAL_VERSION)
         }
 
+        LocalRepositoryRegistry.register(repository)
         repository.name = repositoryName
         repository.setUrl(repositoryUri)
         repository.mavenContent(snapshotsOnly)

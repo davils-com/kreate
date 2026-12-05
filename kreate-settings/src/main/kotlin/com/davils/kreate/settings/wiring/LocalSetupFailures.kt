@@ -22,7 +22,9 @@ import com.davils.kreate.settings.local.LocalTaskNames
 import com.davils.kreate.settings.local.LocalTrustRuleState
 import com.davils.kreate.settings.local.LocalWorkspace
 import com.davils.kreate.settings.local.TRUST_RULE_SNIPPET
+import com.davils.kreate.settings.local.escapedForMessage
 import com.davils.kreate.settings.local.indentedSnippet
+import com.davils.kreate.settings.local.verificationMetadataProblemOf
 import org.gradle.api.GradleException
 import org.gradle.api.initialization.resolve.RepositoriesMode
 import java.io.File
@@ -31,11 +33,13 @@ private const val SNIPPET_INDENTATION: Int = 4
 
 private const val LIST_SEPARATOR: String = "\n    "
 
+private const val MISSING_RULE: String = "has no trust rule for local builds"
+
 internal fun unreachableRepositoryFailure(repositoriesMode: RepositoriesMode): GradleException {
     val effect = when (repositoriesMode) {
         RepositoriesMode.FAIL_ON_PROJECT_REPOS -> "rejects"
         RepositoriesMode.PREFER_SETTINGS -> "ignores"
-        RepositoriesMode.PREFER_PROJECT -> "accepts"
+        RepositoriesMode.PREFER_PROJECT -> "would drop every repository of the settings script for"
     }
     return GradleException(
         """
@@ -55,7 +59,7 @@ internal fun unreachableRepositoryFailure(repositoriesMode: RepositoriesMode): G
 
 internal fun stateWriteRefusal(option: String, record: String, workspace: LocalWorkspace): GradleException {
     val substituted = workspace.substitutions.entries.sortedBy { it.key }
-    val coordinates = substituted.map { (coordinate, version) -> "$coordinate:$version" }
+    val coordinates = substituted.map { (coordinate, version) -> escapedForMessage("$coordinate:$version") }
     return GradleException(
         """
             |Refusing $option while resolving from the local Maven repository.
@@ -74,21 +78,31 @@ internal fun stateWriteRefusal(option: String, record: String, workspace: LocalW
 }
 
 internal fun trustRuleFailure(metadata: File, state: LocalTrustRuleState): GradleException {
-    val problem = "cannot be read".takeIf { state == LocalTrustRuleState.UNREADABLE }
-        ?: "has no trust rule for local builds"
+    val problem = trustRuleProblemOf(metadata, state)
     return GradleException(
         """
             |Kreate local mode is on, but $metadata
             |$problem.
             |
             |Local builds are unsigned, so dependency verification rejects every one of them. Add this
-            |rule inside <configuration>, next to the existing entries of <trusted-artifacts>:
+            |rule, exactly as written, inside <configuration>, next to the existing entries of
+            |<trusted-artifacts>:
             |
             |${indentedSnippet(TRUST_RULE_SNIPPET, SNIPPET_INDENTATION)}
             |
             |It admits versions ending in -local-SNAPSHOT of com.davils only, which no remote repository
-            |may serve. Every other com.davils artifact stays verified by its signature. Switch local
-            |mode off for one build with -P$LOCAL_PROPERTY=false.
+            |may serve. Every other com.davils artifact stays verified by its signature. The pipeline
+            |removes the rule by its exact text before Gradle runs. Switch local mode off for one build
+            |with -P$LOCAL_PROPERTY=false.
         """.trimMargin()
     )
+}
+
+private fun trustRuleProblemOf(metadata: File, state: LocalTrustRuleState): String = when (state) {
+    LocalTrustRuleState.UNREADABLE -> "cannot be read: ${verificationMetadataProblemOf(metadata)}"
+    LocalTrustRuleState.AMBIGUOUS -> "is refused, because ${verificationMetadataProblemOf(metadata)}"
+    LocalTrustRuleState.VARIANT -> "carries a variant of the trust rule for local builds instead of the rule itself"
+    LocalTrustRuleState.MISSING -> MISSING_RULE
+    LocalTrustRuleState.NO_METADATA -> MISSING_RULE
+    LocalTrustRuleState.PRESENT -> MISSING_RULE
 }

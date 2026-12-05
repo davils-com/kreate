@@ -20,6 +20,7 @@ import com.davils.kreate.settings.local.LOCAL_PROPERTY
 import com.davils.kreate.settings.local.LocalLibrary
 import com.davils.kreate.settings.local.LocalMode
 import com.davils.kreate.settings.local.LocalTaskNames
+import com.davils.kreate.settings.local.escapedForMessage
 import com.davils.kreate.settings.local.publishedAtInstant
 import org.gradle.api.initialization.Settings
 import org.gradle.api.logging.Logger
@@ -67,17 +68,18 @@ private fun warnAboutDuplicates(logger: Logger, duplicates: List<String>) {
 
     logger.warn(
         "  ! ${duplicates.size} coordinate(s) are claimed by more than one library and the " +
-            "last record wins: ${duplicates.joinToString()}."
+            "last record wins: ${duplicates.joinToString(transform = ::escapedForMessage)}."
     )
 }
 
 private fun render(library: LocalLibrary): String {
-    val name = library.library.padEnd(NAME_WIDTH)
-    val version = library.version.padEnd(VERSION_WIDTH)
+    val name = escapedForMessage(library.library).padEnd(NAME_WIDTH)
+    val version = escapedForMessage(library.version).padEnd(VERSION_WIDTH)
     val published = age(library.publishedAtInstant()).padEnd(AGE_WIDTH)
     val modules = "${library.modules.size} module(s)"
 
-    return "    $name $version $published $modules  ${library.repository}"
+    val location = escapedForMessage(library.repository.toString())
+    return "    $name $version $published $modules  $location"
 }
 
 private fun age(instant: Instant?): String {

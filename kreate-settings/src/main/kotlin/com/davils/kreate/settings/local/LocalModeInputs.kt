@@ -27,6 +27,11 @@ private const val FALSE_VALUE: String = "false"
 
 private const val LIBRARY_SEPARATOR: Char = ','
 
+private const val ZERO_VALUE: String = "0"
+
+private const val EMPTY_CI_VARIABLES: String =
+    "ciEnvironmentVariables is empty, so no pipeline would be recognised as CI. Keep at least one variable."
+
 /**
  * The inputs the activation rule is evaluated against.
  *
@@ -80,6 +85,7 @@ public data class LocalModeInputs(
  * @param gradleUserHome The Gradle user home holding the state directory.
  * @param ciVariables The environment variables whose presence means CI.
  * @return The gathered inputs.
+ * @throws GradleException If [ciVariables] is empty.
  * @since 3.2.0
  */
 @InternalKreateApi
@@ -91,6 +97,7 @@ public fun gatherLocalModeInputs(
     val requestProperty = providers.gradleProperty(LOCAL_PROPERTY)
     val requested = requestProperty.orElse(providers.environmentVariable(LOCAL_VARIABLE)).orNull
 
+    requireCiVariables(ciVariables)
     val ciVariable = ciVariables.firstOrNull { variable -> providers.isEnvironmentVariableSet(variable) }
 
     val directory = stateDirectoryOf(providers, gradleUserHome)
@@ -106,8 +113,38 @@ public fun gatherLocalModeInputs(
 }
 
 private fun ProviderFactory.isEnvironmentVariableSet(variable: String): Boolean {
-    val value = environmentVariable(variable).getOrElse("")
-    return value.isNotBlank()
+    val value = environmentVariable(variable).orNull
+    return isContinuousIntegrationValue(value)
+}
+
+/**
+ * Returns whether the value of a CI environment variable marks a CI run.
+ *
+ * A blank value, `false` and `0`, in any case, count as unset, so that `CI=false` on a workstation
+ * does not switch local mode off.
+ *
+ * @param value The value of the variable, or `null` if unset.
+ * @return `true` if the value marks a CI run.
+ * @since 5.7.0
+ */
+@InternalKreateApi
+public fun isContinuousIntegrationValue(value: String?): Boolean {
+    val trimmed = value.trimmedOrNull() ?: return false
+    val isFalse = trimmed.equals(FALSE_VALUE, ignoreCase = true) || trimmed == ZERO_VALUE
+    return !isFalse
+}
+
+/**
+ * Refuses an empty list of CI environment variables, which would let every pipeline resolve local
+ * state.
+ *
+ * @param ciVariables The configured variables.
+ * @throws GradleException If the list is empty.
+ * @since 5.7.0
+ */
+@InternalKreateApi
+public fun requireCiVariables(ciVariables: List<String>) {
+    if (ciVariables.isEmpty()) throw GradleException(EMPTY_CI_VARIABLES)
 }
 
 /**

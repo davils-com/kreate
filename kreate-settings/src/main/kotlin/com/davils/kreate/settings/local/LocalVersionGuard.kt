@@ -58,7 +58,7 @@ public class LocalVersionGuard(
         val local = identifiers.filter { identifier -> isLocalVersion(identifier.version) }
         if (local.isEmpty()) return
 
-        val coordinates = local.map { identifier -> identifier.toString() }
+        val coordinates = local.map { identifier -> escapedForMessage(identifier.toString()) }
         throw GradleException(refusal(dependencies.path, coordinates.sorted()))
     }
 

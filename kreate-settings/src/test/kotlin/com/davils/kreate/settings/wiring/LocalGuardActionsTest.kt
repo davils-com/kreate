@@ -18,6 +18,7 @@ package com.davils.kreate.settings.wiring
 
 import com.davils.kreate.settings.local.LocalVersionGuard
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.shouldBe
 import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.every
 import io.mockk.mockk
@@ -28,6 +29,7 @@ import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
 import org.gradle.api.artifacts.ConfigurationContainer
 import org.gradle.api.artifacts.ResolvableDependencies
+import org.gradle.api.initialization.dsl.ScriptHandler
 import org.gradle.api.plugins.ExtensionContainer
 import org.gradle.api.plugins.ExtraPropertiesExtension
 
@@ -39,10 +41,18 @@ class LocalGuardActionsTest : FunSpec({
             val configurations = mockk<ConfigurationContainer>()
             val each = slot<Action<in Configuration>>()
             every { configurations.configureEach(capture(each)) } returns Unit
+            val buildscriptConfigurations = mockk<ConfigurationContainer>()
+            val buildscriptEach = slot<Action<in Configuration>>()
+            every { buildscriptConfigurations.configureEach(capture(buildscriptEach)) } returns Unit
+            val buildscript = mockk<ScriptHandler>()
+            every { buildscript.configurations } returns buildscriptConfigurations
             val project = mockk<Project>()
             every { project.configurations } returns configurations
+            every { project.buildscript } returns buildscript
 
             LocalCiGuardAction("CI").execute(project)
+
+            buildscriptEach.captured shouldBe each.captured
 
             val configuration = mockk<Configuration>()
             val incoming = mockk<ResolvableDependencies>()
@@ -69,15 +79,16 @@ class LocalGuardActionsTest : FunSpec({
         test("is shared with the root project") {
             val (root, extra) = project(":")
 
-            LocalRouteAction("SETTINGS").execute(root)
+            LocalRouteAction("SETTINGS", true).execute(root)
 
             verify { extra.set("kreate.local.repository.route", "SETTINGS") }
+            verify { extra.set("kreate.local.active", "true") }
         }
 
         test("is not shared with any other project") {
             val (child, extra) = project(":child")
 
-            LocalRouteAction("SETTINGS").execute(child)
+            LocalRouteAction("SETTINGS", false).execute(child)
 
             verify(exactly = 0) { extra.set(any(), any()) }
         }

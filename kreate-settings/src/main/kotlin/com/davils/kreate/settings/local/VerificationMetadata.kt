@@ -13,76 +13,55 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package com.davils.kreate.settings.local
 
 import com.davils.kreate.settings.InternalKreateApi
-import org.gradle.api.logging.Logger
-import org.gradle.api.logging.Logging
-import org.w3c.dom.Element
-import org.w3c.dom.Node
-import org.xml.sax.SAXException
+import com.davils.kreate.settings.verification.VerificationMetadataReading
+import com.davils.kreate.settings.verification.readVerificationMetadata
 import java.io.File
-import java.io.IOException
-import javax.xml.parsers.ParserConfigurationException
-
-private const val TRUSTED_ARTIFACTS_ELEMENT: String = "trusted-artifacts"
-
-private const val TRUST_ELEMENT: String = "trust"
-
-private const val ANY_NAMESPACE: String = "*"
-
-private val logger: Logger = Logging.getLogger(LocalTrustRuleState::class.java)
 
 /**
- * Reads whether [metadata] carries the trust rule that admits local builds.
+ * Reads whether a build's dependency verification metadata admits local builds.
  *
- * The settings plugin reads the file with the JDK parser, refusing any `DOCTYPE`, because it must
- * not carry an XML library of its own into the settings class loader of every consuming build.
- * The full check, which also rejects every broader exception, runs in the project plugin.
+ * The file is read with [readVerificationMetadata], exactly as the trust check of the project plugin
+ * reads it, so the two can never disagree.
  *
- * @param metadata The `verification-metadata.xml` of a build.
- * @return The state of the rule.
+ * @param metadata The `gradle/verification-metadata.xml` of the build.
+ * @return The state of the trust rule.
  * @since 5.7.0
  */
 @InternalKreateApi
 public fun localTrustRuleStateOf(metadata: File): LocalTrustRuleState {
     if (!metadata.isFile) return LocalTrustRuleState.NO_METADATA
 
-    val entries = trustEntriesOrNull(metadata) ?: return LocalTrustRuleState.UNREADABLE
-    val hasRule = entries.any(::isLocalTrustRule)
-    if (hasRule) return LocalTrustRuleState.PRESENT
-    return LocalTrustRuleState.MISSING
-}
-
-private fun trustEntriesOrNull(metadata: File): List<Map<String, String>>? =
-    try {
-        trustEntriesOf(metadata)
-    } catch (exception: IOException) {
-        unreadable(metadata, exception)
-    } catch (exception: SAXException) {
-        unreadable(metadata, exception)
-    } catch (exception: ParserConfigurationException) {
-        unreadable(metadata, exception)
+    val reading = readVerificationMetadata(metadata)
+    return when (reading) {
+        is VerificationMetadataReading.Unreadable -> LocalTrustRuleState.UNREADABLE
+        is VerificationMetadataReading.Refused -> LocalTrustRuleState.AMBIGUOUS
+        is VerificationMetadataReading.Read -> ruleStateOf(reading)
     }
-
-private fun unreadable(metadata: File, cause: Exception): List<Map<String, String>>? {
-    logger.info("Kreate cannot read the dependency verification metadata $metadata.", cause)
-    return null
 }
 
-private fun trustEntriesOf(metadata: File): List<Map<String, String>> {
-    val document = entityFreeDocumentBuilder().parse(metadata)
-    val nodes = document.getElementsByTagNameNS(ANY_NAMESPACE, TRUST_ELEMENT)
-    val elements = (0 until nodes.length).mapNotNull { index -> nodes.item(index) as? Element }
-    val trusted = elements.filter { element -> element.parentNode.isTrustedArtifacts() }
-    return trusted.map(::attributesOf)
+/**
+ * Describes why a build's dependency verification metadata is refused or unreadable.
+ *
+ * @param metadata The `gradle/verification-metadata.xml` of the build.
+ * @return The problem with control characters escaped, or `null` when the file is read.
+ * @since 5.7.0
+ */
+@InternalKreateApi
+public fun verificationMetadataProblemOf(metadata: File): String? {
+    val reading = readVerificationMetadata(metadata)
+    return when (reading) {
+        is VerificationMetadataReading.Unreadable -> reading.problem
+        is VerificationMetadataReading.Refused -> reading.problem
+        is VerificationMetadataReading.Read -> null
+    }
 }
 
-private fun Node?.isTrustedArtifacts(): Boolean = this?.localName == TRUSTED_ARTIFACTS_ELEMENT
-
-private fun attributesOf(element: Element): Map<String, String> {
-    val attributes = element.attributes
-    val nodes = (0 until attributes.length).map { index -> attributes.item(index) }
-    return nodes.associate { node -> (node.localName ?: node.nodeName) to node.nodeValue }
+private fun ruleStateOf(reading: VerificationMetadataReading.Read): LocalTrustRuleState {
+    val entries = reading.document.trustEntries
+    if (entries.any(::isLocalTrustRule)) return LocalTrustRuleState.PRESENT
+    if (entries.any(::isLocalTrustRuleVariant)) return LocalTrustRuleState.VARIANT
+    return LocalTrustRuleState.MISSING
 }

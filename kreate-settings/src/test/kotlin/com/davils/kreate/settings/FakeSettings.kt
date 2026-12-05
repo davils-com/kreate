@@ -24,13 +24,16 @@ import org.gradle.api.Action
 import org.gradle.api.artifacts.dsl.RepositoryHandler
 import org.gradle.api.artifacts.repositories.ArtifactRepository
 import org.gradle.api.artifacts.verification.DependencyVerificationMode
+import org.gradle.api.initialization.IncludedBuild
 import org.gradle.api.initialization.ProjectDescriptor
 import org.gradle.api.initialization.Settings
+import org.gradle.api.initialization.dsl.ScriptHandler
 import org.gradle.api.initialization.resolve.DependencyResolutionManagement
 import org.gradle.api.initialization.resolve.RepositoriesMode
 import org.gradle.api.invocation.Gradle
 import org.gradle.api.invocation.GradleLifecycle
 import org.gradle.api.plugins.ExtensionContainer
+import org.gradle.api.plugins.ExtraPropertiesExtension
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.ProviderFactory
 import org.gradle.plugin.management.PluginManagementSpec
@@ -58,6 +61,16 @@ internal class FakeSettings(
 
     val pluginExclusion = slot<Action<in ArtifactRepository>>()
 
+    val buildscriptRepositories: RepositoryHandler = mockk(relaxed = true)
+
+    val buildscriptExclusion = slot<Action<in ArtifactRepository>>()
+
+    val gradle: Gradle = mockk()
+
+    val projectsEvaluated = mutableListOf<Action<in Gradle>>()
+
+    val includedBuilds: MutableList<IncludedBuild> = mutableListOf()
+
     private val evaluated = slot<Action<in Settings>>()
 
     val settings: Settings = mockk()
@@ -68,8 +81,10 @@ internal class FakeSettings(
         every { startParameter.writeDependencyVerifications } returns writtenVerifications
         every { startParameter.dependencyVerificationMode } returns verificationMode
 
-        val gradle = mockk<Gradle>()
         every { gradle.settingsEvaluated(capture(evaluated)) } returns Unit
+        every { gradle.extensions } returns fakeExtensions()
+        every { gradle.projectsEvaluated(capture(projectsEvaluated)) } returns Unit
+        every { gradle.includedBuilds } answers { includedBuilds }
         every { gradle.gradleUserHomeDir } returns gradleUserHome
         every { gradle.lifecycle } returns lifecycle
         every { gradle.parent } returns parent
@@ -81,6 +96,7 @@ internal class FakeSettings(
         every { resolution.repositories } returns resolutionRepositories
         every { resolution.repositoriesMode } returns mode
         every { resolutionRepositories.configureEach(capture(resolutionExclusion)) } returns Unit
+        every { resolutionRepositories.isEmpty() } returns true
 
         val plugins = mockk<PluginManagementSpec>()
         every { plugins.repositories } returns pluginRepositories
@@ -90,6 +106,11 @@ internal class FakeSettings(
         every { settings.gradle } returns gradle
         every { settings.providers } returns providers
         every { settings.settingsDir } returns settingsDirectory
+        every { settings.rootDir } returns settingsDirectory
+        val buildscript = mockk<ScriptHandler>()
+        every { buildscript.repositories } returns buildscriptRepositories
+        every { buildscriptRepositories.configureEach(capture(buildscriptExclusion)) } returns Unit
+        every { settings.buildscript } returns buildscript
         every { settings.startParameter } returns startParameter
         every { settings.dependencyResolutionManagement } returns resolution
         every { settings.pluginManagement } returns plugins
@@ -101,10 +122,28 @@ internal class FakeSettings(
         evaluated.captured.execute(settings)
     }
 
+    fun evaluateProjects() {
+        projectsEvaluated.forEach { action -> action.execute(gradle) }
+    }
+
     private fun descriptorOf(path: String, vararg children: ProjectDescriptor): ProjectDescriptor {
         val descriptor = mockk<ProjectDescriptor>()
         every { descriptor.path } returns path
         every { descriptor.children } returns children.toSet()
         return descriptor
+    }
+
+    companion object {
+        fun fakeExtensions(): ExtensionContainer {
+            val values = mutableMapOf<String, Any>()
+            val extras = mockk<ExtraPropertiesExtension>()
+            every { extras.has(any()) } answers { firstArg<String>() in values }
+            every { extras.get(any()) } answers { values[firstArg()] }
+            every { extras.set(any(), any()) } answers { values[firstArg()] = secondArg<Any>() }
+            every { extras.properties } answers { values.toMap() }
+            val extensions = mockk<ExtensionContainer>()
+            every { extensions.extraProperties } returns extras
+            return extensions
+        }
     }
 }

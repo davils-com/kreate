@@ -25,6 +25,8 @@ import org.gradle.api.artifacts.Configuration
 internal class LocalCiGuardAction(private val ciVariable: String) : IsolatedAction<Project> {
     override fun execute(target: Project) {
         val guard = LocalVersionGuard(ciVariable)
-        target.configurations.configureEach(Action<Configuration> { incoming.afterResolve(guard) })
+        val action = Action<Configuration> { incoming.afterResolve(guard) }
+        target.configurations.configureEach(action)
+        target.buildscript.configurations.configureEach(action)
     }
 }

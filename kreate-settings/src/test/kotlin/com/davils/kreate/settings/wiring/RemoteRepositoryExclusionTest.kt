@@ -16,40 +16,71 @@
 
 package com.davils.kreate.settings.wiring
 
+import com.davils.kreate.settings.local.LocalRepositoryRegistry
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
 import org.gradle.api.Action
+import org.gradle.api.Project
+import org.gradle.api.artifacts.dsl.RepositoryHandler
 import org.gradle.api.artifacts.repositories.ArtifactRepository
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 import org.gradle.api.artifacts.repositories.RepositoryContentDescriptor
+import org.gradle.api.initialization.dsl.ScriptHandler
 
 class RemoteRepositoryExclusionTest : FunSpec({
-
-    fun state(declaring: Boolean): LocalModeState {
-        val state = mockk<LocalModeState>()
-        every { state.isDeclaringLocalRepository } returns declaring
-        return state
-    }
 
     test("excludes every version ending in -local-SNAPSHOT from a repository") {
         val repository = mockk<ArtifactRepository>()
         val captured = slot<Action<in RepositoryContentDescriptor>>()
         every { repository.content(capture(captured)) } returns Unit
 
-        RemoteRepositoryExclusion(state(declaring = false)).execute(repository)
+        RemoteRepositoryExclusion().execute(repository)
 
         val descriptor = mockk<RepositoryContentDescriptor>(relaxed = true)
         captured.captured.execute(descriptor)
         verify { descriptor.excludeVersionByRegex(".*", ".*", ".*-local-SNAPSHOT") }
     }
 
-    test("leaves the local repository alone while it is being declared") {
+    test("leaves alone the exact repository Kreate declared") {
         val repository = mockk<ArtifactRepository>()
+        LocalRepositoryRegistry.register(repository)
 
-        RemoteRepositoryExclusion(state(declaring = true)).execute(repository)
+        RemoteRepositoryExclusion().execute(repository)
 
         verify(exactly = 0) { repository.content(any()) }
+    }
+
+    test("excludes a repository Kreate did not declare, even one pointing at the same directory") {
+        val declared = mockk<MavenArtifactRepository>()
+        val users = mockk<MavenArtifactRepository>()
+        LocalRepositoryRegistry.register(declared)
+        every { users.content(any()) } returns Unit
+
+        RemoteRepositoryExclusion().execute(users)
+
+        verify { users.content(any()) }
+    }
+
+    test("reaches the repositories and the buildscript repositories of every project") {
+        val repositories = mockk<RepositoryHandler>()
+        val buildscriptRepositories = mockk<RepositoryHandler>()
+        val each = slot<Action<in ArtifactRepository>>()
+        val buildscriptEach = slot<Action<in ArtifactRepository>>()
+        every { repositories.configureEach(capture(each)) } returns Unit
+        every { buildscriptRepositories.configureEach(capture(buildscriptEach)) } returns Unit
+        val buildscript = mockk<ScriptHandler>()
+        every { buildscript.repositories } returns buildscriptRepositories
+        val project = mockk<Project>()
+        every { project.repositories } returns repositories
+        every { project.buildscript } returns buildscript
+
+        ProjectRepositoryExclusionAction().execute(project)
+
+        each.captured.shouldBeInstanceOf<RemoteRepositoryExclusion>()
+        buildscriptEach.captured.shouldBeInstanceOf<RemoteRepositoryExclusion>()
     }
 })

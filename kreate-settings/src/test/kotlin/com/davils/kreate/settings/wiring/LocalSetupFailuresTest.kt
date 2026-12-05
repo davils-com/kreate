@@ -39,8 +39,9 @@ class LocalSetupFailuresTest : FunSpec({
             unreachableRepositoryFailure(RepositoriesMode.PREFER_SETTINGS).message.orEmpty() shouldContain "ignores"
         }
 
-        test("names a mode that accepts the project repository") {
-            unreachableRepositoryFailure(RepositoriesMode.PREFER_PROJECT).message.orEmpty() shouldContain "accepts"
+        test("names a mode whose project repository would drop the repositories of the settings script") {
+            unreachableRepositoryFailure(RepositoriesMode.PREFER_PROJECT).message.orEmpty() shouldContain
+                "would drop every repository of the settings script"
         }
 
         test("shows the snippet for the settings script") {

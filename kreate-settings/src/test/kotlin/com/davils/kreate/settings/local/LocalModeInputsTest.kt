@@ -16,9 +16,12 @@
 
 package com.davils.kreate.settings.local
 
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import org.gradle.api.GradleException
 import java.io.File
 
 class LocalModeInputsTest : FunSpec({
@@ -114,6 +117,29 @@ class LocalModeInputsTest : FunSpec({
                 val providers = fakeProviders(environment = mapOf("CI" to "  "))
 
                 gatherLocalModeInputs(providers, home, listOf("CI")).continuousIntegration shouldBe false
+            }
+
+            test("ignores a variable that is set to false or 0, in any case") {
+                listOf("false", "FALSE", " False ", "0").forEach { value ->
+                    val home = workspace.freshDirectory()
+                    val providers = fakeProviders(environment = mapOf("CI" to value))
+
+                    gatherLocalModeInputs(providers, home, listOf("CI")).continuousIntegration shouldBe false
+                }
+            }
+
+            test("counts any other value as CI") {
+                isContinuousIntegrationValue("1") shouldBe true
+                isContinuousIntegrationValue("yes") shouldBe true
+                isContinuousIntegrationValue(null) shouldBe false
+            }
+
+            test("refuses an empty list of variables") {
+                val home = workspace.freshDirectory()
+
+                val failure = shouldThrow<GradleException> { gatherLocalModeInputs(fakeProviders(), home, emptyList()) }
+
+                failure.message.orEmpty() shouldContain "ciEnvironmentVariables is empty"
             }
 
             test("only looks at the configured variables") {

@@ -38,9 +38,6 @@ internal class LocalModeState(
 ) {
     private val declarations: MutableMap<RepositoryHandler, MavenArtifactRepository?> = IdentityHashMap()
 
-    var isDeclaringLocalRepository: Boolean = false
-        private set
-
     val inputs: LocalModeInputs by lazy {
         val ciVariables = extension.ciEnvironmentVariables.get()
         gatherLocalModeInputs(settings.providers, settings.gradle.gradleUserHomeDir, ciVariables)
@@ -64,7 +61,9 @@ internal class LocalModeState(
         if (declarations.containsKey(resolution.repositories)) return LocalRepositoryRoute.SETTINGS
 
         val repositoriesMode = resolution.repositoriesMode.get()
-        if (repositoriesMode == RepositoriesMode.PREFER_PROJECT) return LocalRepositoryRoute.PROJECT
+        val projectsDeclareTheirOwn = resolution.repositories.isEmpty()
+        val usesProjectRepositories = repositoriesMode == RepositoriesMode.PREFER_PROJECT && projectsDeclareTheirOwn
+        if (usesProjectRepositories) return LocalRepositoryRoute.PROJECT
         return LocalRepositoryRoute.UNREACHABLE
     }
 
@@ -78,12 +77,7 @@ internal class LocalModeState(
             coordinates = substitutions.keys.sorted()
         )
 
-        isDeclaringLocalRepository = true
-        try {
-            return repositories.maven(declaration)
-        } finally {
-            isDeclaringLocalRepository = false
-        }
+        return repositories.maven(declaration)
     }
 
     private fun modeOf(): LocalMode {

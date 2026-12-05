@@ -19,6 +19,15 @@ package com.davils.kreate.settings.local
 import com.davils.kreate.settings.InternalKreateApi
 
 /**
+ * The extra property of the root project the settings plugin records, as `true` or `false`, whether
+ * local mode is active in, so that `kreateLocalTrustCheck` requires the trust rule only then.
+ *
+ * @since 5.7.0
+ */
+@InternalKreateApi
+public const val LOCAL_MODE_ACTIVE_PROPERTY: String = "kreate.local.active"
+
+/**
  * The extra property of the root project the settings plugin records its [LocalRepositoryRoute] in,
  * by name, so that `kreateLocalStatus` can diagnose the setup of the build it runs in.
  *

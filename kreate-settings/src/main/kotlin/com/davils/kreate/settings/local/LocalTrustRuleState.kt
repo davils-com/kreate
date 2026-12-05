@@ -51,5 +51,20 @@ public enum class LocalTrustRuleState {
      *
      * @since 5.7.0
      */
-    UNREADABLE
+    UNREADABLE,
+
+    /**
+     * The metadata is well-formed, but its structure leaves room for Gradle to read something Kreate
+     * would not see.
+     *
+     * @since 5.7.0
+     */
+    AMBIGUOUS,
+
+    /**
+     * The metadata carries an entry that resembles the rule without being exactly it.
+     *
+     * @since 5.7.0
+     */
+    VARIANT
 }

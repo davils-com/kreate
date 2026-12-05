@@ -66,9 +66,10 @@ public abstract class KreateSettingsExtension @Inject constructor(
      * The environment variables whose presence means the build is running in CI.
      *
      * Defaults to `CI`, `GITLAB_CI`, `GITHUB_ACTIONS`, `CI_PIPELINE_ID`, `JENKINS_URL`,
-     * `TEAMCITY_VERSION` and `TF_BUILD`. Must agree with the
-     * project plugin's list: a build whose settings substituted a snapshot while its projects
-     * still enforced lock files would fail in a way neither half explains.
+     * `TEAMCITY_VERSION` and `TF_BUILD`. A blank value, `false` and `0`, in any case, count as
+     * unset, and an empty list is refused. Must agree with the project plugin's list: a build whose
+     * settings substituted a snapshot while its projects still enforced lock files would fail in a
+     * way neither half explains.
      *
      * @since 3.2.0
      */
@@ -103,16 +104,29 @@ public abstract class KreateSettingsExtension @Inject constructor(
      * ```
      *
      * The repository points at the local Maven repository, serves snapshots only, and serves only
-     * the modules a `kreateLocalPublish` recorded. While local mode is off, which includes every CI
-     * build, nothing is declared and the result is `null`, so the block above declares nothing more
-     * than the shared repositories.
+     * versions ending in `-local-SNAPSHOT` of the modules a `kreateLocalPublish` recorded. It is the
+     * only repository of the build that is not barred from serving such a version. While local mode
+     * is off, which includes every CI build, nothing is declared and the result is `null`, so the
+     * block above declares nothing more than the shared repositories.
+     *
+     * It cannot be called inside the `pluginManagement { }` block: Gradle evaluates that block
+     * before it applies any settings plugin, so `kreateSettings` does not exist there yet. To reach
+     * local builds of a plugin, declare it in a `pluginManagement.repositories { }` block placed
+     * after the `plugins { }` block of the settings script:
+     *
+     * ```kotlin
+     * pluginManagement.repositories {
+     *     kreateSettings.localRepository(this)
+     * }
+     * ```
      *
      * The call reads [enabled], [repositoryName] and [ciEnvironmentVariables] and fixes them, so a
      * `kreateSettings { }` block has to come before it; changing them afterwards fails. Calling it
      * again with the same handler returns the same repository.
      *
      * @param repositories The repositories to declare the local repository on, normally those of
-     * `dependencyResolutionManagement` or `pluginManagement`.
+     * `dependencyResolutionManagement`, or `pluginManagement.repositories` after the `plugins { }`
+     * block.
      * @return The declared repository, or `null` while local mode is off.
      * @throws IllegalStateException If the extension was not registered by the settings plugin.
      * @since 5.7.0

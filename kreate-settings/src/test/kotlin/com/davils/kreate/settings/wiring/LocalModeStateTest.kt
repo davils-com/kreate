@@ -21,6 +21,7 @@ import com.davils.kreate.settings.KreateSettingsExtension
 import com.davils.kreate.settings.local.LocalLibrary
 import com.davils.kreate.settings.local.LocalMode
 import com.davils.kreate.settings.local.LocalModule
+import com.davils.kreate.settings.local.LocalRepositoryRegistry
 import com.davils.kreate.settings.local.LocalRepositoryRoute
 import com.davils.kreate.settings.local.LocalWorkspace
 import com.davils.kreate.settings.local.MAVEN_REPO_LOCAL_PROPERTY
@@ -123,19 +124,18 @@ class LocalModeStateTest : FunSpec({
             verify(exactly = 1) { repositories.maven(any<Action<in MavenArtifactRepository>>()) }
         }
 
-        test("marks the declaration so the exclusion of remotes skips it") {
+        test("records the declared repository so the exclusion of remotes skips exactly it") {
             val repositories = mockk<RepositoryHandler>()
+            val repository = mockk<MavenArtifactRepository>(relaxed = true)
             val state = LocalModeState(fake(publishing()).settings, extension())
-            var whileDeclaring = false
             every { repositories.maven(any<Action<in MavenArtifactRepository>>()) } answers {
-                whileDeclaring = state.isDeclaringLocalRepository
-                mockk()
+                firstArg<Action<in MavenArtifactRepository>>().execute(repository)
+                repository
             }
 
             state.declare(repositories)
 
-            whileDeclaring shouldBe true
-            state.isDeclaringLocalRepository shouldBe false
+            LocalRepositoryRegistry.isDeclared(repository) shouldBe true
         }
 
         test("fixes the extension so a later change fails") {
@@ -159,11 +159,20 @@ class LocalModeStateTest : FunSpec({
             state.routeIn(settings.settings) shouldBe LocalRepositoryRoute.SETTINGS
         }
 
-        test("goes through a project repository where the build prefers those") {
+        test("goes through a project repository where the build prefers those and declares none itself") {
             val settings = fake(publishing(), RepositoriesMode.PREFER_PROJECT)
+            every { settings.resolutionRepositories.isEmpty() } returns true
 
             LocalModeState(settings.settings, extension()).routeIn(settings.settings) shouldBe
                 LocalRepositoryRoute.PROJECT
+        }
+
+        test("is unreachable where a project repository would drop the repositories of the settings script") {
+            val settings = fake(publishing(), RepositoriesMode.PREFER_PROJECT)
+            every { settings.resolutionRepositories.isEmpty() } returns false
+
+            LocalModeState(settings.settings, extension()).routeIn(settings.settings) shouldBe
+                LocalRepositoryRoute.UNREACHABLE
         }
 
         test("is unreachable where the build rejects project repositories") {

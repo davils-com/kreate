@@ -17,6 +17,7 @@
 package com.davils.kreate.settings.local
 
 import com.davils.kreate.settings.InternalKreateApi
+import com.davils.kreate.settings.verification.TrustEntry
 
 /**
  * Where Gradle reads the dependency verification metadata of a build, relative to its root.
@@ -71,28 +72,41 @@ private const val REASON_ATTRIBUTE: String = "reason"
 
 private const val REGEX_ENABLED: String = "true"
 
-private val TRUST_RULE_ATTRIBUTES: Set<String> =
-    setOf(GROUP_ATTRIBUTE, VERSION_ATTRIBUTE, REGEX_ATTRIBUTE, REASON_ATTRIBUTE)
+private const val LOCAL_MARKER: String = "-local-"
+
+private val TRUST_RULE_ATTRIBUTES: Map<String, String> = mapOf(
+    GROUP_ATTRIBUTE to TRUST_RULE_GROUP,
+    VERSION_ATTRIBUTE to TRUST_RULE_VERSION,
+    REGEX_ATTRIBUTE to REGEX_ENABLED,
+    REASON_ATTRIBUTE to TRUST_RULE_REASON
+)
 
 /**
- * Whether a `<trust>` entry is the rule that admits local builds, in exactly its committed form.
+ * Returns whether a `<trust>` entry is the rule for local builds, exactly as [TRUST_RULE_XML] writes it.
  *
- * The group, version and `regex` attributes have to match exactly, a reason has to be given, and
- * nothing else may be set: a `name` or `file` attribute narrows the rule below what a local
- * publication needs, and any other shape is not the rule this check vouches for.
+ * Every attribute has to match, the reason included, because the pipeline removes the rule by its
+ * exact text before Gradle runs. A variant would survive that and fail the pipeline.
  *
- * @param attributes The attributes of the entry, keyed by their local name.
- * @return `true` for the exact rule.
+ * @param entry The entry.
+ * @return `true` if the entry is exactly the rule.
  * @since 5.7.0
  */
 @InternalKreateApi
-public fun isLocalTrustRule(attributes: Map<String, String>): Boolean {
-    val hasExactlyTheRuleAttributes = attributes.keys == TRUST_RULE_ATTRIBUTES
-    if (!hasExactlyTheRuleAttributes) return false
+public fun isLocalTrustRule(entry: TrustEntry): Boolean = entry.attributes == TRUST_RULE_ATTRIBUTES
 
-    val isGroup = attributes[GROUP_ATTRIBUTE] == TRUST_RULE_GROUP
-    val isVersion = attributes[VERSION_ATTRIBUTE] == TRUST_RULE_VERSION
-    val isRegex = attributes[REGEX_ATTRIBUTE] == REGEX_ENABLED
-    val hasReason = attributes[REASON_ATTRIBUTE].trimmedOrNull() != null
-    return isGroup && isVersion && isRegex && hasReason
+/**
+ * Returns whether a `<trust>` entry looks like the rule for local builds without being exactly it.
+ *
+ * @param entry The entry.
+ * @return `true` if the entry claims the group of the rule or mentions local versions, and is not
+ * exactly the rule.
+ * @since 5.7.0
+ */
+@InternalKreateApi
+public fun isLocalTrustRuleVariant(entry: TrustEntry): Boolean {
+    if (isLocalTrustRule(entry)) return false
+
+    val claimsRuleGroup = entry.group == TRUST_RULE_GROUP
+    val mentionsLocal = entry.attributes.values.any { value -> value.contains(LOCAL_MARKER, ignoreCase = true) }
+    return claimsRuleGroup || mentionsLocal
 }

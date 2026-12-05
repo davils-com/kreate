@@ -16,7 +16,9 @@
 
 package com.davils.kreate.settings.wiring
 
+import com.davils.kreate.settings.local.LocalRepositoryRegistry
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.shouldBe
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -73,6 +75,20 @@ class LocalRepositoryDeclarationTest : FunSpec({
 
         verify { descriptor.includeModule("com.example", "core") }
         verify { descriptor.includeModule("com.example", "net") }
+    }
+
+    test("serves only versions ending in -local-SNAPSHOT") {
+        val descriptor = includedContent(declaration("com.example:core"))
+
+        verify { descriptor.excludeVersionByRegex(".*", ".*", "(?!.*-local-SNAPSHOT$).*") }
+    }
+
+    test("records the repository as the one Kreate declared") {
+        val repository = mockk<MavenArtifactRepository>(relaxed = true)
+
+        declaration("com.example:core").execute(repository)
+
+        LocalRepositoryRegistry.isDeclared(repository) shouldBe true
     }
 
     test("skips a coordinate whose group or name is empty") {

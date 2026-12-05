@@ -16,15 +16,18 @@
 
 package com.davils.kreate.settings.wiring
 
+import com.davils.kreate.settings.local.LOCAL_MODE_ACTIVE_PROPERTY
 import com.davils.kreate.settings.local.LOCAL_REPOSITORY_ROUTE_PROPERTY
 import org.gradle.api.IsolatedAction
 import org.gradle.api.Project
 
 private const val ROOT_PATH: String = ":"
 
-internal class LocalRouteAction(private val route: String) : IsolatedAction<Project> {
+internal class LocalRouteAction(private val route: String, private val active: Boolean) : IsolatedAction<Project> {
     override fun execute(target: Project) {
         if (target.path != ROOT_PATH) return
-        target.extensions.extraProperties.set(LOCAL_REPOSITORY_ROUTE_PROPERTY, route)
+        val extras = target.extensions.extraProperties
+        extras.set(LOCAL_REPOSITORY_ROUTE_PROPERTY, route)
+        extras.set(LOCAL_MODE_ACTIVE_PROPERTY, active.toString())
     }
 }

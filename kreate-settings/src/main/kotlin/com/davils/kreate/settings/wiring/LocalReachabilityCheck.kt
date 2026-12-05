@@ -19,6 +19,7 @@ package com.davils.kreate.settings.wiring
 import com.davils.kreate.settings.local.LOCAL_REPOSITORY_SNIPPET
 import com.davils.kreate.settings.local.LocalModule
 import com.davils.kreate.settings.local.LocalTaskNames
+import com.davils.kreate.settings.local.escapedForMessage
 import com.davils.kreate.settings.local.indentedSnippet
 import com.davils.kreate.settings.local.moduleDirectory
 import org.gradle.api.Action
@@ -68,7 +69,7 @@ internal class LocalReachabilityCheck(
             |Kreate local mode resolves these local builds, but they are no longer installed in
             |$repositoryPath:
             |
-            |    ${missing.joinToString(LIST_SEPARATOR)}
+            |    ${missing.joinToString(LIST_SEPARATOR, transform = ::escapedForMessage)}
             |
             |Something removed them after they were published, most often ${LocalTaskNames.CLEAN} in
             |another checkout. Publish them again, or switch local mode off for this build with
@@ -82,7 +83,7 @@ internal class LocalReachabilityCheck(
                 |Kreate local mode resolves these local builds, but no repository of this build may
                 |serve them:
                 |
-                |    ${coordinates.joinToString(LIST_SEPARATOR)}
+                |    ${coordinates.joinToString(LIST_SEPARATOR, transform = ::escapedForMessage)}
                 |
                 |They are installed in $repositoryPath, so the local repository is not consulted for
                 |their group. Most often an exclusiveContent block claims the group for other

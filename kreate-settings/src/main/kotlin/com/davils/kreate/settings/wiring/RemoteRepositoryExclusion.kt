@@ -17,26 +17,31 @@
 package com.davils.kreate.settings.wiring
 
 import com.davils.kreate.settings.local.LOCAL_VERSION_PATTERN
+import com.davils.kreate.settings.local.LocalRepositoryRegistry
 import org.gradle.api.Action
 import org.gradle.api.artifacts.repositories.ArtifactRepository
 import org.gradle.api.artifacts.repositories.RepositoryContentDescriptor
 import org.gradle.api.initialization.Settings
+import java.io.Serializable
 
 private const val ANY: String = ".*"
 
-internal fun Settings.excludeLocalVersions(state: LocalModeState) {
-    val exclusion = RemoteRepositoryExclusion(state)
+internal fun Settings.excludeLocalVersions() {
+    val exclusion = RemoteRepositoryExclusion()
     pluginManagement.repositories.configureEach(exclusion)
     dependencyResolutionManagement.repositories.configureEach(exclusion)
+    gradle.lifecycle.beforeProject(ProjectRepositoryExclusionAction())
 }
 
-internal class RemoteRepositoryExclusion(private val state: LocalModeState) : Action<ArtifactRepository> {
+internal class RemoteRepositoryExclusion : Action<ArtifactRepository>, Serializable {
     override fun execute(repository: ArtifactRepository) {
-        if (state.isDeclaringLocalRepository) return
+        if (LocalRepositoryRegistry.isDeclared(repository)) return
         repository.content(LOCAL_VERSIONS_EXCLUDED)
     }
 
     private companion object {
+        private const val serialVersionUID: Long = 1L
+
         private val LOCAL_VERSIONS_EXCLUDED: Action<RepositoryContentDescriptor> = Action {
             excludeVersionByRegex(ANY, ANY, LOCAL_VERSION_PATTERN)
         }

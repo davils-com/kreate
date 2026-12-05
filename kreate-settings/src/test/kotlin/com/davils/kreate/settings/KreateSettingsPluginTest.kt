@@ -27,6 +27,7 @@ import com.davils.kreate.settings.wiring.DeactivateLockingAction
 import com.davils.kreate.settings.wiring.LocalCiGuardAction
 import com.davils.kreate.settings.wiring.LocalResolutionAction
 import com.davils.kreate.settings.wiring.LocalRouteAction
+import com.davils.kreate.settings.wiring.ProjectRepositoryExclusionAction
 import com.davils.kreate.settings.wiring.RemoteRepositoryExclusion
 import com.davils.kreate.settings.wiring.WorkspaceMembersAction
 import io.kotest.assertions.throwables.shouldThrow
@@ -118,6 +119,7 @@ class KreateSettingsPluginTest : FunSpec({
         val root = mockk<Gradle>()
         every { root.parent } returns null
         every { root.startParameter } returns startParameter
+        every { root.extensions } returns FakeSettings.fakeExtensions()
         return root
     }
 
@@ -171,7 +173,16 @@ class KreateSettingsPluginTest : FunSpec({
         test("defers everything else until the settings script was evaluated") {
             val fake = applied(extension(), publishedProviders(workspace.freshDirectory()))
 
-            verify(exactly = 0) { fake.lifecycle.beforeProject(any()) }
+            beforeProjectActions(fake).map { action -> action::class } shouldBe
+                listOf(ProjectRepositoryExclusionAction::class)
+        }
+
+        test("excludes local versions from the repositories of the settings script and of every project") {
+            val fake = applied(extension(), fakeProviders())
+
+            fake.pluginExclusion.captured.shouldBeInstanceOf<RemoteRepositoryExclusion>()
+            fake.resolutionExclusion.captured.shouldBeInstanceOf<RemoteRepositoryExclusion>()
+            fake.buildscriptExclusion.isCaptured shouldBe false
         }
     }
 

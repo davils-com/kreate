@@ -71,7 +71,7 @@ private fun failIfCiCarriesLocalState(inputs: LocalModeInputs) {
     if (!carriesLocalState) return
 
     val recorded = inputs.workspace.libraries + inputs.workspace.stale
-    val libraryNames = recorded.joinToString { it.library }
+    val libraryNames = recorded.joinToString { library -> escapedForMessage(library.library) }
     throw GradleException(
         """
             Kreate found local development state while running in CI.

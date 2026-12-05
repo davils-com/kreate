@@ -28,6 +28,10 @@ import com.davils.kreate.settings.wiring.LocalResolutionAction
 import com.davils.kreate.settings.wiring.LocalRouteAction
 import com.davils.kreate.settings.wiring.announceLocalMode
 import com.davils.kreate.settings.wiring.excludeLocalVersions
+import com.davils.kreate.settings.wiring.recordSettingsPlugin
+import com.davils.kreate.settings.wiring.requirePluginInEveryBuild
+import com.davils.kreate.settings.wiring.requirePluginRepositories
+import com.davils.kreate.settings.wiring.rootBuild
 import com.davils.kreate.settings.wiring.shareWorkspaceMembers
 import com.davils.kreate.settings.wiring.stateWriteRefusal
 import com.davils.kreate.settings.wiring.trustRuleFailure
@@ -36,7 +40,6 @@ import org.gradle.StartParameter
 import org.gradle.api.Plugin
 import org.gradle.api.artifacts.verification.DependencyVerificationMode
 import org.gradle.api.initialization.Settings
-import org.gradle.api.invocation.Gradle
 import org.gradle.kotlin.dsl.create
 import java.io.File
 
@@ -108,9 +111,12 @@ public class KreateSettingsPlugin : Plugin<Settings> {
         val extension = settings.extensions.create<KreateSettingsExtension>(EXTENSION_NAME)
         val state = LocalModeState(settings, extension)
         extension.state = state
-        settings.excludeLocalVersions(state)
+        settings.excludeLocalVersions()
+        settings.recordSettingsPlugin()
 
         settings.gradle.settingsEvaluated {
+            settings.requirePluginRepositories()
+            settings.requirePluginInEveryBuild()
             settings.shareWorkspaceMembers()
             settings.shareLocalRepositoryRoute(state)
             settings.installLocalResolution(extension, state)
@@ -120,7 +126,8 @@ public class KreateSettingsPlugin : Plugin<Settings> {
 
 private fun Settings.shareLocalRepositoryRoute(state: LocalModeState) {
     val route = state.routeIn(this)
-    gradle.lifecycle.beforeProject(LocalRouteAction(route.name))
+    val isActive = state.mode is LocalMode.Active
+    gradle.lifecycle.beforeProject(LocalRouteAction(route.name, isActive))
 }
 
 private fun Settings.installLocalResolution(extension: KreateSettingsExtension, state: LocalModeState) {
@@ -175,8 +182,6 @@ private fun Settings.requireTrustRule() {
 
     throw trustRuleFailure(metadata, state)
 }
-
-private fun Gradle.rootBuild(): Gradle = generateSequence(this) { build -> build.parent }.last()
 
 private fun Settings.substituteLocalArtifacts(
     mode: LocalMode.Active,
