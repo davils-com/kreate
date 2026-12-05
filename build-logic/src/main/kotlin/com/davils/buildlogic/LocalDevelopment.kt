@@ -42,7 +42,10 @@ public const val LOCAL_TASK_GROUP: String = "kreate local"
 
 private const val STATE_DIRECTORY: String = "kreate/local"
 
-private val CI_VARIABLES: List<String> = listOf("CI", "GITLAB_CI", "GITHUB_ACTIONS", "CI_PIPELINE_ID")
+private val CI_VARIABLES: List<String> =
+    listOf("CI", "GITLAB_CI", "GITHUB_ACTIONS", "CI_PIPELINE_ID", "JENKINS_URL", "TEAMCITY_VERSION", "TF_BUILD")
+
+private val NOT_CI_VALUES: Set<String> = setOf("", "false", "0")
 
 public fun requestsLocalPublish(gradle: Gradle, providers: ProviderFactory): Boolean {
     val requested = providers.gradleProperty(LOCAL_PUBLISH_PROPERTY)
@@ -110,6 +113,6 @@ private fun writeUtf8(file: File, contents: Properties) {
 }
 
 private fun isSet(providers: ProviderFactory, variable: String): Boolean {
-    val value = providers.environmentVariable(variable)
-    return value.getOrElse("").isNotBlank()
+    val value = providers.environmentVariable(variable).getOrElse("")
+    return value.trim().lowercase() !in NOT_CI_VALUES
 }
