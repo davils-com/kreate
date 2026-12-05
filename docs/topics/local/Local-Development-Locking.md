@@ -30,7 +30,7 @@ about what it does.
 
 ## Why `--write-locks` fails instead of warning
 
-A lock file recording `3.0.0-SNAPSHOT` is the worst kind of mistake this feature could enable. It
+A lock file recording `3.0.0-local-SNAPSHOT` is the worst kind of mistake this feature could enable. It
 looks ordinary in a diff, it passes on the machine that produced it, and it fails for everyone
 else. Refusing it outright is the only response that is proportionate:
 

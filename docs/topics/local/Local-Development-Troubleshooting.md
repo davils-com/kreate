@@ -23,7 +23,7 @@ that decides which %product% the repository's conventions compile against.
 **Did you republish after the last edit?** The banner shows an age for exactly this reason:
 
 ```
-    core            3.0.0-SNAPSHOT       2 h ago        4 module(s)  /workspace/libraries/core
+    core            3.0.0-local-SNAPSHOT 2 h ago        4 module(s)  /workspace/libraries/core
 ```
 
 **Is the library name right?** In a workspace declaration the name has to match the root project
@@ -38,7 +38,7 @@ If it did appear but the library is not listed, the coordinate was not part of t
 `kreateLocalStatus` lists every coordinate a publication installed; substitution matches those
 exactly and nothing else.
 
-## Could not find `com.example:…:3.0.0-SNAPSHOT`
+## Could not find `com.example:…:3.0.0-local-SNAPSHOT`
 
 The record and the artifacts disagree — usually a `kreateLocalClean` in another shell, or a manual
 `rm` under `~/.m2`. Republish:
@@ -49,6 +49,41 @@ cd libraries/core && ./gradlew kreateLocalPublish
 
 If `maven.repo.local` is set for one shell and not another, the publish and the resolution are
 looking at different directories. `kreateLocalStatus` prints the repository it resolved.
+
+## The build cannot reach the local repository
+
+```
+Kreate local mode is on, but this build cannot reach the local repository.
+```
+
+The build rejects project repositories (`FAIL_ON_PROJECT_REPOS`) or ignores them
+(`PREFER_SETTINGS`), and its settings script does not declare the local repository. Declare it
+with `kreateSettings.localRepository(this)` and hand it to the `exclusiveContent` block, as in
+[](Local-Development-Setup.md#declare-the-local-repository). The message prints the snippet.
+
+```
+Kreate local mode resolves these local builds, but no repository of this build may serve them
+```
+
+The local repository is declared, but `exclusiveContent` claims the group for other repositories
+only. Add `kreateLocal` to its `forRepositories(...)`.
+
+## Dependency verification rejects a local build
+
+```
+Kreate local mode is on, but /workspace/http/gradle/verification-metadata.xml
+has no trust rule for local builds.
+```
+
+Add the rule the message prints inside `<trusted-artifacts>`. A rule with a different group, a
+different version pattern or no `regex="true"` is not the rule: copy it as printed. Switch local
+mode off for a single build with `-Pkreate.local=false`.
+
+## kreateLocalStatus lists records "written by a Kreate older than 5.7.0"
+
+Before 5.7.0 a local build was installed at a plain `-SNAPSHOT`. Those records are no longer
+resolved. Publish the library again with the command the status prints, or remove the old records
+with `./gradlew kreateLocalClean`.
 
 ## Everything is stale after switching branches
 
@@ -62,8 +97,13 @@ rebase or a branch change, clearing and republishing is faster than working out 
 ## A build fails only in CI
 
 Almost always a lock file that was regenerated while local mode was on — which 3.2.0 refuses, but
-a file committed before the upgrade can still carry it. Check for a `-SNAPSHOT` in any
-`gradle.lockfile`, and regenerate with `-Pkreate.local=false`.
+a file committed before the upgrade can still carry it. Check for a `-local-SNAPSHOT` (or, from
+before 5.7.0, a `-SNAPSHOT`) in any `gradle.lockfile` and in `gradle/verification-metadata.xml`, and
+regenerate with `-Pkreate.local=false`.
+
+A pipeline that fails with "Kreate refuses to resolve a local build in CI" resolved a
+`-local-SNAPSHOT` version from somewhere. `./gradlew dependencyInsight --dependency <group:name>`
+names what requested it.
 
 ## My own tests drive a local publish and fail only on CI
 

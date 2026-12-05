@@ -574,7 +574,7 @@ tasks do nothing until one is run by name, and all of them refuse to run in CI. 
     <tr>
         <td><code>kreateLocalPublish</code></td>
         <td>
-            Runs <code>publishToMavenLocal</code> at a snapshot version and records the
+            Runs <code>publishToMavenLocal</code> at a <code>-local-SNAPSHOT</code> version and records the
             coordinates, so that other checkouts resolve this build.
         </td>
         <td><code>$GRADLE_USER_HOME/kreate/local/&lt;group&gt;.&lt;library&gt;.properties</code></td>
@@ -592,9 +592,19 @@ tasks do nothing until one is run by name, and all of them refuse to run in CI. 
         <td><code>kreateLocalStatus</code></td>
         <td>
             Reports what is published locally and verifies it is really installed, or names the
-            reason local mode is off.
+            reason local mode is off, and checks the setup of the build, naming the fix for every
+            gap.
         </td>
         <td>None</td>
+    </tr>
+    <tr>
+        <td><code>kreateLocalTrustCheck</code></td>
+        <td>
+            Fails when <code>gradle/verification-metadata.xml</code> lacks the trust rule for
+            local builds, trusts <code>com.davils</code> artifacts beyond it, or records the
+            checksums of a local build. Part of <code>check</code>.
+        </td>
+        <td><code>build/kreate/local/trust-check.txt</code></td>
     </tr>
     <tr>
         <td><code>kreateLocalClean</code></td>

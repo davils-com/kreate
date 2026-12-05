@@ -2,7 +2,7 @@
 
 <link-summary>What the feature refuses to do, and why each refusal is a failure rather than a warning.</link-summary>
 
-<card-summary>Six refusals. A local artifact must never reach CI, a registry, or a lock file.</card-summary>
+<card-summary>A local build must never reach CI, a registry, a lock file or verification metadata, and no remote may pose as one.</card-summary>
 
 A feature that changes dependency resolution behind the scenes has one way to be genuinely
 dangerous: producing something shippable from artifacts that exist on one machine. Every rail here
@@ -30,6 +30,22 @@ A CI build must never resolve from the local Maven repository: the artefacts the
 one machine only, so anything built against them cannot be reproduced and must not be released.
 ```
 
+A CI build also refuses to resolve a local version that reaches it some other way, through a
+repository, an included build or a version typed by hand. Every configuration of every project is
+checked once it has resolved, so the guard holds even with local mode switched off:
+
+```
+Kreate refuses to resolve a local build in CI.
+
+    Configuration: :app:runtimeClasspath
+    Detected by:   GITHUB_ACTIONS
+    Resolved:      com.davils:kore-core:3.1.0-local-SNAPSHOT
+
+A version ending in -local-SNAPSHOT is installed by kreateLocalPublish on one
+developer's machine. A pipeline that resolves one builds something nobody can reproduce,
+and must not test, sign or release it.
+```
+
 Add a guard job as well, cheap and explicit:
 
 ```yaml
@@ -47,7 +63,18 @@ A build resolving local artifacts refuses to push its output to a shared registr
 ```
 Refusing to publish to a remote repository while resolving from the local Maven repository.
 
-This build resolves: core:3.0.0-SNAPSHOT
+This build resolves: core:3.0.0-local-SNAPSHOT
+```
+
+A local build itself is never uploaded either. Every upload to a Maven repository checks the version
+it is about to publish, in any build that applies the project plugin and in %product%'s own build:
+
+```
+Refusing to publish com.davils:kore-core:3.1.0-local-SNAPSHOT to the repository 'DavilsSnapshots'.
+
+A version ending in -local-SNAPSHOT is a local build. It exists to be installed
+into the local Maven repository by kreateLocalPublish, and nowhere else:
+a shared repository that served it would hand one machine's working copy to everyone.
 ```
 
 Only remote targets are blocked. `publishToMavenLocal` — the publication local mode exists to
@@ -55,7 +82,7 @@ produce — is a different task type and is unaffected.
 
 ## Lock files are neither read nor written
 
-This is the rail worth the most. A lock file pinning `3.0.0-SNAPSHOT` looks entirely plausible in
+This is the rail worth the most. A lock file pinning `3.0.0-local-SNAPSHOT` looks entirely plausible in
 review, passes on the machine that wrote it, and breaks every pipeline and every colleague.
 
 ```
@@ -63,8 +90,8 @@ Refusing to write lock files while resolving from the local Maven repository.
 
 These versions would have been recorded into a committed lock file:
 
-com.example:core:3.0.0-SNAPSHOT
-com.example:core-jvm:3.0.0-SNAPSHOT
+com.example:core:3.0.0-local-SNAPSHOT
+com.example:core-jvm:3.0.0-local-SNAPSHOT
 
 They exist on this machine only, so the lock file would break every pipeline and every
 other checkout.
@@ -74,21 +101,81 @@ Locking is also deactivated while local mode is on — a lock file records relea
 cannot contain a machine-local snapshot, so enforcing it against one would be enforcing a
 constraint that can never be satisfied.
 
+## Verification metadata is never written
+
+`--write-verification-metadata` is refused while local mode is on, by the settings plugin and by
+the project plugin, for the same reason as `--write-locks`: the checksums of a local build would be
+committed, and break every other checkout.
+
+```bash
+./gradlew kreateLocalClean
+./gradlew --write-verification-metadata sha256 help
+
+# …or with local mode switched off.
+./gradlew --write-verification-metadata sha256 help -Pkreate.local=false
+```
+
+## Dependency verification
+
+A local build is unsigned, so a repository that verifies signatures admits it with exactly one rule,
+shown in [](Local-Development-Setup.md#admit-local-builds-to-dependency-verification):
+
+```xml
+<trust group="^com[.]davils($|([.].*))" version=".*-local-SNAPSHOT" regex="true" reason="…"/>
+```
+
+What the rule allows: any artifact of `com.davils` or one of its subgroups whose version ends in
+`-local-SNAPSHOT` is accepted without a signature and without a checksum, from whichever repository
+serves it.
+
+What it does not allow: a release or an ordinary `-SNAPSHOT` of `com.davils` is verified by its
+signature exactly as before, and nothing outside `com.davils` is touched. The rule is safe only
+because no remote may serve a `-local-SNAPSHOT` version, which the next rail enforces; it is not a
+statement that local builds can be trusted in general, only that the one place they can come from
+is this machine.
+
+Three checks keep it narrow:
+
+- While local mode is on, the settings plugin fails the build when the root build's
+  `gradle/verification-metadata.xml` lacks the rule, and prints it. This happens before anything
+  resolves, even in a build that would not request a local build.
+- `kreateLocalTrustCheck`, part of `check` and so of every pipeline, fails when the rule is missing,
+  when another entry trusts `com.davils` artifacts beyond it (a literal `com.davils` group, a
+  pattern that names or matches it, or a `file` pattern that covers every group), or when the
+  checksums of a local build were recorded under `<components>`. It is a plain verification task,
+  not an assurance finding: a finding can be baselined, ignored or filtered by severity, and a
+  safety rail must fail every time.
+- A broader rule such as `version=".*-SNAPSHOT"` is not the rule, and is refused by both checks.
+
+## No remote serves a local version
+
+A local publication carries the suffix `-local-SNAPSHOT`, which no shared repository may serve. The
+settings plugin excludes `.*-local-SNAPSHOT` from every other repository of `pluginManagement` and
+`dependencyResolutionManagement`, whenever it is applied and whether local mode is on or not, and
+the project plugin does the same for repositories its projects declare. A remote that served such
+a version, by mistake or on purpose, is never asked for it, so the trust rule above can only ever
+admit what `kreateLocalPublish` installed on this machine.
+
+A plain `-SNAPSHOT` would not do: Davils publishes real snapshots, so a remote snapshot of the same
+version would compete with the local build, and could win.
+
 ## A release is never shadowed
 
 Two independent mechanisms, and either alone would do:
 
-- A local publication always carries `-SNAPSHOT`, so it is a different coordinate from the release
-  of the same version.
-- The injected repository is declared `mavenContent { snapshotsOnly() }`, so it cannot serve a
+- A local publication always carries `-local-SNAPSHOT`, so it is a different coordinate from the
+  release and from the remote snapshot of the same version.
+- The local repository is declared `mavenContent { snapshotsOnly() }`, so it cannot serve a
   release whatever ends up in the directory.
 
-`kreateLocalPublish` refuses outright if the version does not carry the suffix.
+`kreateLocalPublish` refuses outright if the version does not carry the suffix. A record written
+before 5.7.0, at a plain `-SNAPSHOT`, is no longer resolved: `kreateLocalStatus` lists it with the
+command that publishes it again, and `kreateLocalClean` removes it.
 
 ## Only what was published is substituted
 
 Substitution matches exact `group:name` pairs recorded by a publish, never a group wildcard, and
-the injected repository is filtered with `includeModule` to the same set. A sibling artifact in the
+the local repository is filtered with `includeModule` to the same set. A sibling artifact in the
 same group that was not published locally resolves exactly as it always did, and no request for an
 unrelated artifact is ever sent to the local repository.
 
@@ -96,7 +183,10 @@ unrelated artifact is ever sent to the local repository.
 
 If a recorded coordinate is not actually installed — most often because a `kreateLocalClean` ran in
 another shell — the build says so and names the fix, rather than failing much later with a "could
-not find" naming a version nobody typed.
+not find" naming a version nobody typed. When the build is installed but no repository of the build
+may serve it, most often because `exclusiveContent` claims `com.davils` for other repositories
+only, the failure prints the snippet that declares the local repository and hands it to that
+block.
 
 ## Clean refuses to go wide
 
