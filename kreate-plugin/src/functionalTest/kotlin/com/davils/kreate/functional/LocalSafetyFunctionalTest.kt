@@ -170,6 +170,34 @@ class LocalSafetyFunctionalTest : FunSpec({
             result.output shouldContain "Could not find $LIBRARY:1.1.0-local-SNAPSHOT"
         }
 
+        test("a configured list of CI variables cannot switch the defaults off in the settings plugin") {
+            val library = producer()
+            library.build("kreateLocalPublish")
+            val app = KreateBuildFixture.createIn(workspace)
+            app.resolvingFrom(library)
+            app.write(
+                "settings.gradle.kts",
+                settingsNamed("app") + "\nkreateSettings { ciEnvironmentVariables = listOf(\"UNUSED\") }"
+            )
+            app.write("build.gradle.kts", "")
+            app.withEnvironment("GITHUB_ACTIONS", "true")
+
+            val result = app.buildAndFail("help")
+
+            result.output shouldContain "while running in CI"
+        }
+
+        test("a configured list of CI variables cannot switch the defaults off in the project plugin") {
+            val library = producer()
+            library.file("build.gradle.kts")
+                .appendText("\nkreate { local { ciEnvironmentVariables.set(listOf(\"UNUSED\")) } }\n")
+            library.withEnvironment("GITHUB_ACTIONS", "true")
+
+            val result = library.buildAndFail("kreateLocalPublish")
+
+            result.output shouldContain "must not run in CI"
+        }
+
         test("CI=false is no CI, so a published library is resolved locally") {
             val library = producer()
             library.build("kreateLocalPublish")
@@ -241,7 +269,7 @@ class LocalSafetyFunctionalTest : FunSpec({
 
             val result = app.buildAndFail("help", "--dependency-verification=off")
 
-            result.output shouldContain "admits local builds, but its settings script declares no plugin repositories"
+            result.output shouldContain "settings scripts declare no plugin repositories"
             result.output shouldContain "gradlePluginPortal()"
         }
 
@@ -290,6 +318,64 @@ class LocalSafetyFunctionalTest : FunSpec({
             val result = app.buildAndFail("help", "--dependency-verification=off")
 
             result.output shouldContain "buildSrc"
+        }
+
+        test("fails while a build included by an included build lacks the settings plugin") {
+            val app = composite(
+                PLUGIN_REPOSITORIES + """
+                plugins { id("com.davils.kreate.settings") }
+                includeBuild("nested")
+                rootProject.name = "included"
+                """.trimIndent()
+            )
+            app.write("included/nested/settings.gradle.kts", "rootProject.name = \"nested\"")
+            app.write("included/nested/build.gradle.kts", "")
+
+            val result = app.buildAndFail("help", "--dependency-verification=off")
+
+            result.output shouldContain "these builds of the composite do not apply the Kreate"
+            result.output shouldContain "nested"
+        }
+
+        test("fails while a plugin build included by an included build lacks the settings plugin") {
+            val app = composite(
+                """
+                pluginManagement {
+                    repositories { gradlePluginPortal() }
+                    includeBuild("plugins")
+                }
+                plugins { id("com.davils.kreate.settings") }
+                rootProject.name = "included"
+                """.trimIndent()
+            )
+            app.write("included/plugins/settings.gradle.kts", "rootProject.name = \"plugins\"")
+            app.write("included/plugins/build.gradle.kts", "")
+
+            val result = app.buildAndFail("help", "--dependency-verification=off")
+
+            result.output shouldContain "these builds of the composite do not apply the Kreate"
+            result.output shouldContain "plugins"
+        }
+
+        test("fails while an included build leaves its plugin repositories implicit") {
+            val app = composite(settingsNamed("included"))
+
+            val result = app.buildAndFail("help", "--dependency-verification=off")
+
+            result.output shouldContain "declare no plugin repositories"
+            result.output shouldContain "included"
+        }
+
+        test("refuses to build in CI while the pipeline left the rule in place") {
+            val app = KreateBuildFixture.createIn(workspace)
+            app.write("settings.gradle.kts", PLUGIN_REPOSITORIES + settingsNamed("app"))
+            app.write("build.gradle.kts", "")
+            app.admitLocalBuilds()
+            app.withEnvironment("GITHUB_ACTIONS", "true")
+
+            val result = app.buildAndFail("help", "--dependency-verification=off")
+
+            result.output shouldContain "refuses to build in CI, detected by GITHUB_ACTIONS"
         }
     }
 
@@ -344,6 +430,26 @@ class LocalSafetyFunctionalTest : FunSpec({
             result.output shouldContain
                 "<trust group=\"com.davils\"/> may match com.davils artifacts beyond local builds"
             result.output shouldContain "<verify-signatures> is not true."
+        }
+
+        test("checks the metadata of the settings directory when the root project is relocated") {
+            val app = producer()
+            listOf("build.gradle.kts", "src").forEach { name ->
+                val target = app.file("app/$name")
+                target.parentFile.mkdirs()
+                app.file(name).renameTo(target)
+            }
+            app.file("settings.gradle.kts").appendText("\nrootProject.projectDir = file(\"app\")\n")
+            app.write(
+                "gradle/verification-metadata.xml",
+                "<verification-metadata><configuration><trusted-artifacts>" +
+                    "${KreateBuildFixture.LOCAL_TRUST_RULE}<trust group=\"com.davils\"/>" +
+                    "</trusted-artifacts></configuration></verification-metadata>"
+            )
+
+            val result = app.buildAndFail("kreateLocalTrustCheck", "--dependency-verification=off")
+
+            result.output shouldContain "may match com.davils artifacts beyond local builds"
         }
 
         test("passes the trust check of a build that does not admit local builds") {

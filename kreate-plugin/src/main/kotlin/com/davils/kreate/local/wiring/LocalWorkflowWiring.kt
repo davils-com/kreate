@@ -96,7 +96,7 @@ internal fun Project.initializeLocalWorkflow(extension: KreateExtension) {
 }
 
 private fun Project.registerLocalTrustCheck(extension: KreateExtension, inCi: Boolean) {
-    val metadata = layout.projectDirectory.file(VERIFICATION_METADATA_PATH)
+    val metadata = layout.settingsDirectory.file(VERIFICATION_METADATA_PATH)
     val committedMode = committedVerificationModeOf()
     val extras = extensions.extraProperties
     val settingsApplied = extras.has(LOCAL_REPOSITORY_ROUTE_PROPERTY)
@@ -119,13 +119,15 @@ private fun Project.registerLocalTrustCheck(extension: KreateExtension, inCi: Bo
 }
 
 private fun Project.rootSettingsName(): String {
-    val isGroovy = !file(ROOT_SETTINGS).isFile && file(ROOT_GROOVY_SETTINGS).isFile
+    val settingsDirectory = layout.settingsDirectory.asFile
+    val hasKotlinSettings = File(settingsDirectory, ROOT_SETTINGS).isFile
+    val isGroovy = !hasKotlinSettings && File(settingsDirectory, ROOT_GROOVY_SETTINGS).isFile
     if (isGroovy) return ROOT_GROOVY_SETTINGS
     return ROOT_SETTINGS
 }
 
 private fun Project.committedVerificationModeOf(): Provider<String> {
-    val properties = providers.fileContents(layout.projectDirectory.file(PROJECT_PROPERTIES))
+    val properties = providers.fileContents(layout.settingsDirectory.file(PROJECT_PROPERTIES))
     return properties.asText.map { text -> verificationModeOf(text) }
 }
 
@@ -212,7 +214,7 @@ private fun Project.registerLocalStatus(
     val reasonResolvedEvenWhenActivationFails = provider { inactiveReasonOf(extension) }
     val route = provider { repositoryRouteOrNull() }
     val switchedOff = localSwitchOffSource()
-    val projectDirectory = layout.projectDirectory
+    val settingsDirectory = layout.settingsDirectory
     val committedMode = committedVerificationModeOf()
     val settingsName = rootSettingsName()
 
@@ -223,11 +225,11 @@ private fun Project.registerLocalStatus(
         kreateVersion.set(releasedKreateVersion())
         repositoryRoute.set(route)
         rootSettingsName.set(settingsName)
-        buildLogicSettings.set(projectDirectory.file(BUILD_LOGIC_SETTINGS))
-        buildLogicGroovySettings.set(projectDirectory.file(BUILD_LOGIC_GROOVY_SETTINGS))
+        buildLogicSettings.set(settingsDirectory.file(BUILD_LOGIC_SETTINGS))
+        buildLogicGroovySettings.set(settingsDirectory.file(BUILD_LOGIC_GROOVY_SETTINGS))
         signingKeyFingerprint.set(extension.local.signingKeyFingerprint)
         committedVerificationMode.set(committedMode)
-        verificationMetadata.set(projectDirectory.file(VERIFICATION_METADATA_PATH))
+        verificationMetadata.set(settingsDirectory.file(VERIFICATION_METADATA_PATH))
         localSwitchedOff.set(switchedOff)
     }
 }
@@ -244,7 +246,7 @@ private fun Project.localSwitchOffSource(): SwitchOffSource? {
     val isSwitchedOff = value.trim().equals(DISABLED_VALUE, ignoreCase = true)
     if (!isSwitchedOff) return null
 
-    val propertiesFile = layout.projectDirectory.file(PROJECT_PROPERTIES)
+    val propertiesFile = layout.settingsDirectory.file(PROJECT_PROPERTIES)
     val committed = providers.fileContents(propertiesFile).asText.getOrElse("")
     return switchOffSourceOf(committed)
 }

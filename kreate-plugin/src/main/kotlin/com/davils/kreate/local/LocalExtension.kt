@@ -89,7 +89,10 @@ public abstract class LocalExtension @Inject constructor(
      * admits local builds, `kreateLocalTrustCheck` fails when a `<trusted-key>` of
      * `gradle/verification-metadata.xml` that can cover a `com.davils` artifact names any other key,
      * so that the exception for local builds is the only way an unsigned or foreign-signed
-     * `com.davils` artifact gets in. The check runs even when [enabled] is `false`.
+     * `com.davils` artifact gets in. The check also refuses an `<ignored-key>` naming this key, and
+     * a `<trusted-key>` naming it by its 16-character long id rather than its fingerprint. The value
+     * has to be the full fingerprint, 40 hexadecimal characters, compared ignoring case; anything
+     * else fails the check. The check runs even when [enabled] is `false`.
      *
      * @since 5.7.0
      */

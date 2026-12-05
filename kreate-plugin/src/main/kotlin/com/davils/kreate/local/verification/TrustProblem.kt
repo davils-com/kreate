@@ -46,10 +46,11 @@ internal sealed interface TrustProblem {
                 TRUST_RULE_XML
     }
 
-    data object RuleNotVerbatim : TrustProblem {
-        override val summary: String = "The trust rule for local builds is not written exactly as Kreate prints it."
+    data class RuleNotStrippable(val problem: String) : TrustProblem {
+        override val summary: String =
+            "Removing the trust rule for local builds by its exact text would not remove it: $problem."
         override val fix: String =
-            "Write it on one line, attributes in this order, so the pipeline can remove it by its text: " +
+            "Write it once, on one line, outside any comment, without character references, exactly as: " +
                 TRUST_RULE_XML
     }
 
@@ -77,9 +78,29 @@ internal sealed interface TrustProblem {
             "Trust only the key $expected for com.davils, or restrict the entry to a literal group outside it."
     }
 
-    data class UnsignedComponent(val component: String, val artifacts: String) : TrustProblem {
-        override val summary: String = "The com.davils component $component is verified by checksum only: $artifacts."
-        override val fix: String = "Remove its <component> entry, so that its signature is verified instead."
+    data class ShortKeyId(val entry: String, val expected: String) : TrustProblem {
+        override val summary: String = "$entry names the Davils key by its long id instead of its fingerprint."
+        override val fix: String = "Name the key by its full fingerprint, $expected."
+    }
+
+    data class InvalidFingerprint(val value: String) : TrustProblem {
+        override val summary: String = "kreate.local.signingKeyFingerprint is '$value', not a fingerprint."
+        override val fix: String = "Set it to the 40 hexadecimal characters of the key's fingerprint."
+    }
+
+    data class DavilsComponent(val component: String, val artifacts: String) : TrustProblem {
+        override val summary: String =
+            "The com.davils component $component records checksums or keys of its own: $artifacts."
+        override val fix: String =
+            "Remove its <component> entry. Gradle accepts an artifact on such an entry alone, while a " +
+                "com.davils artifact has to be verified by the trusted Davils key."
+    }
+
+    data class IgnoredSigningKey(val location: String, val key: String) : TrustProblem {
+        override val summary: String = "$location ignores the Davils signing key $key."
+        override val fix: String =
+            "Remove the <ignored-key>. With the key ignored, Gradle accepts a com.davils artifact on its " +
+                "checksum alone."
     }
 
     data class LocalChecksums(val component: String) : TrustProblem {

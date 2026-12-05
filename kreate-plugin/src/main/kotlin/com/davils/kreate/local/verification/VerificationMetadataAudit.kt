@@ -20,6 +20,7 @@ import com.davils.kreate.settings.local.TRUST_RULE_XML
 import com.davils.kreate.settings.local.escapedForMessage
 import com.davils.kreate.settings.local.isLocalTrustRule
 import com.davils.kreate.settings.local.isLocalTrustRuleVariant
+import com.davils.kreate.settings.local.ruleStrippingProblemOf
 import com.davils.kreate.settings.verification.ComponentEntry
 import com.davils.kreate.settings.verification.TrustEntry
 import com.davils.kreate.settings.verification.TrustedKeyEntry
@@ -39,6 +40,12 @@ private const val LOCAL_MARKER: String = "-local-"
 
 private const val STRICT_MODE: String = "strict"
 
+private const val LONG_ID_LENGTH: Int = 16
+
+private const val CONFIGURATION_LOCATION: String = "<configuration>"
+
+private val FINGERPRINT: Regex = Regex("[0-9A-Fa-f]{40}")
+
 private const val ARTIFACT_SEPARATOR: String = ", "
 
 private const val EVERY_GROUP_REASON: String =
@@ -52,12 +59,12 @@ internal fun auditVerificationMetadata(bytes: ByteArray, context: TrustCheckCont
     when (val reading = readVerificationMetadata(bytes)) {
         is VerificationMetadataReading.Unreadable -> listOf(TrustProblem.Unreadable(reading.problem))
         is VerificationMetadataReading.Refused -> listOf(TrustProblem.Ambiguous(reading.problem))
-        is VerificationMetadataReading.Read -> auditDocument(reading.document, String(bytes), context)
+        is VerificationMetadataReading.Read -> auditDocument(reading.document, bytes, context)
     }
 
 private fun auditDocument(
     document: VerificationMetadataDocument,
-    text: String,
+    bytes: ByteArray,
     context: TrustCheckContext
 ): List<TrustProblem> {
     val hasRule = document.trustEntries.any(::isLocalTrustRule)
@@ -65,15 +72,14 @@ private fun auditDocument(
     val isAdopted = hasRule || hasVariant || context.settingsPluginApplied
 
     val missing = listOfNotNull(TrustProblem.RuleMissing.takeIf { !hasRule && context.localModeActive })
-    val always = missing + ruleTextProblemsOf(document, text, hasRule)
+    val always = missing + ruleTextProblemsOf(document, bytes)
     if (!isAdopted) return always
     return always + policyProblemsOf(document, context)
 }
 
 private fun ruleTextProblemsOf(
     document: VerificationMetadataDocument,
-    text: String,
-    hasRule: Boolean
+    bytes: ByteArray
 ): List<TrustProblem> {
     val variants = document.trustEntries.filter(::isLocalTrustRuleVariant)
     val variantProblems = variants.map { entry ->
@@ -82,11 +88,11 @@ private fun ruleTextProblemsOf(
     val localComponents = document.components.filter { component -> LOCAL_MARKER in component.version }
     val componentProblems = localComponents.map { component -> TrustProblem.LocalChecksums(coordinateOf(component)) }
 
-    val isVerbatim = TRUST_RULE_XML in text
-    val notVerbatim = listOfNotNull(TrustProblem.RuleNotVerbatim.takeIf { hasRule && !isVerbatim })
+    val stripping = ruleStrippingProblemOf(bytes, document)
+    val notStrippable = listOfNotNull(stripping?.let { problem -> TrustProblem.RuleNotStrippable(problem) })
 
-    val explained = variantProblems + componentProblems + notVerbatim
-    val remaining = text.replace(TRUST_RULE_XML, "")
+    val explained = variantProblems + componentProblems + notStrippable
+    val remaining = String(bytes, Charsets.UTF_8).replace(TRUST_RULE_XML, "")
     val isStray = LOCAL_VERSION_SUFFIX in remaining && explained.isEmpty()
     return explained + listOfNotNull(TrustProblem.StrayLocalText.takeIf { isStray })
 }
@@ -94,9 +100,34 @@ private fun ruleTextProblemsOf(
 private fun policyProblemsOf(document: VerificationMetadataDocument, context: TrustCheckContext): List<TrustProblem> {
     val exceptions = document.trustEntries.mapNotNull(::exceptionOf)
     val switches = switchProblemsOf(document)
-    val keys = document.trustedKeys.mapNotNull { key -> foreignKeyOf(key, context.davilsKeyFingerprint) }
-    val unsigned = document.components.mapNotNull(::unsignedComponentOf)
-    return exceptions + switches + keys + unsigned + modeProblemsOf(context)
+    val components = document.components.mapNotNull(::davilsComponentOf)
+    val general = exceptions + switches + components + modeProblemsOf(context)
+
+    val fingerprint = context.davilsKeyFingerprint
+    if (!isFingerprint(fingerprint)) return general + TrustProblem.InvalidFingerprint(escapedForMessage(fingerprint))
+
+    val keys = document.trustedKeys.mapNotNull { key -> foreignKeyOf(key, fingerprint) }
+    return general + keys + ignoredSigningKeysOf(document, fingerprint)
+}
+
+private fun isFingerprint(value: String): Boolean = FINGERPRINT.matches(value)
+
+private fun ignoredSigningKeysOf(document: VerificationMetadataDocument, fingerprint: String): List<TrustProblem> {
+    val global = document.ignoredKeys.filter { id -> namesKey(id, fingerprint) }
+    val globalProblems = global.map { id -> ignoredKeyProblem(CONFIGURATION_LOCATION, id) }
+    val perComponent = document.components.flatMap { component ->
+        val ignoring = component.ignoredKeys.filter { id -> namesKey(id, fingerprint) }
+        ignoring.map { id -> ignoredKeyProblem("The component ${coordinateOf(component)}", id) }
+    }
+    return globalProblems + perComponent
+}
+
+private fun ignoredKeyProblem(location: String, id: String): TrustProblem =
+    TrustProblem.IgnoredSigningKey(location, escapedForMessage(id))
+
+private fun namesKey(id: String, fingerprint: String): Boolean {
+    val trimmed = id.trim()
+    return trimmed.isNotEmpty() && fingerprint.endsWith(trimmed, ignoreCase = true)
 }
 
 private fun exceptionOf(entry: TrustEntry): TrustProblem? {
@@ -126,15 +157,19 @@ private fun foreignKeyOf(key: TrustedKeyEntry, fingerprint: String): TrustProble
     if (!covers || isDavilsKey) return null
 
     val attributes = mapOf("id" to key.id) + key.attributes
-    return TrustProblem.ForeignKey(rendered(TRUSTED_KEY_ELEMENT, attributes), fingerprint)
+    val entry = rendered(TRUSTED_KEY_ELEMENT, attributes)
+    val isLongId = key.id.length == LONG_ID_LENGTH && fingerprint.endsWith(key.id, ignoreCase = true)
+    if (isLongId) return TrustProblem.ShortKeyId(entry, fingerprint)
+    return TrustProblem.ForeignKey(entry, fingerprint)
 }
 
-private fun unsignedComponentOf(component: ComponentEntry): TrustProblem? {
-    val isUnsigned = isDavilsGroup(component.group) && component.unsignedArtifacts.isNotEmpty()
-    if (!isUnsigned) return null
+private fun davilsComponentOf(component: ComponentEntry): TrustProblem? {
+    val isLocalBuild = LOCAL_MARKER in component.version
+    val isChecked = isDavilsGroup(component.group) && !isLocalBuild && component.checkedArtifacts.isNotEmpty()
+    if (!isChecked) return null
 
-    val artifacts = component.unsignedArtifacts.joinToString(ARTIFACT_SEPARATOR, transform = ::escapedForMessage)
-    return TrustProblem.UnsignedComponent(coordinateOf(component), artifacts)
+    val artifacts = component.checkedArtifacts.joinToString(ARTIFACT_SEPARATOR, transform = ::escapedForMessage)
+    return TrustProblem.DavilsComponent(coordinateOf(component), artifacts)
 }
 
 private fun modeProblemsOf(context: TrustCheckContext): List<TrustProblem> {

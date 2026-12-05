@@ -27,6 +27,8 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 
 private const val DAVILS_KEY: String = "36F578E8AD2D4391E0FA6C18154C625FAD370063"
 
+private const val FOREIGN_KEY: String = "0123456789ABCDEF0123456789ABCDEF01234567"
+
 private const val DAVILS_TRUSTED_KEY: String =
     """<trusted-key id="$DAVILS_KEY" group="^com[.]davils(${'$'}|([.].*))" regex="true"/>"""
 
@@ -107,7 +109,28 @@ class VerificationMetadataAuditTest : FunSpec({
             val reordered = """<trust version=".*-local-SNAPSHOT" group="^com[.]davils(${'$'}|([.].*))" """ +
                 """regex="true" reason="$TRUST_RULE_REASON"/>"""
 
-            audit(metadata(reordered)) shouldContainExactly listOf(TrustProblem.RuleNotVerbatim)
+            audit(metadata(reordered)).only<TrustProblem.RuleNotStrippable>()
+        }
+
+        test("is refused when a second copy written with character references survives the removal (V20)") {
+            val encoded = TRUST_RULE_XML.replace("SNAPSHOT", "SNAPSHO&#84;")
+
+            val problem = audit(metadata("$TRUST_RULE_XML\n$encoded")).only<TrustProblem.Ambiguous>()
+
+            problem.summary shouldContain "reference"
+        }
+
+        test("is refused when it is written inside a comment only (V21)") {
+            val problem = audit(metadata("<!-- $TRUST_RULE_XML -->")).only<TrustProblem.RuleNotStrippable>()
+
+            problem.summary shouldContain "comment"
+        }
+
+        test("is refused when the file is UTF-16 (V25)") {
+            val declaresUtf16 = String(metadata(TRUST_RULE_XML)).replace("UTF-8", "UTF-16")
+            val bytes = declaresUtf16.toByteArray(Charsets.UTF_16)
+
+            audit(bytes).only<TrustProblem.Ambiguous>().summary shouldContain "UTF-8"
         }
 
         test("is the only place that may mention local versions") {
@@ -172,9 +195,9 @@ class VerificationMetadataAuditTest : FunSpec({
         }
 
         test("echoes the entry with its control characters escaped") {
-            val problem = withRule("<trust group=\"com.davils\" name=\"a&#10;b\"/>").single()
+            val problem = withRule("<trust group=\"com.davils\" name=\"a\u202Eb\"/>").single()
 
-            problem.summary shouldContain "a\\u000Ab"
+            problem.summary shouldContain "a\\u202Eb"
         }
     }
 
@@ -217,7 +240,65 @@ class VerificationMetadataAuditTest : FunSpec({
 
             val problem = audit(metadata(TRUST_RULE_XML, component)).single()
 
-            problem shouldBe TrustProblem.UnsignedComponent("com.davils:lib:1.0", "lib-1.0.jar")
+            problem shouldBe TrustProblem.DavilsComponent("com.davils:lib:1.0", "lib-1.0.jar")
+        }
+
+        test("refuses a com.davils component that names a key of its own (V22)") {
+            val component = """<component group="com.davils" name="kore-core" version="3.0.0">""" +
+                """<artifact name="kore-core-3.0.0.jar"><pgp value="$FOREIGN_KEY"/></artifact></component>"""
+
+            audit(metadata(TRUST_RULE_XML, component)).only<TrustProblem.DavilsComponent>()
+        }
+
+        test("refuses a com.davils component that names the Davils key next to a checksum (V24b)") {
+            val component = """<component group="com.davils" name="kore-core" version="3.0.0">""" +
+                """<artifact name="kore-core-3.0.0.jar"><pgp value="$DAVILS_KEY"/><sha256 value="aa"/></artifact>""" +
+                "</component>"
+
+            audit(metadata(TRUST_RULE_XML, component)).only<TrustProblem.DavilsComponent>()
+        }
+
+        test("refuses ignoring the Davils key for every artifact (V23)") {
+            val ignored = """<ignored-keys><ignored-key id="${DAVILS_KEY.lowercase()}"/></ignored-keys>"""
+            val bytes = String(metadata(TRUST_RULE_XML)).replace("<trusted-keys>", "$ignored<trusted-keys>")
+
+            val problem = audit(bytes.toByteArray()).only<TrustProblem.IgnoredSigningKey>()
+            problem.location shouldBe "<configuration>"
+        }
+
+        test("refuses ignoring the Davils key by its long id for one artifact") {
+            val component = """<component group="org.example" name="lib" version="1.0">""" +
+                """<artifact name="lib-1.0.jar"><ignored-keys><ignored-key id="${DAVILS_KEY.takeLast(16)}"/>""" +
+                "</ignored-keys><sha256 value=\"aa\"/></artifact></component>"
+
+            val problem = audit(metadata(TRUST_RULE_XML, component)).only<TrustProblem.IgnoredSigningKey>()
+            problem.location shouldContain "org.example:lib:1.0"
+        }
+
+        test("accepts ignoring another key") {
+            val ignored = """<ignored-keys><ignored-key id="$FOREIGN_KEY"/></ignored-keys>"""
+            val bytes = String(metadata(TRUST_RULE_XML)).replace("<trusted-keys>", "$ignored<trusted-keys>")
+
+            audit(bytes.toByteArray()).shouldBeEmpty()
+        }
+
+        test("refuses the Davils key named by its long id") {
+            val keys = """<trusted-key id="${DAVILS_KEY.takeLast(16)}" group="com.davils"/>"""
+
+            val problem = audit(metadata(TRUST_RULE_XML, keys = keys)).only<TrustProblem.ShortKeyId>()
+            problem.fix shouldContain DAVILS_KEY
+        }
+
+        test("compares the fingerprint ignoring case") {
+            audit(metadata(TRUST_RULE_XML), local.copy(davilsKeyFingerprint = DAVILS_KEY.lowercase())).shouldBeEmpty()
+        }
+
+        test("refuses a fingerprint that is not 40 hexadecimal characters") {
+            listOf(DAVILS_KEY.takeLast(16), "${DAVILS_KEY}0", DAVILS_KEY.replace('A', 'G'), "").forEach { value ->
+                val context = local.copy(davilsKeyFingerprint = value)
+
+                audit(metadata(TRUST_RULE_XML), context).only<TrustProblem.InvalidFingerprint>()
+            }
         }
 
         test("accepts checksums of components outside com.davils") {
