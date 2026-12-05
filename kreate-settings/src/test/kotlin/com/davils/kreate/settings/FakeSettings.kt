@@ -1,0 +1,110 @@
+/*
+ * Copyright 2026 Davils
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.davils.kreate.settings
+
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.slot
+import org.gradle.StartParameter
+import org.gradle.api.Action
+import org.gradle.api.artifacts.dsl.RepositoryHandler
+import org.gradle.api.artifacts.repositories.ArtifactRepository
+import org.gradle.api.artifacts.verification.DependencyVerificationMode
+import org.gradle.api.initialization.ProjectDescriptor
+import org.gradle.api.initialization.Settings
+import org.gradle.api.initialization.resolve.DependencyResolutionManagement
+import org.gradle.api.initialization.resolve.RepositoriesMode
+import org.gradle.api.invocation.Gradle
+import org.gradle.api.invocation.GradleLifecycle
+import org.gradle.api.plugins.ExtensionContainer
+import org.gradle.api.provider.Property
+import org.gradle.api.provider.ProviderFactory
+import org.gradle.plugin.management.PluginManagementSpec
+import java.io.File
+
+internal class FakeSettings(
+    providers: ProviderFactory,
+    gradleUserHome: File,
+    settingsDirectory: File,
+    repositoriesMode: RepositoriesMode = RepositoriesMode.PREFER_PROJECT,
+    writesLocks: Boolean = false,
+    writtenVerifications: List<String> = emptyList(),
+    verificationMode: DependencyVerificationMode = DependencyVerificationMode.STRICT,
+    parent: Gradle? = null
+) {
+    val lifecycle: GradleLifecycle = mockk(relaxed = true)
+
+    val extensions: ExtensionContainer = mockk()
+
+    val resolutionRepositories: RepositoryHandler = mockk(relaxed = true)
+
+    val pluginRepositories: RepositoryHandler = mockk(relaxed = true)
+
+    val resolutionExclusion = slot<Action<in ArtifactRepository>>()
+
+    val pluginExclusion = slot<Action<in ArtifactRepository>>()
+
+    private val evaluated = slot<Action<in Settings>>()
+
+    val settings: Settings = mockk()
+
+    init {
+        val startParameter = mockk<StartParameter>()
+        every { startParameter.isWriteDependencyLocks } returns writesLocks
+        every { startParameter.writeDependencyVerifications } returns writtenVerifications
+        every { startParameter.dependencyVerificationMode } returns verificationMode
+
+        val gradle = mockk<Gradle>()
+        every { gradle.settingsEvaluated(capture(evaluated)) } returns Unit
+        every { gradle.gradleUserHomeDir } returns gradleUserHome
+        every { gradle.lifecycle } returns lifecycle
+        every { gradle.parent } returns parent
+        every { gradle.startParameter } returns startParameter
+
+        val mode = mockk<Property<RepositoriesMode>>()
+        every { mode.get() } returns repositoriesMode
+        val resolution = mockk<DependencyResolutionManagement>()
+        every { resolution.repositories } returns resolutionRepositories
+        every { resolution.repositoriesMode } returns mode
+        every { resolutionRepositories.configureEach(capture(resolutionExclusion)) } returns Unit
+
+        val plugins = mockk<PluginManagementSpec>()
+        every { plugins.repositories } returns pluginRepositories
+        every { pluginRepositories.configureEach(capture(pluginExclusion)) } returns Unit
+
+        every { settings.extensions } returns extensions
+        every { settings.gradle } returns gradle
+        every { settings.providers } returns providers
+        every { settings.settingsDir } returns settingsDirectory
+        every { settings.startParameter } returns startParameter
+        every { settings.dependencyResolutionManagement } returns resolution
+        every { settings.pluginManagement } returns plugins
+        val nested = descriptorOf(":a", descriptorOf(":a:x"))
+        every { settings.rootProject } returns descriptorOf(":", descriptorOf(":b"), nested)
+    }
+
+    fun evaluate() {
+        evaluated.captured.execute(settings)
+    }
+
+    private fun descriptorOf(path: String, vararg children: ProjectDescriptor): ProjectDescriptor {
+        val descriptor = mockk<ProjectDescriptor>()
+        every { descriptor.path } returns path
+        every { descriptor.children } returns children.toSet()
+        return descriptor
+    }
+}

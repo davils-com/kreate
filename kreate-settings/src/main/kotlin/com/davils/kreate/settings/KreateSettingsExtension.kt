@@ -17,6 +17,9 @@
 package com.davils.kreate.settings
 
 import com.davils.kreate.settings.local.DEFAULT_CI_VARIABLES
+import com.davils.kreate.settings.wiring.LocalModeState
+import org.gradle.api.artifacts.dsl.RepositoryHandler
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
@@ -62,7 +65,8 @@ public abstract class KreateSettingsExtension @Inject constructor(
     /**
      * The environment variables whose presence means the build is running in CI.
      *
-     * Defaults to `CI`, `GITLAB_CI`, `GITHUB_ACTIONS` and `CI_PIPELINE_ID`. Must agree with the
+     * Defaults to `CI`, `GITLAB_CI`, `GITHUB_ACTIONS`, `CI_PIPELINE_ID`, `JENKINS_URL`,
+     * `TEAMCITY_VERSION` and `TF_BUILD`. Must agree with the
      * project plugin's list: a build whose settings substituted a snapshot while its projects
      * still enforced lock files would fail in a way neither half explains.
      *
@@ -71,4 +75,53 @@ public abstract class KreateSettingsExtension @Inject constructor(
     public val ciEnvironmentVariables: ListProperty<String> = factory
         .listProperty(String::class.java)
         .convention(DEFAULT_CI_VARIABLES)
+
+    internal var state: LocalModeState? = null
+
+    /**
+     * Declares the local repository on [repositories] while local mode is on, and returns it.
+     *
+     * A build that sets `repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS`, or that claims
+     * `com.davils` for its shared repositories with `exclusiveContent`, can reach the local
+     * repository only if its settings script declares it there itself:
+     *
+     * ```kotlin
+     * dependencyResolutionManagement {
+     *     repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+     *
+     *     repositories {
+     *         val davilsReleases = maven("https://repo.davils.com/releases") { ... }
+     *         val davilsSnapshots = maven("https://repo.davils.com/snapshots") { ... }
+     *         val kreateLocal = kreateSettings.localRepository(this)
+     *
+     *         exclusiveContent {
+     *             forRepositories(*listOfNotNull(davilsReleases, davilsSnapshots, kreateLocal).toTypedArray())
+     *             filter { includeGroupAndSubgroups("com.davils") }
+     *         }
+     *     }
+     * }
+     * ```
+     *
+     * The repository points at the local Maven repository, serves snapshots only, and serves only
+     * the modules a `kreateLocalPublish` recorded. While local mode is off, which includes every CI
+     * build, nothing is declared and the result is `null`, so the block above declares nothing more
+     * than the shared repositories.
+     *
+     * The call reads [enabled], [repositoryName] and [ciEnvironmentVariables] and fixes them, so a
+     * `kreateSettings { }` block has to come before it; changing them afterwards fails. Calling it
+     * again with the same handler returns the same repository.
+     *
+     * @param repositories The repositories to declare the local repository on, normally those of
+     * `dependencyResolutionManagement` or `pluginManagement`.
+     * @return The declared repository, or `null` while local mode is off.
+     * @throws IllegalStateException If the extension was not registered by the settings plugin.
+     * @since 5.7.0
+     */
+    public fun localRepository(repositories: RepositoryHandler): MavenArtifactRepository? {
+        val attached = checkNotNull(state) {
+            "kreateSettings.localRepository(...) works only on the extension the " +
+                "com.davils.kreate.settings plugin registers."
+        }
+        return attached.declare(repositories)
+    }
 }

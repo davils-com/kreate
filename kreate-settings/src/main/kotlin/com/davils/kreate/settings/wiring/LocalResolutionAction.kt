@@ -21,51 +21,37 @@ import org.gradle.api.IsolatedAction
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
 import org.gradle.api.artifacts.ResolutionStrategy
-import org.gradle.api.artifacts.repositories.MavenArtifactRepository
-import org.gradle.api.artifacts.repositories.MavenRepositoryContentDescriptor
-import org.gradle.api.artifacts.repositories.RepositoryContentDescriptor
 import java.util.concurrent.TimeUnit
-
-private const val COORDINATE_SEPARATOR: Char = ':'
 
 private const val LOCAL_SNAPSHOT_CACHE_SECONDS: Int = 0
 
 internal class LocalResolutionAction(
     private val substitutions: HashMap<String, String>,
     private val repositoryName: String,
-    private val repositoryUri: String
+    private val repositoryUri: String,
+    private val repositoryPath: String,
+    private val declaresProjectRepository: Boolean
 ) : IsolatedAction<Project> {
     override fun execute(target: Project) {
-        target.repositories.maven(repositoryAction())
+        if (declaresProjectRepository) {
+            val coordinates = substitutions.keys.sorted()
+            target.repositories.maven(LocalRepositoryDeclaration(repositoryName, repositoryUri, coordinates))
+        }
         target.configurations.configureEach(resolutionAction())
-    }
-
-    private fun repositoryAction(): Action<MavenArtifactRepository> {
-        val coordinates = substitutions.keys
-            .map { key -> key.substringBefore(COORDINATE_SEPARATOR) to key.substringAfter(COORDINATE_SEPARATOR) }
-            .filter { (group, name) -> group.isNotEmpty() && name.isNotEmpty() }
-
-        val snapshotsOnly = Action<MavenRepositoryContentDescriptor> { snapshotsOnly() }
-        val onlyPublished = Action<RepositoryContentDescriptor> {
-            coordinates.forEach { (group, name) -> includeModule(group, name) }
-        }
-
-        return Action {
-            name = repositoryName
-            setUrl(repositoryUri)
-            mavenContent(snapshotsOnly)
-            content(onlyPublished)
-        }
     }
 
     private fun resolutionAction(): Action<Configuration> {
         val forced = substitutions.map { (coordinate, version) -> "$coordinate:$version" }
+        val reachability = LocalReachabilityCheck(substitutions, repositoryPath)
 
         val strategy = Action<ResolutionStrategy> {
             force(*forced.toTypedArray())
             cacheChangingModulesFor(LOCAL_SNAPSHOT_CACHE_SECONDS, TimeUnit.SECONDS)
         }
 
-        return Action { resolutionStrategy(strategy) }
+        return Action {
+            resolutionStrategy(strategy)
+            incoming.afterResolve(reachability)
+        }
     }
 }

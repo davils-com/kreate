@@ -37,7 +37,7 @@ class LocalWorkspaceSourceTest : FunSpec({
         library = name,
         group = "com.example",
         repository = File("/workspace/$name"),
-        version = "1.0.0-SNAPSHOT",
+        version = "1.0.0-local-SNAPSHOT",
         publishedAt = "2026-09-23T14:02:11Z",
         kreateVersion = "3.2.0",
         modules = listOf(LocalModule("com.example", name))

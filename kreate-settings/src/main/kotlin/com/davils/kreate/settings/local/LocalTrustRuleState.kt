@@ -1,0 +1,55 @@
+/*
+ * Copyright 2026 Davils
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+
+package com.davils.kreate.settings.local
+
+import com.davils.kreate.settings.InternalKreateApi
+
+/**
+ * Whether a build's dependency verification metadata admits local builds.
+ *
+ * @since 5.7.0
+ */
+@InternalKreateApi
+public enum class LocalTrustRuleState {
+    /**
+     * The build has no verification metadata, so nothing is verified and nothing has to be admitted.
+     *
+     * @since 5.7.0
+     */
+    NO_METADATA,
+
+    /**
+     * The metadata carries the rule in exactly its committed form.
+     *
+     * @since 5.7.0
+     */
+    PRESENT,
+
+    /**
+     * The metadata carries no such rule, so every local build fails verification.
+     *
+     * @since 5.7.0
+     */
+    MISSING,
+
+    /**
+     * The metadata cannot be read.
+     *
+     * @since 5.7.0
+     */
+    UNREADABLE
+}

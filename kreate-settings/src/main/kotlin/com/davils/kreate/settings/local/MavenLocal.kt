@@ -23,8 +23,6 @@ import org.gradle.api.provider.ProviderFactory
 import org.xml.sax.SAXException
 import java.io.File
 import java.io.IOException
-import javax.xml.parsers.DocumentBuilder
-import javax.xml.parsers.DocumentBuilderFactory
 import javax.xml.parsers.ParserConfigurationException
 
 /**
@@ -42,8 +40,6 @@ private const val DEFAULT_REPOSITORY_PATH: String = ".m2/repository"
 private const val MAVEN_SETTINGS_PATH: String = ".m2/settings.xml"
 
 private const val LOCAL_REPOSITORY_ELEMENT: String = "localRepository"
-
-private const val DISALLOW_DOCTYPE_FEATURE: String = "http://apache.org/xml/features/disallow-doctype-decl"
 
 private const val HOME_PREFIX: String = "~/"
 
@@ -124,14 +120,6 @@ private fun localRepositoryElementOf(settings: File): String? {
 
     val element = elements.item(FIRST_ELEMENT)
     return element?.textContent.trimmedOrNull()
-}
-
-private fun entityFreeDocumentBuilder(): DocumentBuilder {
-    val factory = DocumentBuilderFactory.newInstance()
-    factory.setFeature(DISALLOW_DOCTYPE_FEATURE, true)
-    factory.isXIncludeAware = false
-    factory.isExpandEntityReferences = false
-    return factory.newDocumentBuilder()
 }
 
 private fun skipUnreadableSettings(settings: File, cause: Exception): String? {

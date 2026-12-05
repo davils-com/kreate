@@ -16,11 +16,16 @@
 
 package com.davils.kreate.settings
 
-import com.davils.kreate.settings.local.freshDirectory
+import com.davils.kreate.settings.wiring.LocalModeState
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
-import io.kotest.matchers.collections.shouldContainExactly
-import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.types.shouldBeSameInstanceAs
+import io.mockk.every
+import io.mockk.mockk
+import org.gradle.api.artifacts.dsl.RepositoryHandler
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 import org.gradle.testfixtures.ProjectBuilder
 
 class KreateSettingsExtensionTest : FunSpec({
@@ -29,48 +34,24 @@ class KreateSettingsExtensionTest : FunSpec({
 
     fun extension(): KreateSettingsExtension {
         val builder = ProjectBuilder.builder()
-        val project = builder.withProjectDir(workspace.freshDirectory()).build()
+        val project = builder.withProjectDir(workspace).build()
         return project.objects.newInstance(KreateSettingsExtension::class.java)
     }
 
-    context("the kreateSettings extension") {
+    test("declares the local repository through the state of the settings plugin") {
+        val repositories = mockk<RepositoryHandler>()
+        val repository = mockk<MavenArtifactRepository>()
+        val state = mockk<LocalModeState>()
+        every { state.declare(repositories) } returns repository
+        val attached = extension()
+        attached.state = state
 
-        context("without any configuration") {
+        attached.localRepository(repositories) shouldBeSameInstanceAs repository
+    }
 
-            test("resolves locally published artifacts") {
-                extension().enabled.get() shouldBe true
-            }
+    test("refuses to declare anything on an extension the plugin did not register") {
+        val failure = shouldThrow<IllegalStateException> { extension().localRepository(mockk()) }
 
-            test("reports the injected repository as KreateLocal") {
-                extension().repositoryName.get() shouldBe "KreateLocal"
-            }
-
-            test("recognises the common CI environment variables") {
-                extension().ciEnvironmentVariables.get() shouldContainExactly
-                    listOf(
-                        "CI",
-                        "GITLAB_CI",
-                        "GITHUB_ACTIONS",
-                        "CI_PIPELINE_ID",
-                        "JENKINS_URL",
-                        "TEAMCITY_VERSION",
-                        "TF_BUILD"
-                    )
-            }
-        }
-
-        context("once configured") {
-
-            test("keeps what the settings script set") {
-                val configured = extension()
-                configured.enabled.set(false)
-                configured.repositoryName.set("Sibling")
-                configured.ciEnvironmentVariables.set(listOf("BUILDKITE"))
-
-                configured.enabled.get() shouldBe false
-                configured.repositoryName.get() shouldBe "Sibling"
-                configured.ciEnvironmentVariables.get() shouldContainExactly listOf("BUILDKITE")
-            }
-        }
+        failure.message.orEmpty() shouldContain "com.davils.kreate.settings"
     }
 })

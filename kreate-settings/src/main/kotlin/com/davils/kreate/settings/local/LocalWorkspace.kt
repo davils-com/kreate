@@ -35,7 +35,18 @@ public data class LocalWorkspace(
      * The recorded libraries, ordered by name.
      * @since 3.2.0
      */
-    val libraries: List<LocalLibrary>
+    val libraries: List<LocalLibrary>,
+    /**
+     * Records written by a Kreate older than 5.7.0, whose version carries the plain
+     * [SNAPSHOT_SUFFIX] rather than [LOCAL_VERSION_SUFFIX], ordered by name.
+     *
+     * They are never resolved, because their version is the one a pipeline publishes to a shared
+     * snapshot repository and a remote could serve it in place of the local build. They are kept
+     * so that `kreateLocalStatus` can ask for a republish and `kreateLocalClean` can remove them.
+     *
+     * @since 5.7.0
+     */
+    val stale: List<LocalLibrary> = emptyList()
 ) : Serializable {
     /**
      * Whether nothing is published locally.
@@ -43,6 +54,13 @@ public data class LocalWorkspace(
      * @since 3.2.0
      */
     val isEmpty: Boolean get() = libraries.isEmpty()
+
+    /**
+     * Whether anything at all is recorded, current or [stale].
+     *
+     * @since 5.7.0
+     */
+    val hasRecords: Boolean get() = libraries.isNotEmpty() || stale.isNotEmpty()
 
     /**
      * The version to substitute, keyed by `group:name`.
@@ -89,12 +107,15 @@ public data class LocalWorkspace(
 }
 
 /**
- * Returns a copy of this workspace holding only the named libraries.
+ * Returns a copy of this workspace holding only the named libraries, current and stale.
  *
  * @param names The library names to keep.
  * @return The narrowed workspace.
  * @since 3.2.0
  */
 @InternalKreateApi
-public fun LocalWorkspace.restrictedTo(names: Set<String>): LocalWorkspace =
-    LocalWorkspace(libraries.filter { it.library in names })
+public fun LocalWorkspace.restrictedTo(names: Set<String>): LocalWorkspace {
+    val current = libraries.filter { it.library in names }
+    val outdated = stale.filter { it.library in names }
+    return LocalWorkspace(current, outdated)
+}

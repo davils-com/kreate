@@ -31,7 +31,7 @@ class LocalModeInputsTest : FunSpec({
                 library = "core",
                 group = "com.example",
                 repository = File("/workspace/core"),
-                version = "1.0.0-SNAPSHOT",
+                version = "1.0.0-local-SNAPSHOT",
                 publishedAt = null,
                 kreateVersion = "3.2.0",
                 modules = listOf(LocalModule(group = "com.example", name = "core"))
