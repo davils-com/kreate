@@ -16,6 +16,8 @@
 package com.davils.kreate.settings.wiring
 
 import com.davils.kreate.settings.FakeSettings
+import com.davils.kreate.settings.local.SETTINGS_PLUGIN_ID
+import com.davils.kreate.settings.local.TRUST_RULE_REASON
 import com.davils.kreate.settings.local.TRUST_RULE_XML
 import com.davils.kreate.settings.local.fakeProviders
 import com.davils.kreate.settings.local.freshDirectory
@@ -23,21 +25,23 @@ import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
-import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import io.mockk.every
 import io.mockk.mockk
+import io.mockk.slot
+import io.mockk.verify
+import org.gradle.api.Action
 import org.gradle.api.GradleException
-import org.gradle.api.initialization.IncludedBuild
+import org.gradle.api.initialization.Settings
+import org.gradle.api.internal.GradleInternal
 import java.io.File
 
 class CompositeAdoptionTest : FunSpec({
 
     val workspace = tempdir()
 
-    fun admitting(directory: File, admits: Boolean): File {
-        val trust = TRUST_RULE_XML.takeIf { admits }.orEmpty()
+    fun metadataIn(directory: File, trust: String): File {
         val metadata = File(directory, "gradle/verification-metadata.xml")
         metadata.parentFile.mkdirs()
         metadata.writeText(
@@ -47,188 +51,135 @@ class CompositeAdoptionTest : FunSpec({
         return directory
     }
 
-    class Composite {
-        val builds: MutableList<FakeSettings> = mutableListOf()
-
-        fun run() {
-            builds.forEach { build -> build.loadProjects() }
-            builds.first().evaluateProjects()
-        }
-    }
-
-    fun Composite.build(
+    fun build(
         name: String,
-        parent: FakeSettings? = null,
-        admits: Boolean = false,
+        trust: String = "",
+        parent: GradleInternal? = null,
         appliesPlugin: Boolean = true,
         declaresPluginRepositories: Boolean = true
     ): FakeSettings {
-        val directory = admitting(workspace.freshDirectory(name), admits)
-        val build = FakeSettings(fakeProviders(), workspace.freshDirectory("home"), directory, parent = parent?.gradle)
-        if (parent != null) {
-            val included = mockk<IncludedBuild>()
-            every { included.projectDir } returns directory
-            parent.includedBuilds.add(included)
-        }
+        val directory = metadataIn(workspace.freshDirectory(name), trust)
+        val build = FakeSettings(fakeProviders(), workspace.freshDirectory("home"), directory, parent = parent)
         every { build.pluginRepositories.isEmpty() } returns !declaresPluginRepositories
-        builds.add(build)
-        if (!appliesPlugin) return build
-
-        build.settings.recordSettingsPlugin()
-        build.settings.requirePluginRepositories()
-        build.settings.requirePluginInEveryBuild()
+        if (appliesPlugin) build.appliedPlugins.add(SETTINGS_PLUGIN_ID)
         return build
     }
 
-    context("every build of a composite whose root admits local builds") {
+    fun checkOf(root: FakeSettings): Action<Settings> {
+        val watch = mockk<BuildTreeWatch>()
+        val check = slot<Action<Settings>>()
+        every { watch.eachBuild(capture(check)) } returns Unit
+        root.settings.governComposite { watch }
+        return check.captured
+    }
 
-        test("has to apply the settings plugin") {
-            val composite = Composite()
-            val root = composite.build("root", admits = true)
-            val library = composite.build("library", root, appliesPlugin = false)
+    context("a root build") {
 
-            val failure = shouldThrow<GradleException> { composite.run() }
+        test("whose metadata admits local builds watches every build of its composite") {
+            val root = build("root", TRUST_RULE_XML)
+            val watch = mockk<BuildTreeWatch>(relaxed = true)
 
-            failure.message.orEmpty() shouldContain library.settings.settingsDir.path
-            failure.message.orEmpty() shouldContain """id("com.davils.kreate.settings")"""
+            root.settings.governComposite { watch }
+
+            verify { watch.eachBuild(any()) }
         }
 
-        test("has to apply it when it is included by an included build") {
-            val composite = Composite()
-            val root = composite.build("root", admits = true)
-            val library = composite.build("library", root)
-            val nested = composite.build("nested", library, appliesPlugin = false)
+        test("whose metadata carries a variant of the rule watches them as well") {
+            val root = build("root", TRUST_RULE_XML.replace(TRUST_RULE_REASON, "r"))
+            val watch = mockk<BuildTreeWatch>(relaxed = true)
 
-            val failure = shouldThrow<GradleException> { composite.run() }
+            root.settings.governComposite { watch }
 
-            failure.message.orEmpty() shouldContain nested.settings.settingsDir.path
+            verify { watch.eachBuild(any()) }
         }
 
-        test("has to apply it when an included build includes it for its plugins") {
-            val composite = Composite()
-            val root = composite.build("root", admits = true)
-            val library = composite.build("library", root)
-            val plugins = composite.build("plugins", library, appliesPlugin = false)
+        test("whose metadata does not admit local builds watches nothing") {
+            val root = build("root")
 
-            val failure = shouldThrow<GradleException> { composite.run() }
-
-            failure.message.orEmpty() shouldContain plugins.settings.settingsDir.path
+            shouldNotThrowAny { root.settings.governComposite { error("watched") } }
         }
 
-        test("is checked by an included build as soon as its projects are loaded") {
-            val composite = Composite()
-            val root = composite.build("root", admits = true)
-            val library = composite.build("library", root)
-            val nested = composite.build("nested", library, appliesPlugin = false)
+        test("fails when the build registry of Gradle cannot be reached") {
+            val root = build("root", TRUST_RULE_XML)
 
-            val failure = shouldThrow<GradleException> { library.loadProjects() }
+            val failure = shouldThrow<GradleException> { root.settings.governComposite { null } }
 
-            failure.message.orEmpty() shouldContain nested.settings.settingsDir.path
-            root.projectsEvaluated.size shouldBe 1
+            failure.message.orEmpty() shouldContain "cannot reach the build"
+            failure.message.orEmpty() shouldContain root.settings.settingsDir.path
         }
 
-        test("passes once each of them applies the plugin") {
-            val composite = Composite()
-            val root = composite.build("root", admits = true)
-            val library = composite.build("library", root)
-            composite.build("nested", library)
+        test("reaches the build registry of Gradle by default") {
+            val root = build("root", TRUST_RULE_XML)
 
-            shouldNotThrowAny { composite.run() }
-        }
-
-        test("includes the buildSrc of every build") {
-            val composite = Composite()
-            val root = composite.build("root", admits = true)
-            val library = File(workspace.freshDirectory("library"), "buildSrc")
-            library.mkdirs()
-            val included = FakeSettings(
-                fakeProviders(),
-                workspace.freshDirectory("home"),
-                library.parentFile,
-                parent = root.gradle
-            )
-            val build = mockk<IncludedBuild>()
-            every { build.projectDir } returns library.parentFile
-            root.includedBuilds.add(build)
-            included.settings.recordSettingsPlugin()
-            included.settings.requirePluginInEveryBuild()
-            composite.builds.add(included)
-
-            val failure = shouldThrow<GradleException> { composite.run() }
-
-            failure.message.orEmpty() shouldContain "buildSrc"
-        }
-
-        test("is not checked where the root does not admit local builds") {
-            val composite = Composite()
-            val root = composite.build("root")
-            val library = composite.build("library", root)
-            composite.build("nested", library, appliesPlugin = false)
-
-            shouldNotThrowAny { composite.run() }
+            shouldNotThrowAny { root.settings.governComposite() }
         }
     }
 
-    context("the plugin repositories of a build governed by local builds") {
+    context("an included build") {
 
-        test("have to be declared, because the implicit portal cannot be excluded") {
-            val composite = Composite()
+        test("leaves the watch to the root, even when its own metadata admits local builds") {
+            val library = build("library", TRUST_RULE_XML, parent = mockk())
 
-            val failure = shouldThrow<GradleException> {
-                composite.build("root", admits = true, declaresPluginRepositories = false)
-            }
+            shouldNotThrowAny { library.settings.governComposite { error("watched") } }
+        }
+    }
 
-            failure.message.orEmpty() shouldContain "gradlePluginPortal()"
+    context("every other build of a governed composite") {
+
+        test("passes when it applies the settings plugin and declares its plugin repositories") {
+            val check = checkOf(build("root", TRUST_RULE_XML))
+            val library = build("library", parent = mockk())
+
+            shouldNotThrowAny { check.execute(library.settings) }
         }
 
-        test("have to be declared in an included build whose root admits local builds") {
-            val composite = Composite()
-            val root = composite.build("root", admits = true)
+        test("fails without the settings plugin, naming its settings directory") {
+            val check = checkOf(build("root", TRUST_RULE_XML))
+            val library = build("library", parent = mockk(), appliesPlugin = false)
+            every { library.settings.rootDir } returns File(library.settings.settingsDir, "relocated")
 
-            val failure = shouldThrow<GradleException> {
-                composite.build("library", root, declaresPluginRepositories = false)
-            }
+            val failure = shouldThrow<GradleException> { check.execute(library.settings) }
 
-            failure.message.orEmpty() shouldContain "library"
-            failure.message.orEmpty() shouldContain "gradlePluginPortal()"
+            failure.message.orEmpty() shouldContain "does not apply the Kreate"
+            failure.message.orEmpty() shouldContain library.settings.settingsDir.path
+            failure.message.orEmpty() shouldNotContain "relocated"
+            failure.message.orEmpty() shouldContain SETTINGS_PLUGIN_ID
         }
 
-        test("are checked by the root when an included build applied its plugin before the root") {
-            val composite = Composite()
-            val root = composite.build("root", admits = true, appliesPlugin = false)
-            composite.build("library", root, declaresPluginRepositories = false)
-            root.settings.recordSettingsPlugin()
-            root.settings.requirePluginRepositories()
-            root.settings.requirePluginInEveryBuild()
+        test("fails without plugin repositories of its own, naming its settings directory") {
+            val check = checkOf(build("root", TRUST_RULE_XML))
+            val library = build("library", parent = mockk(), declaresPluginRepositories = false)
+            every { library.settings.rootDir } returns File(library.settings.settingsDir, "relocated")
 
-            val failure = shouldThrow<GradleException> { composite.run() }
+            val failure = shouldThrow<GradleException> { check.execute(library.settings) }
 
-            failure.message.orEmpty() shouldContain "declare no plugin repositories"
+            failure.message.orEmpty() shouldContain "declares no plugin repositories"
+            failure.message.orEmpty() shouldContain library.settings.settingsDir.path
+            failure.message.orEmpty() shouldNotContain "relocated"
+            failure.message.orEmpty() shouldContain "gradlePluginPortal()"
+        }
+    }
+
+    context("the plugin repositories of a build") {
+
+        test("have to be declared when its metadata admits local builds") {
+            val root = build("root", TRUST_RULE_XML, declaresPluginRepositories = false)
+
+            val failure = shouldThrow<GradleException> { root.settings.requirePluginRepositories() }
+
+            failure.message.orEmpty() shouldContain "declares no plugin repositories"
         }
 
         test("pass when declared") {
-            val composite = Composite()
-            val root = composite.build("root", admits = true)
-            composite.build("library", root)
+            val root = build("root", TRUST_RULE_XML)
 
-            shouldNotThrowAny { composite.run() }
+            shouldNotThrowAny { root.settings.requirePluginRepositories() }
         }
 
-        test("may stay implicit where no build admits local builds") {
-            val composite = Composite()
-            val root = composite.build("root", declaresPluginRepositories = false)
-            composite.build("library", root, declaresPluginRepositories = false)
+        test("may stay implicit when its metadata does not admit local builds") {
+            val root = build("root", declaresPluginRepositories = false)
 
-            shouldNotThrowAny { composite.run() }
-        }
-
-        test("name only the builds that lack them") {
-            val composite = Composite()
-            val root = composite.build("root", admits = true)
-            val library = composite.build("library", root)
-
-            shouldNotThrowAny { composite.run() }
-            library.settings.settingsDir.path shouldNotContain "\n"
+            shouldNotThrowAny { root.settings.requirePluginRepositories() }
         }
     }
 })

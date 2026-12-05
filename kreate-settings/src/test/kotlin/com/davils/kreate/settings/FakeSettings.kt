@@ -19,24 +19,26 @@ package com.davils.kreate.settings
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
-import org.gradle.StartParameter
 import org.gradle.api.Action
 import org.gradle.api.artifacts.dsl.RepositoryHandler
 import org.gradle.api.artifacts.repositories.ArtifactRepository
 import org.gradle.api.artifacts.verification.DependencyVerificationMode
-import org.gradle.api.initialization.IncludedBuild
 import org.gradle.api.initialization.ProjectDescriptor
 import org.gradle.api.initialization.Settings
 import org.gradle.api.initialization.dsl.ScriptHandler
 import org.gradle.api.initialization.resolve.DependencyResolutionManagement
 import org.gradle.api.initialization.resolve.RepositoriesMode
-import org.gradle.api.invocation.Gradle
+import org.gradle.api.internal.GradleInternal
+import org.gradle.api.internal.StartParameterInternal
 import org.gradle.api.invocation.GradleLifecycle
 import org.gradle.api.plugins.ExtensionContainer
 import org.gradle.api.plugins.ExtraPropertiesExtension
+import org.gradle.api.plugins.PluginManager
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.ProviderFactory
+import org.gradle.internal.service.ServiceRegistry
 import org.gradle.plugin.management.PluginManagementSpec
+import org.gradle.testfixtures.ProjectBuilder
 import java.io.File
 
 internal class FakeSettings(
@@ -47,7 +49,7 @@ internal class FakeSettings(
     writesLocks: Boolean = false,
     writtenVerifications: List<String> = emptyList(),
     verificationMode: DependencyVerificationMode = DependencyVerificationMode.STRICT,
-    parent: Gradle? = null
+    parent: GradleInternal? = null
 ) {
     val lifecycle: GradleLifecycle = mockk(relaxed = true)
 
@@ -65,33 +67,31 @@ internal class FakeSettings(
 
     val buildscriptExclusion = slot<Action<in ArtifactRepository>>()
 
-    val gradle: Gradle = mockk()
+    val gradle: GradleInternal = mockk()
 
-    val projectsEvaluated = mutableListOf<Action<in Gradle>>()
-
-    val projectsLoaded = mutableListOf<Action<in Gradle>>()
-
-    val includedBuilds: MutableList<IncludedBuild> = mutableListOf()
+    val appliedPlugins: MutableSet<String> = mutableSetOf()
 
     private val evaluated = slot<Action<in Settings>>()
 
     val settings: Settings = mockk()
 
     init {
-        val startParameter = mockk<StartParameter>()
+        val startParameter = mockk<StartParameterInternal>()
         every { startParameter.isWriteDependencyLocks } returns writesLocks
         every { startParameter.writeDependencyVerifications } returns writtenVerifications
         every { startParameter.dependencyVerificationMode } returns verificationMode
 
         every { gradle.settingsEvaluated(capture(evaluated)) } returns Unit
         every { gradle.extensions } returns fakeExtensions()
-        every { gradle.projectsEvaluated(capture(projectsEvaluated)) } returns Unit
-        every { gradle.projectsLoaded(capture(projectsLoaded)) } returns Unit
-        every { gradle.includedBuilds } answers { includedBuilds }
         every { gradle.gradleUserHomeDir } returns gradleUserHome
         every { gradle.lifecycle } returns lifecycle
         every { gradle.parent } returns parent
         every { gradle.startParameter } returns startParameter
+        every { gradle.services } answers { treeServices }
+
+        val pluginManager = mockk<PluginManager>()
+        every { pluginManager.hasPlugin(any()) } answers { firstArg<String>() in appliedPlugins }
+        every { settings.pluginManager } returns pluginManager
 
         val mode = mockk<Property<RepositoriesMode>>()
         every { mode.get() } returns repositoriesMode
@@ -125,14 +125,6 @@ internal class FakeSettings(
         evaluated.captured.execute(settings)
     }
 
-    fun evaluateProjects() {
-        projectsEvaluated.forEach { action -> action.execute(gradle) }
-    }
-
-    fun loadProjects() {
-        projectsLoaded.forEach { action -> action.execute(gradle) }
-    }
-
     private fun descriptorOf(path: String, vararg children: ProjectDescriptor): ProjectDescriptor {
         val descriptor = mockk<ProjectDescriptor>()
         every { descriptor.path } returns path
@@ -141,6 +133,11 @@ internal class FakeSettings(
     }
 
     companion object {
+        private val treeServices: ServiceRegistry by lazy {
+            val project = ProjectBuilder.builder().build()
+            (project.gradle as GradleInternal).services
+        }
+
         fun fakeExtensions(): ExtensionContainer {
             val values = mutableMapOf<String, Any>()
             val extras = mockk<ExtraPropertiesExtension>()

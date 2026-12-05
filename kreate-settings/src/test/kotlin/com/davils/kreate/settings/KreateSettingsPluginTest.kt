@@ -43,7 +43,6 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
-import org.gradle.StartParameter
 import org.gradle.api.Action
 import org.gradle.api.GradleException
 import org.gradle.api.IsolatedAction
@@ -52,7 +51,8 @@ import org.gradle.api.artifacts.dsl.RepositoryHandler
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 import org.gradle.api.artifacts.verification.DependencyVerificationMode
 import org.gradle.api.initialization.resolve.RepositoriesMode
-import org.gradle.api.invocation.Gradle
+import org.gradle.api.internal.GradleInternal
+import org.gradle.api.internal.StartParameterInternal
 import org.gradle.api.provider.ProviderFactory
 import org.gradle.testfixtures.ProjectBuilder
 import java.io.File
@@ -96,7 +96,7 @@ class KreateSettingsPluginTest : FunSpec({
         writesLocks: Boolean = false,
         writtenVerifications: List<String> = emptyList(),
         verificationMode: DependencyVerificationMode = DependencyVerificationMode.STRICT,
-        parent: Gradle? = null
+        parent: GradleInternal? = null
     ): FakeSettings {
         val fake = FakeSettings(
             providers = providers,
@@ -114,11 +114,11 @@ class KreateSettingsPluginTest : FunSpec({
         return fake
     }
 
-    fun rootBuild(): Gradle {
-        val startParameter = mockk<StartParameter>()
+    fun rootBuild(): GradleInternal {
+        val startParameter = mockk<StartParameterInternal>()
         every { startParameter.isWriteDependencyLocks } returns false
         every { startParameter.writeDependencyVerifications } returns emptyList()
-        val root = mockk<Gradle>()
+        val root = mockk<GradleInternal>()
         every { root.parent } returns null
         every { root.startParameter } returns startParameter
         every { root.extensions } returns FakeSettings.fakeExtensions()

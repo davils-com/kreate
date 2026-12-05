@@ -28,9 +28,8 @@ import com.davils.kreate.settings.wiring.LocalResolutionAction
 import com.davils.kreate.settings.wiring.LocalRouteAction
 import com.davils.kreate.settings.wiring.announceLocalMode
 import com.davils.kreate.settings.wiring.excludeLocalVersions
+import com.davils.kreate.settings.wiring.governComposite
 import com.davils.kreate.settings.wiring.governsLocalBuilds
-import com.davils.kreate.settings.wiring.recordSettingsPlugin
-import com.davils.kreate.settings.wiring.requirePluginInEveryBuild
 import com.davils.kreate.settings.wiring.requirePluginRepositories
 import com.davils.kreate.settings.wiring.rootBuild
 import com.davils.kreate.settings.wiring.shareWorkspaceMembers
@@ -94,6 +93,12 @@ private const val EXTENSION_NAME: String = "kreateSettings"
  * place of the local build. A build that rejects project repositories declares the local
  * repository itself, through [KreateSettingsExtension.localRepository].
  *
+ * ### A composite is governed by its root
+ *
+ * When the verification metadata of the root build admits local builds, every other build of the
+ * composite has to apply this plugin and declare its plugin repositories. Each one is checked once
+ * its settings script has been evaluated, before Gradle loads its projects.
+ *
  * @since 3.2.0
  */
 public class KreateSettingsPlugin : Plugin<Settings> {
@@ -114,12 +119,11 @@ public class KreateSettingsPlugin : Plugin<Settings> {
         val state = LocalModeState(settings, extension)
         extension.state = state
         settings.excludeLocalVersions()
-        settings.recordSettingsPlugin()
+        settings.governComposite()
 
         settings.gradle.settingsEvaluated {
             settings.refuseTrustRuleInCi(state)
             settings.requirePluginRepositories()
-            settings.requirePluginInEveryBuild()
             settings.shareWorkspaceMembers()
             settings.shareLocalRepositoryRoute(state)
             settings.installLocalResolution(extension, state)

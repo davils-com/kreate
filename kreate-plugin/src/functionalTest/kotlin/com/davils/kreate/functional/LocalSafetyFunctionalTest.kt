@@ -35,6 +35,14 @@ pluginManagement {
 }
 """
 
+private const val VICTIM_MARKER: String = "VICTIM-LOADED-IN"
+
+private const val VICTIM_PATH: String = "com/davils/victim/1.1.0-local-SNAPSHOT"
+
+private const val INCLUDED_TASK: String = "dependsOn(gradle.includedBuild(\"included\").task(\":y\"))"
+
+private const val NESTED_TASK: String = "dependsOn(gradle.includedBuild(\"nested\").task(\":z\"))"
+
 private fun settingsNamed(name: String): String =
     "plugins { id(\"com.davils.kreate.settings\") }\nrootProject.name = \"$name\""
 
@@ -98,6 +106,38 @@ class LocalSafetyFunctionalTest : FunSpec({
         )
         return remote
     }
+
+    val victimRepository: File by lazy {
+        val repository = File(workspace, "victim-repository")
+        val directory = File(repository, VICTIM_PATH)
+        directory.mkdirs()
+        File(directory, "victim-1.1.0-local-SNAPSHOT.pom").writeText(
+            """
+            <project xmlns="http://maven.apache.org/POM/4.0.0">
+              <modelVersion>4.0.0</modelVersion>
+              <groupId>com.davils</groupId>
+              <artifactId>victim</artifactId>
+              <version>1.1.0-local-SNAPSHOT</version>
+            </project>
+            """.trimIndent()
+        )
+        ZipOutputStream(File(directory, "victim-1.1.0-local-SNAPSHOT.jar").outputStream()).use { jar ->
+            jar.putNextEntry(ZipEntry("victim.txt"))
+            jar.write("loaded from a remote that posed as a local build".toByteArray())
+            jar.closeEntry()
+        }
+        repository
+    }
+
+    fun victimScript(name: String): String =
+        """
+        buildscript {
+            repositories { maven("${victimRepository.toURI()}") }
+            dependencies { classpath("com.davils:victim:1.1.0-local-SNAPSHOT") }
+        }
+        println("$VICTIM_MARKER-$name " + (buildscript.classLoader.getResource("victim.txt") != null))
+        tasks.register("z")
+        """.trimIndent()
 
     fun KreateBuildFixture.admitLocalBuilds() {
         write(
@@ -269,11 +309,11 @@ class LocalSafetyFunctionalTest : FunSpec({
 
             val result = app.buildAndFail("help", "--dependency-verification=off")
 
-            result.output shouldContain "settings scripts declare no plugin repositories"
+            result.output shouldContain "declares no plugin repositories"
             result.output shouldContain "gradlePluginPortal()"
         }
 
-        fun composite(includedSettings: String): KreateBuildFixture {
+        fun composite(includedSettings: String, admits: Boolean = true): KreateBuildFixture {
             val app = KreateBuildFixture.createIn(workspace)
             val included = File(app.rootDirectory, "included")
             app.write("included/settings.gradle.kts", includedSettings)
@@ -287,57 +327,27 @@ class LocalSafetyFunctionalTest : FunSpec({
                 """.trimIndent()
             )
             app.write("build.gradle.kts", "")
-            app.admitLocalBuilds()
+            if (admits) app.admitLocalBuilds()
             return app
         }
 
-        test("fails while an included build lacks the settings plugin") {
-            val app = composite("rootProject.name = \"included\"")
-
-            val result = app.buildAndFail("help", "--dependency-verification=off")
-
-            result.output shouldContain "these builds of the composite do not apply the Kreate"
-            result.output shouldContain "included"
-        }
-
-        test("passes once every included build applies the settings plugin") {
-            val app = composite(PLUGIN_REPOSITORIES + settingsNamed("included"))
-
-            val result = app.build("help", "--dependency-verification=off")
-
-            result.output shouldNotContain "do not apply the Kreate"
-        }
-
-        test("fails while buildSrc lacks the settings plugin") {
-            val app = KreateBuildFixture.createIn(workspace)
-            app.write("settings.gradle.kts", PLUGIN_REPOSITORIES + settingsNamed("app"))
-            app.write("build.gradle.kts", "")
-            app.write("buildSrc/build.gradle.kts", "")
-            app.admitLocalBuilds()
-
-            val result = app.buildAndFail("help", "--dependency-verification=off")
-
-            result.output shouldContain "buildSrc"
-        }
-
-        test("fails while a build included by an included build lacks the settings plugin") {
+        fun includingNested(nestedSettings: String, admits: Boolean = true): KreateBuildFixture {
             val app = composite(
                 PLUGIN_REPOSITORIES + """
                 plugins { id("com.davils.kreate.settings") }
                 includeBuild("nested")
                 rootProject.name = "included"
-                """.trimIndent()
+                """.trimIndent(),
+                admits
             )
-            app.write("included/nested/settings.gradle.kts", "rootProject.name = \"nested\"")
-            app.write("included/nested/build.gradle.kts", "")
-
-            val result = app.buildAndFail("help", "--dependency-verification=off")
-
-            result.output shouldContain "these builds of the composite do not apply the Kreate"
-            result.output shouldContain "nested"
+            app.write("included/nested/settings.gradle.kts", nestedSettings)
+            app.write("included/nested/build.gradle.kts", victimScript("nested"))
+            app.write("included/build.gradle.kts", "tasks.register(\"y\") { $NESTED_TASK }")
+            app.write("build.gradle.kts", "tasks.register(\"x\") { $INCLUDED_TASK }")
+            return app
         }
 
-        test("fails while a plugin build included by an included build lacks the settings plugin") {
+        fun includingPluginBuild(pluginSettings: String): KreateBuildFixture {
             val app = composite(
                 """
                 pluginManagement {
@@ -348,13 +358,135 @@ class LocalSafetyFunctionalTest : FunSpec({
                 rootProject.name = "included"
                 """.trimIndent()
             )
-            app.write("included/plugins/settings.gradle.kts", "rootProject.name = \"plugins\"")
-            app.write("included/plugins/build.gradle.kts", "")
+            app.write("included/plugins/settings.gradle.kts", pluginSettings)
+            app.write("included/plugins/build.gradle.kts", victimScript("plugins"))
+            return app
+        }
+
+        test("fails while an included build lacks the settings plugin") {
+            val app = composite("rootProject.name = \"included\"")
 
             val result = app.buildAndFail("help", "--dependency-verification=off")
 
-            result.output shouldContain "these builds of the composite do not apply the Kreate"
+            result.output shouldContain "does not apply the Kreate settings plugin"
+            result.output shouldContain "included"
+        }
+
+        test("passes once every included build applies the settings plugin") {
+            val app = composite(PLUGIN_REPOSITORIES + settingsNamed("included"))
+
+            val result = app.build("help", "--dependency-verification=off")
+
+            result.output shouldNotContain "does not apply the Kreate"
+        }
+
+        test("loads the build script of a build without the settings plugin where nothing admits local builds") {
+            val app = includingNested("rootProject.name = \"nested\"", admits = false)
+
+            val result = app.build("x", "--dependency-verification=off")
+
+            result.output shouldContain "$VICTIM_MARKER-nested true"
+        }
+
+        test("refuses a nested included build without the settings plugin before it is configured") {
+            val app = includingNested("rootProject.name = \"nested\"")
+
+            val result = app.buildAndFail("x", "--dependency-verification=off")
+
+            result.output shouldContain "does not apply the Kreate settings plugin"
+            result.output shouldContain "nested"
+            result.output shouldNotContain VICTIM_MARKER
+        }
+
+        test("passes a nested included build that applies the settings plugin") {
+            val app = includingNested(PLUGIN_REPOSITORIES + settingsNamed("nested"))
+            app.write("included/nested/build.gradle.kts", "tasks.register(\"z\")")
+
+            app.build("x", "--dependency-verification=off")
+        }
+
+        test("refuses a plugin build of an included build without the settings plugin before it is configured") {
+            val app = includingPluginBuild("rootProject.name = \"plugins\"")
+
+            val result = app.buildAndFail("help", "--dependency-verification=off")
+
+            result.output shouldContain "does not apply the Kreate settings plugin"
             result.output shouldContain "plugins"
+            result.output shouldNotContain VICTIM_MARKER
+        }
+
+        test("passes a plugin build of an included build that applies the settings plugin") {
+            val app = includingPluginBuild(PLUGIN_REPOSITORIES + settingsNamed("plugins"))
+            app.write("included/plugins/build.gradle.kts", "")
+
+            app.build("help", "--dependency-verification=off")
+        }
+
+        test("refuses a plugin build of the root without the settings plugin, though only after configuring it") {
+            val app = KreateBuildFixture.createIn(workspace)
+            app.write(
+                "settings.gradle.kts",
+                """
+                pluginManagement {
+                    repositories { gradlePluginPortal() }
+                    includeBuild("plugins")
+                }
+                ${settingsNamed("app")}
+                """.trimIndent()
+            )
+            app.write("build.gradle.kts", "")
+            app.write("plugins/settings.gradle.kts", "rootProject.name = \"plugins\"")
+            app.write("plugins/build.gradle.kts", "")
+            app.admitLocalBuilds()
+
+            val result = app.buildAndFail("help", "--dependency-verification=off")
+
+            result.output shouldContain "does not apply the Kreate settings plugin"
+            result.output shouldContain "plugins"
+        }
+
+        test("refuses buildSrc of the root without the settings plugin before it is configured") {
+            val app = KreateBuildFixture.createIn(workspace)
+            app.write("settings.gradle.kts", PLUGIN_REPOSITORIES + settingsNamed("app"))
+            app.write("build.gradle.kts", "")
+            app.write("buildSrc/build.gradle.kts", victimScript("buildSrc"))
+            app.admitLocalBuilds()
+
+            val result = app.buildAndFail("help", "--dependency-verification=off")
+
+            result.output shouldContain "does not apply the Kreate settings plugin"
+            result.output shouldContain "buildSrc"
+            result.output shouldNotContain VICTIM_MARKER
+        }
+
+        test("passes buildSrc of the root that applies the settings plugin") {
+            val app = KreateBuildFixture.createIn(workspace)
+            app.write("settings.gradle.kts", PLUGIN_REPOSITORIES + settingsNamed("app"))
+            app.write("build.gradle.kts", "")
+            app.write("buildSrc/settings.gradle.kts", PLUGIN_REPOSITORIES + settingsNamed("buildSrc"))
+            app.write("buildSrc/build.gradle.kts", "")
+            app.admitLocalBuilds()
+
+            app.build("help", "--dependency-verification=off")
+        }
+
+        test("refuses buildSrc of an included build without the settings plugin before it is configured") {
+            val app = composite(PLUGIN_REPOSITORIES + settingsNamed("included"))
+            app.write("included/buildSrc/build.gradle.kts", victimScript("buildSrc"))
+
+            val result = app.buildAndFail("help", "--dependency-verification=off")
+
+            result.output shouldContain "does not apply the Kreate settings plugin"
+            result.output shouldContain "buildSrc"
+            result.output shouldNotContain VICTIM_MARKER
+        }
+
+        test("passes buildSrc of an included build that applies the settings plugin") {
+            val app = composite(PLUGIN_REPOSITORIES + settingsNamed("included"))
+            app.write("included/buildSrc/settings.gradle.kts", PLUGIN_REPOSITORIES + settingsNamed("buildSrc"))
+            app.write("included/buildSrc/build.gradle.kts", "")
+
+            app.build("help", "--dependency-verification=off")
         }
 
         test("fails while an included build leaves its plugin repositories implicit") {
@@ -362,8 +494,19 @@ class LocalSafetyFunctionalTest : FunSpec({
 
             val result = app.buildAndFail("help", "--dependency-verification=off")
 
-            result.output shouldContain "declare no plugin repositories"
+            result.output shouldContain "declares no plugin repositories"
             result.output shouldContain "included"
+        }
+
+        test("fails while a relocated included build leaves its plugin repositories implicit") {
+            val app = composite(settingsNamed("included") + "\nrootProject.projectDir = file(\"sub\")")
+            app.write("included/sub/build.gradle.kts", "")
+
+            val result = app.buildAndFail("help", "--dependency-verification=off")
+
+            result.output shouldContain "declares no plugin repositories"
+            result.output shouldContain "included"
+            result.output shouldNotContain "included${File.separator}sub"
         }
 
         test("refuses to build in CI while the pipeline left the rule in place") {
