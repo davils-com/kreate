@@ -242,26 +242,45 @@ version, and a local version that reaches the build any other way still fails it
 ## No remote serves a local version
 
 A local publication carries the suffix `-local-SNAPSHOT`, which no shared repository may serve. The
-settings plugin excludes `.*-local-SNAPSHOT` from every other repository of `pluginManagement` and
-`dependencyResolutionManagement`, and from the repositories and build script repositories of every
-project, whenever it is applied and whether local mode is on or not. The project plugin does the
-same for repositories its projects declare. A `mavenLocal()` the build declares itself is excluded
-as well: only the repository %product% declared may serve a local version, and it serves nothing
-else. A remote that served such a version, by mistake or on purpose, is never asked for it, so the
-trust rule above can only ever admit what `kreateLocalPublish` installed on this machine.
+settings plugin excludes every local version of `com.davils` and its subgroups, the version ending
+in `-local-SNAPSHOT` as well as its timestamped form such as `1.1.0-local-20261206.123456-1`, from
+every other repository of `pluginManagement` and `dependencyResolutionManagement`, and from the
+repositories and build script repositories of every project, whenever it is applied and whether
+local mode is on or not. The project plugin does the same for repositories its projects declare. A
+`mavenLocal()` the build declares itself is excluded as well: only the repository %product% declared
+may serve a local version, and it serves nothing else. A remote that served such a version, by
+mistake or on purpose, is never asked for it, so the trust rule above can only ever admit what
+`kreateLocalPublish` installed on this machine.
 
-Behind the exclusion stands a second check that does not depend on how a repository was declared,
-so it also holds where no repository rule reaches, such as the `buildscript { }` block of a script
-plugin applied with `apply(from = ...)`. The settings plugin inspects every dependency graph its
-build resolves once the plugin has applied. Every local version in it, also one written with a
-timestamp such as `1.1.0-local-20261206.123456-1`, has to come from the local Maven repository:
-each of its artifacts has to lie in that directory, and a component without artifacts, such as a
-platform, has to be installed there. Otherwise the resolution fails, before Gradle hands its files
-to a class loader or a task. In CI the check refuses every local version, wherever it came from.
+The exclusion does not rely on seeing a repository when it is declared. Right before every
+resolution its build runs, the settings plugin applies it again to each repository that resolution
+uses, so it also reaches repositories no rule above names, such as those of the `buildscript { }`
+block of a script plugin applied with `apply(from = ...)`, and resolutions of detached
+configurations. A resolution that then asks for a local version from such a repository finds
+nothing. Gradle allows no change to a repository it has used once, so a repository it used before
+%product% saw it, such as one in the `buildscript { }` block of a settings script, keeps whatever it
+was declared with; for these only the check below stands.
 
-A timestamped local version is not excluded from remote repositories, and the trust rule does not
-admit it either, so dependency verification refuses it as an unsigned artifact; the second check
-refuses it even with verification switched off.
+Local versions of other groups are left alone. The trust rule admits unsigned artifacts of
+`com.davils` only, so a version such as `org.example:thing:1.0-local-SNAPSHOT` is verified like any
+other artifact of its group, and fails dependency verification when it is unsigned.
+
+Behind the exclusion stands a second check that does not depend on how a repository was declared.
+The settings plugin inspects every dependency graph its build resolves once the plugin has applied.
+Every local version of `com.davils` in it has to be one `kreateLocalPublish` installed: %product%'s
+local state has to record its module at that version, each of its artifacts has to lie in the local
+Maven repository, and a component without artifacts, such as a platform, has to be installed there.
+The local Maven repository is shared with Maven itself, which may download a version ending in
+`-local-SNAPSHOT` into it; the record is what tells such a download from a local build. A timestamped
+version is refused wherever it came from, since `kreateLocalPublish` never installs one. In CI the
+check refuses every local version, recorded or not.
+
+The check also covers a resolution that fails, for example under `failOnVersionConflict()`,
+`failOnNonReproducibleResolution()` or `failOnChangingVersions()`, which every local version
+triggers because it is a changing version. Gradle then hides the resolved components from the
+result, yet a lenient artifact view or a lenient configuration still hands out their files; the
+check asks for those files itself. When it refuses, it fails the resolution, so the request that
+started it receives no file. The artifacts it inspected may already sit in Gradle's cache by then.
 
 When the root build's metadata carries the rule, the settings plugin protects the other builds of
 the composite itself, whether they apply it or not: an included build, a build an included build
@@ -288,8 +307,19 @@ Gradle configures it while it resolves the root's settings plugins, before %prod
 nothing can protect it from outside. It has to apply the settings plugin 5.7.0 or later itself,
 which then protects it and everything it includes; one that does not fails the build as soon as the
 root's settings plugin applies, after its build script has been resolved. A plugin class of that
-name counts only when it is this very plugin, or carries version 5.7.0 or later in its manifest and,
-when it is a local build, was loaded from the local Maven repository. To protect such a build
+name counts only when it is this very plugin, or carries version 5.7.0 or later in its manifest.
+When it is a local build of the plugin, the jar it was loaded from also has to match, byte for
+byte, one of the local versions of `com.davils` that the settings script of that build resolved,
+which the second check then vouches for; a local build of the plugin that reached the build another way, through an init script for
+example, fails it with a message saying so. Gradle loads such a jar from a copy in its own cache,
+so the location of the class alone says nothing about where it came from.
+
+When the settings plugin applies, and when it starts protecting a composite, it also runs the
+second check over what the settings scripts of the root and of the plugin builds Gradle has already
+configured resolved, their `buildscript { }` and `plugins { }` blocks included. A local version
+another repository served to them fails the build there, though only after Gradle has loaded it.
+
+To protect such a build
 anyway, the root can apply the settings plugin before Gradle resolves any plugin build, through the
 `buildscript { }` block of its settings script, and keep its `plugins { }` block empty:
 
@@ -309,9 +339,12 @@ the root build has loaded its projects, the settings plugin also checks that Gra
 every build in the registry, and fails the build when it did not.
 
 The exclusion exempts only the very repository object %product% declared, and only while it still
-points where %product% pointed it. When the copy of %product% that protects a build differs from the
-copy that build applies, the protecting copy asks the copy that declared the repository; a value a
-build sets on a repository exempts nothing.
+points where %product% pointed it. Since the exclusion is applied again before every resolution, a
+build that points the repository elsewhere afterwards gets the exclusion on it like on any other
+repository; when Gradle had already used the repository, so that its content can no longer change,
+the resolution fails instead. When the copy of %product% that protects a build differs from the copy
+that build applies, the protecting copy asks the copy that declared the repository; a value a build
+sets on a repository exempts nothing.
 
 A plain `-SNAPSHOT` would not do: Davils publishes real snapshots, so a remote snapshot of the same
 version would compete with the local build, and could win.
@@ -348,10 +381,13 @@ block.
 
 ## What the rails do not cover
 
-- **The build script of the root's settings script.** Gradle resolves the repositories of a
-  `buildscript { }` block in the root build's `settings.gradle.kts` before it applies any settings
-  plugin, and does not allow them to be changed afterwards. Nothing excludes local versions from
-  them, and nothing checks what they resolve. Keep that block free of `com.davils` dependencies, or out of the settings script.
+- **The build script of a settings script.** Gradle resolves the repositories of a `buildscript { }`
+  block in the root build's `settings.gradle.kts`, or in that of a plugin build the root names in
+  `pluginManagement { includeBuild() }`, before it applies any settings plugin of that build, and
+  does not allow them to be changed afterwards. Nothing excludes local versions from them. The
+  second check runs over what they resolved once the settings plugin applies, which fails the
+  build, but only after Gradle has loaded it. Keep that block free of `com.davils` dependencies, or
+  out of the settings script.
 - **Init scripts.** An init script in `~/.gradle/init.d` or passed with `--init-script` runs
   before any settings plugin, and Gradle resolves the classpath of its `initscript { }` block from
   repositories %product% never sees. It belongs to the machine rather than the repository; keep
@@ -359,8 +395,11 @@ block.
 - **Local versions without artifacts.** For a component without artifacts, such as a platform, the
   second check can only confirm that the local Maven repository holds the same version, not that it
   served it. The exclusion still keeps every remote from serving one.
-- **The root settings script's own `plugins { }` block.** Gradle resolves it before any settings
-  plugin applies, from repositories %product% cannot reach yet. Only the explicit plugin repositories and
+- **A settings script's own `plugins { }` block.** Gradle resolves the `plugins { }` block of the root
+  build's settings script, and that of a plugin build the root names, before any settings plugin of
+  that build applies, from repositories %product% cannot reach yet. A plugin build is not protected
+  by its own %product% there either. The second check runs over what they resolved once the settings
+  plugin applies, after Gradle has loaded it; before that, only the explicit plugin repositories and
   the CI failure at settings time stand between it and a local version.
 - **Builds outside a governed composite.** The builds of a composite are protected only when its
   root build carries the rule. A build that applies neither plugin outside such a composite is not
@@ -368,9 +407,20 @@ block.
 - **Plugin builds of the root.** A build the root names in `pluginManagement { includeBuild() }` is
   configured before the root's settings plugin applies. %product% fails the build when it does not
   apply the settings plugin 5.7.0 or later itself, but only after Gradle has resolved its build
-  script, so a local version a remote served to that build script has been loaded by then. Apply
-  the settings plugin in such a build, or apply it in the root through its settings build script,
-  as shown above.
+  script, so a local version a remote served to that build script has been loaded by then. Its own
+  settings plugin does not protect the `buildscript { }` and `plugins { }` blocks of its settings
+  script either, as listed above. Apply the settings plugin in the root through its settings build
+  script, as shown above, to protect such a build before Gradle configures it.
+- **Artifact resolution queries.** `dependencies.createArtifactResolutionQuery()`, which IDEs use to
+  fetch sources and javadoc, does not resolve a dependency graph, so the second check never sees
+  it. Only the exclusion stands between it and a local version, and only on repositories it has
+  already been applied to.
+- **Gradle's cache.** The second check runs once a resolution has finished, and asks for the
+  artifacts it inspects. An artifact it refuses may therefore already lie in Gradle's cache, where
+  nothing of the build uses it.
+- **Local versions of other groups.** Only `com.davils` and its subgroups are excluded and checked,
+  as only they are admitted unsigned. A local version of another group is left to dependency
+  verification.
 - **Javadoc and sources of `com.davils`.** The safe forms `file=".*-javadoc[.]jar"` and
   `file=".*-sources[.]jar"` trust every group, `com.davils` included, so these jars are accepted
   unsigned. This is accepted because they are never on a compile or runtime classpath.

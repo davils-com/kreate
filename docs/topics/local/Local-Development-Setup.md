@@ -148,14 +148,17 @@ build, a build an included build includes, a plugin build an included build name
 Gradle runs the settings script of such a build, the settings plugin of the root excludes local
 versions from the repositories of its `buildscript { }` block, of its plugins, of its dependency
 resolution, of its projects and of the build scripts of its projects, and checks that every local
-version the build resolves, script plugins included, came from the local Maven repository, whether
-that build applies the settings plugin, an older Kreate or none. Each of them must still declare its
+version of `com.davils` the build resolves, script plugins included, was installed by
+`kreateLocalPublish` into the local Maven repository, whether that build applies the settings
+plugin, an older Kreate or none. Each of them must still declare its
 plugin repositories as shown above. The root build itself has to apply the settings plugin.
 
 A plugin build the root names in its own `pluginManagement { includeBuild() }` is configured before
 any settings plugin of the root applies. It has to apply the settings plugin 5.7.0 or later itself,
 or the build fails once the root's settings plugin applies, after that plugin build's build script
-has been resolved. To protect such a build from the start, apply Kreate in the root through the
+has been resolved. Its own settings plugin does not protect the `buildscript { }` and `plugins { }`
+blocks of its settings script, which Gradle resolves before it applies; the settings plugin checks
+what they resolved once it applies, after Gradle has loaded it. To protect such a build from the start, apply Kreate in the root through the
 settings `buildscript { }` block, with nothing else in the root's `plugins { }` block (see
 [](Local-Development-Safety.md#what-the-rails-do-not-cover)).
 

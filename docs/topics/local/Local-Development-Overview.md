@@ -61,7 +61,8 @@ Kreate local mode is ON — 1 library resolved from /home/dev/.m2/repository:
   local repository is declared `snapshotsOnly()`. A local build can never be served in place of
   a release or a remote snapshot of the same version.
 - **No remote poses as local.** Every other repository of a build that applies the settings
-  plugin is barred from serving a `-local-SNAPSHOT` version, so the one trust rule that admits
+  plugin is barred from serving a `-local-SNAPSHOT` version of `com.davils`, and every local version
+  the build resolves has to be one `kreateLocalPublish` installed, so the one trust rule that admits
   unsigned local builds to dependency verification admits nothing from a remote. The limits are
   listed in [](Local-Development-Safety.md#what-the-rails-do-not-cover).
 - **Exact coordinates.** Only what a publish actually installed is substituted, and the local
