@@ -284,27 +284,28 @@ class LocalPublishFunctionalTest : FunSpec({
         }
 
         context("guards that hold once local mode is on") {
-            test("refuses to write a lock file that would pin a local snapshot") {
+            test("writes the lock file of a build that resolves no local build") {
                 val fixture = producer()
                 fixture.enableDependencyLocking()
                 fixture.build("kreateResolveAndLockAll", "--write-locks")
                 fixture.build("kreateLocalPublish")
 
-                val result = fixture.buildAndFail("kreateResolveAndLockAll", "--write-locks")
+                val result = fixture.build("kreateResolveAndLockAll", "--write-locks")
 
-                result.output shouldContain "Refusing to write lock files"
-                result.output shouldContain "com.example:producer:1.4.0-local-SNAPSHOT"
+                result.output shouldNotContain "Refusing --write-locks"
+                fixture.file("gradle.lockfile").readText() shouldNotContain "-local-SNAPSHOT"
             }
 
-            test("turns dependency locking off rather than failing every build") {
+            test("keeps dependency locking strict in a build that resolves no local build") {
                 val fixture = producer()
                 fixture.enableDependencyLocking()
                 fixture.build("kreateResolveAndLockAll", "--write-locks")
                 fixture.build("kreateLocalPublish")
+                fixture.file("gradle.lockfile").delete()
 
-                val result = fixture.build("kreateLocalStatus")
+                val result = fixture.buildAndFail("dependencies", "--configuration", "runtimeClasspath")
 
-                result.output shouldContain "dependency locking is off"
+                result.output shouldContain "Locking strict mode"
             }
 
             test("refuses to push a build made against local artefacts to a shared registry") {
@@ -395,14 +396,14 @@ class LocalPublishFunctionalTest : FunSpec({
                 result.output shouldNotContain "UPLOADED TO THE PORTAL"
             }
 
-            test("refuses to write verification metadata that would record a local build") {
+            test("writes the verification metadata of a build that resolves no local build") {
                 val fixture = producer()
                 fixture.build("kreateLocalPublish")
 
-                val result = fixture.buildAndFail("help", "--write-verification-metadata", "sha256")
+                val result = fixture.build("help", "--write-verification-metadata", "sha256")
 
-                result.output shouldContain "Refusing --write-verification-metadata"
-                fixture.file("gradle/verification-metadata.xml").exists() shouldBe false
+                result.output shouldNotContain "Refusing --write-verification-metadata"
+                fixture.file("gradle/verification-metadata.xml").readText() shouldNotContain "-local-SNAPSHOT"
             }
 
             test("still allows the local publication itself, which is the point") {

@@ -115,7 +115,8 @@ class DependencyLockingFunctionalTest : FunSpec({
 
             val result = fixture.buildAndFail("kreateResolveAndLockAll", "--write-locks")
 
-            result.output shouldContain "Could not resolve a module of compileClasspath, so --write-locks records nothing"
+            val refusal = "Could not resolve a module of compileClasspath, so --write-locks records nothing"
+            result.output shouldContain refusal
             result.output shouldContain "org.example.kreate:missing:1.0"
         }
 
