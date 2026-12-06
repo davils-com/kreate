@@ -16,20 +16,26 @@
 package com.davils.kreate.settings.local
 
 import com.davils.kreate.settings.InternalKreateApi
+import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 import org.gradle.api.plugins.ExtensionAware
 import org.gradle.api.plugins.ExtraPropertiesExtension
+import java.lang.reflect.Method
+import java.net.URI
 import java.util.Collections
 import java.util.WeakHashMap
+import java.util.function.Predicate
 
 /**
  * The repositories Kreate itself declared for the local Maven repository.
  *
  * Every other repository, a `mavenLocal()` of the build included, excludes versions ending in
- * [LOCAL_VERSION_SUFFIX]. Only the exact objects recorded here are exempt, so a repository that
- * merely points at the same directory is not: Gradle's repositories compare by identity. The record
- * holds the repositories weakly and is shared by both plugins, which see the same class when the
- * settings plugin is applied. The repository itself carries a mark as well, so that a copy of
- * Kreate loaded by another build of the composite, which protects that build, recognises it too.
+ * [LOCAL_VERSION_SUFFIX]. Only the exact objects recorded here are exempt, and only while they still
+ * point at the location they had when Kreate declared them, so a repository that merely points at
+ * the same directory is not: Gradle's repositories compare by identity. The record holds the
+ * repositories weakly and is shared by both plugins, which see the same class when the settings
+ * plugin is applied. A copy of Kreate loaded by another build of the composite asks the copy that
+ * declared a repository, through that repository; a value merely set on the repository exempts
+ * nothing.
  *
  * @since 5.7.0
  */
@@ -37,31 +43,46 @@ import java.util.WeakHashMap
 public object LocalRepositoryRegistry {
     private const val MARK: String = "com.davils.kreate.localRepository"
 
-    private val declared: MutableSet<Any> = Collections.synchronizedSet(Collections.newSetFromMap(WeakHashMap()))
+    private val PREDICATE_TEST: Method = Predicate::class.java.getMethod("test", Any::class.java)
+
+    private val declared: MutableMap<Any, URI> = Collections.synchronizedMap(WeakHashMap())
 
     /**
-     * Records a repository Kreate declared.
+     * Records a repository Kreate declared, at the location it points to now.
      *
-     * @param repository The repository.
+     * @param repository The repository, its location already set.
      * @since 5.7.0
      */
-    public fun register(repository: Any) {
-        declared.add(repository)
-        extrasOf(repository)?.set(MARK, true)
+    public fun register(repository: MavenArtifactRepository) {
+        declared[repository] = repository.url
+        extrasOf(repository)?.set(MARK, Recognition)
     }
 
     /**
-     * Returns whether Kreate declared this exact repository.
+     * Returns whether Kreate declared this exact repository and it still points where it did.
      *
      * @param repository The repository.
-     * @return `true` only for the very object Kreate declared.
+     * @return `true` only for the very object Kreate declared, at its declared location.
      * @since 5.7.0
      */
     public fun isDeclared(repository: Any): Boolean {
-        if (repository in declared) return true
-        return extrasOf(repository)?.has(MARK) == true
+        if (isRecorded(repository)) return true
+
+        val extras = extrasOf(repository) ?: return false
+        val recognition = extras.properties[MARK] as? Predicate<*> ?: return false
+        if (recognition.javaClass.name != Recognition::class.java.name) return false
+        return PREDICATE_TEST.invoke(recognition, repository) == true
+    }
+
+    private fun isRecorded(repository: Any): Boolean {
+        val location = declared[repository] ?: return false
+        return (repository as? MavenArtifactRepository)?.url == location
     }
 
     private fun extrasOf(repository: Any): ExtraPropertiesExtension? =
         (repository as? ExtensionAware)?.extensions?.extraProperties
+
+    internal object Recognition : Predicate<Any> {
+        override fun test(repository: Any): Boolean = isRecorded(repository)
+    }
 }

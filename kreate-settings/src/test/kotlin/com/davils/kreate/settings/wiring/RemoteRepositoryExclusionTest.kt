@@ -30,6 +30,7 @@ import org.gradle.api.artifacts.repositories.ArtifactRepository
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 import org.gradle.api.artifacts.repositories.RepositoryContentDescriptor
 import org.gradle.api.initialization.dsl.ScriptHandler
+import java.net.URI
 
 class RemoteRepositoryExclusionTest : FunSpec({
 
@@ -46,7 +47,8 @@ class RemoteRepositoryExclusionTest : FunSpec({
     }
 
     test("leaves alone the exact repository Kreate declared") {
-        val repository = mockk<ArtifactRepository>()
+        val repository = mockk<MavenArtifactRepository>()
+        every { repository.url } returns URI("file:/m2/")
         LocalRepositoryRegistry.register(repository)
 
         RemoteRepositoryExclusion().execute(repository)
@@ -56,7 +58,9 @@ class RemoteRepositoryExclusionTest : FunSpec({
 
     test("excludes a repository Kreate did not declare, even one pointing at the same directory") {
         val declared = mockk<MavenArtifactRepository>()
+        every { declared.url } returns URI("file:/m2/")
         val users = mockk<MavenArtifactRepository>()
+        every { users.url } returns URI("file:/m2/")
         LocalRepositoryRegistry.register(declared)
         every { users.content(any()) } returns Unit
 

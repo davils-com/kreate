@@ -46,11 +46,11 @@ internal class LocalRepositoryDeclaration(
             excludeVersionByRegex(ANY, ANY, NOT_LOCAL_VERSION)
         }
 
-        LocalRepositoryRegistry.register(repository)
         repository.name = repositoryName
         repository.setUrl(repositoryUri)
         repository.mavenContent(snapshotsOnly)
         repository.content(onlyPublished)
+        LocalRepositoryRegistry.register(repository)
     }
 
     private companion object {
