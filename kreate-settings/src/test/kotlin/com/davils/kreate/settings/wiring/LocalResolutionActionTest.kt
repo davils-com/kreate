@@ -34,16 +34,20 @@ import java.util.concurrent.TimeUnit
 
 class LocalResolutionActionTest : FunSpec({
 
-    fun action(declaresProjectRepository: Boolean = true) = LocalResolutionAction(
+    fun action(
+        declaresProjectRepository: Boolean = true,
+        stateWrite: LocalStateWrite? = null
+    ) = LocalResolutionAction(
         substitutions = hashMapOf("com.example:core" to "1.0.0-local-SNAPSHOT"),
         repositoryName = "KreateLocal",
         repositoryUri = "file:/home/dev/.m2/repository/",
         repositoryPath = "/home/dev/.m2/repository",
-        declaresProjectRepository = declaresProjectRepository
+        declaresProjectRepository = declaresProjectRepository,
+        stateWrite = stateWrite
     )
 
     fun project(repositories: RepositoryHandler, configurations: ConfigurationContainer): Project {
-        val project = mockk<Project>()
+        val project = mockk<Project>(relaxed = true)
         every { project.repositories } returns repositories
         every { project.configurations } returns configurations
         return project
@@ -81,8 +85,7 @@ class LocalResolutionActionTest : FunSpec({
         }
 
         test("is left out once the settings script declared the local repository") {
-            val project = mockk<Project>()
-            every { project.configurations } returns mockk(relaxed = true)
+            val project = mockk<Project>(relaxed = true)
 
             action(declaresProjectRepository = false).execute(project)
 
@@ -92,10 +95,11 @@ class LocalResolutionActionTest : FunSpec({
 
     context("every configuration") {
 
-        test("forces the published versions") {
+        test("substitutes the published versions through a dependency rule, never by force") {
             val strategy = configuredStrategy(action())
 
-            verify { strategy.force("com.example:core:1.0.0-local-SNAPSHOT") }
+            verify { strategy.eachDependency(any<LocalSubstitution>()) }
+            verify(exactly = 0) { strategy.force(*anyVararg()) }
         }
 
         test("never caches a changing local module") {
@@ -114,6 +118,29 @@ class LocalResolutionActionTest : FunSpec({
             configurationActionOf(action()).execute(configuration)
 
             captured.captured.shouldBeInstanceOf<LocalReachabilityCheck>()
+        }
+
+        test("releases its lock before resolution when it resolves a local build") {
+            val configuration = mockk<Configuration>(relaxed = true)
+            val incoming = mockk<ResolvableDependencies>(relaxed = true)
+            every { configuration.incoming } returns incoming
+            val captured = slot<Action<in ResolvableDependencies>>()
+            every { incoming.beforeResolve(capture(captured)) } returns Unit
+
+            configurationActionOf(action()).execute(configuration)
+
+            captured.captured.shouldBeInstanceOf<LocalLockRelease>()
+        }
+
+        test("keeps its lock and skips the reachability check while a state write is refused") {
+            val configuration = mockk<Configuration>(relaxed = true)
+            val incoming = mockk<ResolvableDependencies>(relaxed = true)
+            every { configuration.incoming } returns incoming
+
+            configurationActionOf(action(stateWrite = LocalStateWrite.LOCKS)).execute(configuration)
+
+            verify(exactly = 0) { incoming.beforeResolve(any<Action<in ResolvableDependencies>>()) }
+            verify(exactly = 0) { incoming.afterResolve(any<Action<in ResolvableDependencies>>()) }
         }
     }
 })

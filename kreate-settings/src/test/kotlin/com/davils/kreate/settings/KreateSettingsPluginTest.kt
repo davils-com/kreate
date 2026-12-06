@@ -24,7 +24,6 @@ import com.davils.kreate.settings.local.TRUST_RULE_REASON
 import com.davils.kreate.settings.local.TRUST_RULE_XML
 import com.davils.kreate.settings.local.fakeProviders
 import com.davils.kreate.settings.local.freshDirectory
-import com.davils.kreate.settings.wiring.DeactivateLockingAction
 import com.davils.kreate.settings.wiring.LocalCiGuardAction
 import com.davils.kreate.settings.wiring.LocalOriginCheck
 import com.davils.kreate.settings.wiring.LocalResolutionAction
@@ -51,6 +50,10 @@ import org.gradle.api.Action
 import org.gradle.api.GradleException
 import org.gradle.api.IsolatedAction
 import org.gradle.api.Project
+import org.gradle.api.artifacts.Configuration
+import org.gradle.api.artifacts.DependencyResolveDetails
+import org.gradle.api.artifacts.ModuleVersionSelector
+import org.gradle.api.artifacts.ResolutionStrategy
 import org.gradle.api.artifacts.ResolvableDependencies
 import org.gradle.api.artifacts.dsl.RepositoryHandler
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository
@@ -143,6 +146,34 @@ class KreateSettingsPluginTest : FunSpec({
     fun resolutionOf(fake: FakeSettings): LocalResolutionAction {
         val resolutions = beforeProjectActions(fake).filterIsInstance<LocalResolutionAction>()
         return resolutions.single()
+    }
+
+    fun substitutionOf(fake: FakeSettings): Action<in DependencyResolveDetails> {
+        val project = mockk<Project>(relaxed = true)
+        val each = slot<Action<in Configuration>>()
+        every { project.configurations.configureEach(capture(each)) } returns Unit
+        resolutionOf(fake).execute(project)
+
+        val configuration = mockk<Configuration>(relaxed = true)
+        val strategyAction = slot<Action<in ResolutionStrategy>>()
+        every { configuration.resolutionStrategy(capture(strategyAction)) } returns configuration
+        each.captured.execute(configuration)
+
+        val strategy = mockk<ResolutionStrategy>(relaxed = true)
+        val rule = slot<Action<in DependencyResolveDetails>>()
+        every { strategy.eachDependency(capture(rule)) } returns strategy
+        strategyAction.captured.execute(strategy)
+        return rule.captured
+    }
+
+    fun requestOf(name: String): DependencyResolveDetails {
+        val requested = mockk<ModuleVersionSelector>()
+        every { requested.group } returns "com.example"
+        every { requested.name } returns name
+        every { requested.version } returns "1.0.0"
+        val details = mockk<DependencyResolveDetails>(relaxed = true)
+        every { details.requested } returns requested
+        return details
     }
 
     fun verificationMetadata(directory: File, trust: String) {
@@ -391,9 +422,8 @@ class KreateSettingsPluginTest : FunSpec({
             val repositories = mockk<RepositoryHandler>()
             val declaration = slot<Action<in MavenArtifactRepository>>()
             every { repositories.maven(capture(declaration)) } returns mockk()
-            val project = mockk<Project>()
+            val project = mockk<Project>(relaxed = true)
             every { project.repositories } returns repositories
-            every { project.configurations } returns mockk(relaxed = true)
             resolutionOf(fake).execute(project)
 
             val injected = mockk<MavenArtifactRepository>(relaxed = true)
@@ -411,20 +441,17 @@ class KreateSettingsPluginTest : FunSpec({
 
             fake.evaluate()
 
-            val project = mockk<Project>()
-            every { project.configurations } returns mockk(relaxed = true)
+            val project = mockk<Project>(relaxed = true)
             resolutionOf(fake).execute(project)
             verify(exactly = 0) { project.repositories }
         }
 
-        test("switches dependency locking off after every project") {
+        test("leaves dependency locking to each configuration") {
             val fake = applied(extension(), publishedProviders(workspace.freshDirectory()))
 
             fake.evaluate()
 
-            val captured = slot<IsolatedAction<in Project>>()
-            verify { fake.lifecycle.afterProject(capture(captured)) }
-            captured.captured.shouldBeInstanceOf<DeactivateLockingAction>()
+            verify(exactly = 0) { fake.lifecycle.afterProject(any<IsolatedAction<in Project>>()) }
         }
     }
 
@@ -457,25 +484,35 @@ class KreateSettingsPluginTest : FunSpec({
             failure.message.orEmpty() shouldContain "ignores"
         }
 
-        test("refuses to write lock files") {
+        test("refuses to write lock files once a resolution reaches a local build") {
             val fake = applied(extension(), publishedProviders(workspace.freshDirectory()), writesLocks = true)
 
-            val failure = shouldThrow<GradleException> { fake.evaluate() }
+            shouldNotThrowAny { fake.evaluate() }
+            val failure = shouldThrow<GradleException> { substitutionOf(fake).execute(requestOf("core")) }
 
             failure.message.orEmpty() shouldContain "Refusing --write-locks"
             failure.message.orEmpty() shouldContain "com.example:core:1.0.0-local-SNAPSHOT"
         }
 
-        test("refuses to write verification metadata") {
+        test("refuses to write verification metadata once a resolution reaches a local build") {
             val fake = applied(
                 extension(),
                 publishedProviders(workspace.freshDirectory()),
                 writtenVerifications = listOf("sha256")
             )
 
-            val failure = shouldThrow<GradleException> { fake.evaluate() }
+            shouldNotThrowAny { fake.evaluate() }
+            val failure = shouldThrow<GradleException> { substitutionOf(fake).execute(requestOf("core")) }
 
             failure.message.orEmpty() shouldContain "Refusing --write-verification-metadata"
+        }
+
+        test("writes lock files of every resolution that never reaches a local build") {
+            val fake = applied(extension(), publishedProviders(workspace.freshDirectory()), writesLocks = true)
+
+            fake.evaluate()
+
+            shouldNotThrowAny { substitutionOf(fake).execute(requestOf("unrelated")) }
         }
 
         test("fails with the trust rule when the verification metadata lacks it") {

@@ -20,7 +20,6 @@ import com.davils.kreate.settings.local.LOCAL_PROPERTY
 import com.davils.kreate.settings.local.LOCAL_REPOSITORY_SNIPPET
 import com.davils.kreate.settings.local.LocalTaskNames
 import com.davils.kreate.settings.local.LocalTrustRuleState
-import com.davils.kreate.settings.local.LocalWorkspace
 import com.davils.kreate.settings.local.TRUST_RULE_SNIPPET
 import com.davils.kreate.settings.local.escapedForMessage
 import com.davils.kreate.settings.local.indentedSnippet
@@ -57,16 +56,16 @@ internal fun unreachableRepositoryFailure(repositoriesMode: RepositoriesMode): G
     )
 }
 
-internal fun stateWriteRefusal(option: String, record: String, workspace: LocalWorkspace): GradleException {
-    val substituted = workspace.substitutions.entries.sortedBy { it.key }
-    val coordinates = substituted.map { (coordinate, version) -> escapedForMessage("$coordinate:$version") }
+internal fun stateWriteRefusal(write: LocalStateWrite, coordinates: List<String>): GradleException {
+    val option = write.option
+    val escaped = coordinates.sorted().map(::escapedForMessage)
     return GradleException(
         """
             |Refusing $option while resolving from the local Maven repository.
             |
-            |These versions would have been recorded into $record:
+            |These versions would have been recorded into ${write.record}:
             |
-            |    ${coordinates.joinToString(LIST_SEPARATOR)}
+            |    ${escaped.joinToString(LIST_SEPARATOR)}
             |
             |They exist on this machine only, so the committed file would break every pipeline and
             |every other checkout.

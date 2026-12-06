@@ -16,10 +16,7 @@
 
 package com.davils.kreate.settings.wiring
 
-import com.davils.kreate.settings.local.LocalLibrary
-import com.davils.kreate.settings.local.LocalModule
 import com.davils.kreate.settings.local.LocalTrustRuleState
-import com.davils.kreate.settings.local.LocalWorkspace
 import com.davils.kreate.settings.local.TRUST_RULE_XML
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.string.shouldContain
@@ -56,26 +53,23 @@ class LocalSetupFailuresTest : FunSpec({
     context("a refused state write") {
 
         test("names the option, the record and every local version") {
-            val workspace = LocalWorkspace(
-                listOf(
-                    LocalLibrary(
-                        library = "core",
-                        group = "com.example",
-                        repository = File("/workspace/core"),
-                        version = "1.0.0-local-SNAPSHOT",
-                        publishedAt = null,
-                        kreateVersion = "5.7.0",
-                        modules = listOf(LocalModule("com.example", "core"), LocalModule("com.example", "api"))
-                    )
-                )
-            )
+            val coordinates = listOf("com.example:core:1.0.0-local-SNAPSHOT", "com.example:api:1.0.0-local-SNAPSHOT")
 
-            val message = stateWriteRefusal("--write-locks", "a committed lock file", workspace).message.orEmpty()
+            val message = stateWriteRefusal(LocalStateWrite.LOCKS, coordinates).message.orEmpty()
 
             message shouldContain "Refusing --write-locks"
             message shouldContain "recorded into a committed lock file"
             message shouldContain "    com.example:api:1.0.0-local-SNAPSHOT\n    com.example:core:1.0.0-local-SNAPSHOT"
             message shouldContain "-Pkreate.local=false --write-locks"
+        }
+
+        test("names the verification metadata for a refused metadata write") {
+            val coordinates = listOf("com.example:core:1.0.0-local-SNAPSHOT")
+
+            val message = stateWriteRefusal(LocalStateWrite.VERIFICATION_METADATA, coordinates).message.orEmpty()
+
+            message shouldContain "Refusing --write-verification-metadata"
+            message shouldContain "recorded into the committed gradle/verification-metadata.xml"
         }
     }
 

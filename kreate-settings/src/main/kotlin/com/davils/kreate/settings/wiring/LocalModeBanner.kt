@@ -50,7 +50,7 @@ internal fun Settings.announceLocalMode(mode: LocalMode.Active, repository: File
 
     warnAboutDuplicates(logger, mode.workspace.duplicateCoordinates)
 
-    logger.lifecycle("  Dependency locking is off. No lock file is read or written.")
+    logger.lifecycle("  A configuration that resolves one of them is not locked; every other one is.")
     logger.lifecycle(
         "  Switch off with -P$LOCAL_PROPERTY=false; clear with ./gradlew ${LocalTaskNames.CLEAN}."
     )

@@ -22,11 +22,11 @@ import com.davils.kreate.settings.local.LocalTrustRuleState
 import com.davils.kreate.settings.local.VERIFICATION_METADATA_PATH
 import com.davils.kreate.settings.local.localTrustRuleStateOf
 import com.davils.kreate.settings.wiring.CompositeRules
-import com.davils.kreate.settings.wiring.DeactivateLockingAction
 import com.davils.kreate.settings.wiring.LocalCiGuardAction
 import com.davils.kreate.settings.wiring.LocalModeState
 import com.davils.kreate.settings.wiring.LocalResolutionAction
 import com.davils.kreate.settings.wiring.LocalRouteAction
+import com.davils.kreate.settings.wiring.LocalStateWrite
 import com.davils.kreate.settings.wiring.announceLocalMode
 import com.davils.kreate.settings.wiring.checkLocalOrigins
 import com.davils.kreate.settings.wiring.checkSettingsClasspath
@@ -37,7 +37,6 @@ import com.davils.kreate.settings.wiring.isBuildTreeRoot
 import com.davils.kreate.settings.wiring.requirePluginRepositories
 import com.davils.kreate.settings.wiring.rootBuild
 import com.davils.kreate.settings.wiring.shareWorkspaceMembers
-import com.davils.kreate.settings.wiring.stateWriteRefusal
 import com.davils.kreate.settings.wiring.trustRuleFailure
 import com.davils.kreate.settings.wiring.trustRuleInCiFailure
 import com.davils.kreate.settings.wiring.unreachableRepositoryFailure
@@ -47,14 +46,6 @@ import org.gradle.api.artifacts.verification.DependencyVerificationMode
 import org.gradle.api.initialization.Settings
 import org.gradle.kotlin.dsl.create
 import java.io.File
-
-private const val WRITE_LOCKS_OPTION: String = "--write-locks"
-
-private const val WRITE_LOCKS_RECORD: String = "a committed lock file"
-
-private const val WRITE_VERIFICATION_OPTION: String = "--write-verification-metadata"
-
-private const val WRITE_VERIFICATION_RECORD: String = "the committed gradle/verification-metadata.xml"
 
 private const val EXTENSION_NAME: String = "kreateSettings"
 
@@ -165,7 +156,6 @@ private fun Settings.installLocalResolution(extension: KreateSettingsExtension, 
     val mode = state.mode
     if (mode !is LocalMode.Active) return
 
-    refuseStateWrites(mode)
     requireTrustRule()
 
     val route = state.routeIn(this)
@@ -175,7 +165,6 @@ private fun Settings.installLocalResolution(extension: KreateSettingsExtension, 
 
     val repository = state.repository
     substituteLocalArtifacts(mode, extension, repository, route == LocalRepositoryRoute.PROJECT)
-    unlockAfterEachProject()
 
     announceLocalMode(mode, repository)
 }
@@ -185,14 +174,11 @@ private fun Settings.guardAgainstLocalVersionsInCi(state: LocalModeState) {
     gradle.lifecycle.beforeProject(LocalCiGuardAction(ciVariable))
 }
 
-private fun Settings.refuseStateWrites(mode: LocalMode.Active) {
+private fun Settings.stateWriteOf(): LocalStateWrite? {
     val startParameter = gradle.rootBuild().startParameter
-    if (startParameter.isWriteDependencyLocks) {
-        throw stateWriteRefusal(WRITE_LOCKS_OPTION, WRITE_LOCKS_RECORD, mode.workspace)
-    }
-    if (startParameter.writesVerificationMetadata()) {
-        throw stateWriteRefusal(WRITE_VERIFICATION_OPTION, WRITE_VERIFICATION_RECORD, mode.workspace)
-    }
+    if (startParameter.isWriteDependencyLocks) return LocalStateWrite.LOCKS
+    if (startParameter.writesVerificationMetadata()) return LocalStateWrite.VERIFICATION_METADATA
+    return null
 }
 
 private fun StartParameter.writesVerificationMetadata(): Boolean = writeDependencyVerifications.isNotEmpty()
@@ -224,11 +210,8 @@ private fun Settings.substituteLocalArtifacts(
             repositoryName = extension.repositoryName.get(),
             repositoryUri = repository.toURI().toString(),
             repositoryPath = repository.absolutePath,
-            declaresProjectRepository = declaresProjectRepository
+            declaresProjectRepository = declaresProjectRepository,
+            stateWrite = stateWriteOf()
         )
     )
-}
-
-private fun Settings.unlockAfterEachProject() {
-    gradle.lifecycle.afterProject(DeactivateLockingAction())
 }
