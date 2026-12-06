@@ -45,6 +45,10 @@ private const val HOME_PREFIX: String = "~/"
 
 private const val FIRST_ELEMENT: Int = 0
 
+private const val ENVIRONMENT_PREFIX: String = "env."
+
+private val PLACEHOLDER: Regex = Regex("[$][{]([^}]*)}")
+
 private const val GROUP_SEPARATOR: Char = '.'
 
 private const val PATH_SEPARATOR: Char = '/'
@@ -54,8 +58,10 @@ private val logger: Logger = Logging.getLogger(LocalWorkspace::class.java)
 /**
  * Resolves the local Maven repository from a build's provider factory.
  *
- * Reads both inputs through providers so that they are recorded as configuration cache inputs,
- * and a changed `maven.repo.local` is never answered from a stale cache entry.
+ * Reads every input through providers so that they are recorded as configuration cache inputs,
+ * and a changed `maven.repo.local` is never answered from a stale cache entry. A placeholder in
+ * `<localRepository>` is read the same way, from the environment for `${'$'}{env.NAME}` and from the
+ * system properties otherwise.
  *
  * @param providers The provider factory of the surrounding `Project` or `Settings`.
  * @return The directory holding the local Maven repository, which may not exist yet.
@@ -67,7 +73,12 @@ public fun mavenLocalOf(providers: ProviderFactory): File {
     val userHome = providers.systemProperty(USER_HOME_PROPERTY).getOrElse("")
     val systemProperties = configured?.let { mapOf(MAVEN_REPO_LOCAL_PROPERTY to it) }.orEmpty()
 
-    return resolveMavenLocal(systemProperties = systemProperties, userHome = File(userHome))
+    return resolveMavenLocal(systemProperties, File(userHome)) { name -> placeholderOf(providers, name) }
+}
+
+private fun placeholderOf(providers: ProviderFactory, name: String): String? {
+    if (!name.startsWith(ENVIRONMENT_PREFIX)) return providers.systemProperty(name).orNull
+    return providers.environmentVariable(name.removePrefix(ENVIRONMENT_PREFIX)).orNull
 }
 
 /**
@@ -75,31 +86,38 @@ public fun mavenLocalOf(providers: ProviderFactory): File {
  *
  * Follows the same order as Gradle's own `mavenLocal()`, so that a build never publishes to one
  * directory and resolves from another: the `maven.repo.local` system property, then
- * `<localRepository>` in `~/.m2/settings.xml`, then `~/.m2/repository`.
+ * `<localRepository>` in `~/.m2/settings.xml`, then `~/.m2/repository`. Like Gradle, it replaces
+ * each `${'$'}{name}` in `<localRepository>` with the value [placeholders] gives for it, so that
+ * `${'$'}{user.home}` names the same directory for both. A placeholder without a value stays as it is.
  *
  * @param systemProperties The system properties to read, injectable so tests do not have to
  * mutate the JVM's.
  * @param userHome The user's home directory.
+ * @param placeholders The value of a placeholder by its name, `env.` and all; by default the
+ * system property of that name in [systemProperties].
  * @return The directory holding the local Maven repository, which may not exist yet.
  * @since 3.2.0
  */
 @InternalKreateApi
+@JvmOverloads
 public fun resolveMavenLocal(
     systemProperties: Map<String, String>,
-    userHome: File
+    userHome: File,
+    placeholders: (String) -> String? = { name -> systemProperties[name] }
 ): File {
     val fromProperty = systemProperties[MAVEN_REPO_LOCAL_PROPERTY].trimmedOrNull()
     if (fromProperty != null) return File(fromProperty).absoluteFile
 
-    return localRepositoryFromSettings(File(userHome, MAVEN_SETTINGS_PATH), userHome)
-        ?: File(userHome, DEFAULT_REPOSITORY_PATH)
+    val settings = File(userHome, MAVEN_SETTINGS_PATH)
+    return localRepositoryFromSettings(settings, userHome, placeholders) ?: File(userHome, DEFAULT_REPOSITORY_PATH)
 }
 
-private fun localRepositoryFromSettings(settings: File, userHome: File): File? {
+private fun localRepositoryFromSettings(settings: File, userHome: File, placeholders: (String) -> String?): File? {
     if (!settings.isFile) return null
 
     val configured = readLocalRepositoryElement(settings) ?: return null
-    return expandHome(configured, userHome).absoluteFile
+    val resolved = PLACEHOLDER.replace(configured) { match -> placeholders(match.groupValues[1]) ?: match.value }
+    return expandHome(resolved, userHome).absoluteFile
 }
 
 private fun readLocalRepositoryElement(settings: File): String? =
