@@ -111,4 +111,27 @@ class LocalRepositoryRegistryTest : FunSpec({
 
         LocalRepositoryRegistry.isDeclared(forged) shouldBe false
     }
+
+    test("knows a repository it declared that was pointed elsewhere afterwards") {
+        val declared = repository()
+        LocalRepositoryRegistry.register(declared)
+
+        LocalRepositoryRegistry.isRelocated(declared) shouldBe false
+        declared.setUrl(URI("https://example.com/repository/"))
+        LocalRepositoryRegistry.isRelocated(declared) shouldBe true
+    }
+
+    test("knows a repository another copy declared that was pointed elsewhere afterwards") {
+        val declared = repository()
+        registerInSecondCopy(declared)
+
+        declared.setUrl(URI("https://example.com/repository/"))
+
+        LocalRepositoryRegistry.isRelocated(declared) shouldBe true
+    }
+
+    test("does not call a repository it never declared relocated") {
+        LocalRepositoryRegistry.isRelocated(repository()) shouldBe false
+        LocalRepositoryRegistry.isRelocated(Any()) shouldBe false
+    }
 })

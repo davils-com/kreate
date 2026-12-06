@@ -15,8 +15,10 @@
  */
 package com.davils.kreate.settings.wiring
 
+import com.davils.kreate.settings.local.LocalLibrary
+import com.davils.kreate.settings.local.LocalModule
+import com.davils.kreate.settings.local.LocalWorkspace
 import com.davils.kreate.settings.local.freshDirectory
-import com.davils.kreate.settings.local.providerOf
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
@@ -29,86 +31,54 @@ import io.mockk.slot
 import io.mockk.verify
 import org.gradle.api.Action
 import org.gradle.api.GradleException
-import org.gradle.api.artifacts.ArtifactCollection
 import org.gradle.api.artifacts.ArtifactView
-import org.gradle.api.artifacts.ModuleVersionIdentifier
 import org.gradle.api.artifacts.ResolvableDependencies
-import org.gradle.api.artifacts.component.BuildIdentifier
-import org.gradle.api.artifacts.component.ComponentArtifactIdentifier
 import org.gradle.api.artifacts.component.ComponentIdentifier
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 import org.gradle.api.artifacts.component.ProjectComponentIdentifier
-import org.gradle.api.artifacts.result.ResolutionResult
-import org.gradle.api.artifacts.result.ResolvedArtifactResult
-import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.internal.artifacts.DefaultModuleIdentifier
+import org.gradle.api.internal.artifacts.repositories.resolver.MavenUniqueSnapshotComponentIdentifier
 import org.gradle.api.specs.Spec
 import java.io.File
+import java.nio.file.Files
 
 private const val LOCAL: String = "1.1.0-local-SNAPSHOT"
+
+private const val TIMESTAMPED: String = "1.1.0-local-20261206.123456-1"
+
+private const val DAVILS: String = "com.davils"
 
 class LocalOriginCheckTest : FunSpec({
 
     val workspace = tempdir()
 
-    fun module(version: String): ModuleComponentIdentifier {
-        val identifier = mockk<ModuleComponentIdentifier>()
-        every { identifier.group } returns "com.davils"
-        every { identifier.module } returns "victim"
-        every { identifier.version } returns version
-        every { identifier.displayName } returns "com.davils:victim:$version"
-        return identifier
-    }
-
-    fun componentOf(identifier: ComponentIdentifier): ResolvedComponentResult {
-        val component = mockk<ResolvedComponentResult>()
-        every { component.id } returns identifier
-        val moduleVersion = (identifier as? ModuleComponentIdentifier)?.let { module ->
-            val version = mockk<ModuleVersionIdentifier>()
-            every { version.version } returns module.version
-            every { version.toString() } returns module.displayName
-            version
-        }
-        every { component.moduleVersion } returns moduleVersion
-        return component
-    }
-
-    fun artifactOf(identifier: ComponentIdentifier, file: File): ResolvedArtifactResult {
-        val artifactIdentifier = mockk<ComponentArtifactIdentifier>()
-        every { artifactIdentifier.componentIdentifier } returns identifier
-        val artifact = mockk<ResolvedArtifactResult>()
-        every { artifact.id } returns artifactIdentifier
-        every { artifact.file } returns file
-        return artifact
-    }
+    fun module(version: String, group: String = DAVILS): ModuleComponentIdentifier = moduleOf(group, "victim", version)
 
     fun dependencies(
         components: List<ComponentIdentifier>,
-        artifacts: Map<ComponentIdentifier, List<File>> = emptyMap()
-    ): ResolvableDependencies {
-        val build = mockk<BuildIdentifier>()
-        every { build.buildPath } returns ":"
-        val rootIdentifier = mockk<ProjectComponentIdentifier>()
-        every { rootIdentifier.build } returns build
-        val root = componentOf(rootIdentifier)
-        val result = mockk<ResolutionResult>()
-        every { result.rootComponent } returns providerOf(root)
-        every { result.allComponents } returns components.map(::componentOf).toSet() + root
+        artifacts: Map<ComponentIdentifier, List<File>> = emptyMap(),
+        failed: Boolean = false
+    ): ResolvableDependencies = resolvedDependencies(components, artifacts, failed)
 
-        val collection = mockk<ArtifactCollection>()
-        val resolved = artifacts.flatMap { (identifier, files) -> files.map { file -> artifactOf(identifier, file) } }
-        every { collection.artifacts } returns resolved.toSet()
-        val view = mockk<ArtifactView>()
-        every { view.artifacts } returns collection
+    fun recorded(version: String = LOCAL, module: String = "victim"): LocalWorkspace = LocalWorkspace(
+        listOf(
+            LocalLibrary(
+                library = "victim",
+                group = DAVILS,
+                repository = File("/workspace/victim"),
+                version = version,
+                publishedAt = null,
+                kreateVersion = "5.7.0",
+                modules = listOf(LocalModule(DAVILS, module))
+            )
+        )
+    )
 
-        val dependencies = mockk<ResolvableDependencies>()
-        every { dependencies.resolutionResult } returns result
-        every { dependencies.path } returns ":classpath"
-        every { dependencies.artifactView(any()) } returns view
-        return dependencies
-    }
-
-    fun check(repository: File, ciVariable: String? = null): LocalOriginCheck =
-        LocalOriginCheck({ ciVariable }) { repository }
+    fun check(
+        repository: File,
+        ciVariable: String? = null,
+        state: LocalWorkspace = recorded()
+    ): LocalOriginCheck = LocalOriginCheck({ ciVariable }, { repository }, { state })
 
     fun installed(repository: File, version: String = LOCAL): File {
         val directory = File(repository, "com/davils/victim/$version")
@@ -126,7 +96,7 @@ class LocalOriginCheckTest : FunSpec({
         verify(exactly = 0) { dependencies.artifactView(any()) }
     }
 
-    test("passes a local version the local repository served") {
+    test("passes a local version the local repository served and Kreate recorded") {
         val repository = workspace.freshDirectory("m2")
         val local = module(LOCAL)
 
@@ -145,9 +115,30 @@ class LocalOriginCheckTest : FunSpec({
             check(repository).afterResolve(dependencies(listOf(local), mapOf(local to listOf(cached))))
         }
 
-        failure.message.orEmpty() shouldContain "the local repository did not serve"
+        failure.message.orEmpty() shouldContain "did not install into the local repository"
         failure.message.orEmpty() shouldContain "com.davils:victim:$LOCAL"
         failure.message.orEmpty() shouldContain ":classpath"
+    }
+
+    test("refuses a local version in the local repository that Kreate did not record") {
+        val repository = workspace.freshDirectory("m2")
+        val local = module(LOCAL)
+        val served = dependencies(listOf(local), mapOf(local to listOf(installed(repository))))
+
+        shouldThrow<GradleException> { check(repository, state = LocalWorkspace.EMPTY).afterResolve(served) }
+        val older = recorded(version = "1.0.0-local-SNAPSHOT")
+        shouldThrow<GradleException> { check(repository, state = older).afterResolve(served) }
+        shouldThrow<GradleException> { check(repository, state = recorded(module = "other")).afterResolve(served) }
+    }
+
+    test("finds a local version behind a symbolic link to the local repository") {
+        val target = workspace.freshDirectory("m2-target")
+        val link = File(workspace.freshDirectory("links"), "m2")
+        Files.createSymbolicLink(link.toPath(), target.toPath())
+        val local = module(LOCAL)
+        val served = dependencies(listOf(local), mapOf(local to listOf(installed(target).canonicalFile)))
+
+        shouldNotThrowAny { check(link).afterResolve(served) }
     }
 
     test("refuses a file that only names a path inside the local repository") {
@@ -162,16 +153,31 @@ class LocalOriginCheckTest : FunSpec({
         }
     }
 
-    test("refuses a timestamped local version another repository served") {
+    test("refuses a timestamped local version, even from the local repository") {
         val repository = workspace.freshDirectory("m2")
-        val local = module("1.1.0-local-20261206.123456-1")
-        val cached = installed(workspace.freshDirectory("cache"), "1.1.0-local-20261206.123456-1")
+        val local = module(TIMESTAMPED)
+        val served = installed(repository, TIMESTAMPED)
 
         val failure = shouldThrow<GradleException> {
-            check(repository).afterResolve(dependencies(listOf(local), mapOf(local to listOf(cached))))
+            check(repository, state = recorded(TIMESTAMPED)).afterResolve(
+                dependencies(listOf(local), mapOf(local to listOf(served)))
+            )
         }
 
-        failure.message.orEmpty() shouldContain "com.davils:victim:1.1.0-local-20261206.123456-1"
+        failure.message.orEmpty() shouldContain "com.davils:victim:$TIMESTAMPED"
+    }
+
+    test("refuses a local version Gradle resolved to a timestamped snapshot, even from the local repository") {
+        val repository = workspace.freshDirectory("m2")
+        val module = DefaultModuleIdentifier.newId(DAVILS, "victim")
+        val unique = MavenUniqueSnapshotComponentIdentifier(module, LOCAL, "20261206.123456-1")
+        val served = installed(repository)
+
+        val failure = shouldThrow<GradleException> {
+            check(repository).afterResolve(dependencies(listOf(unique), mapOf(unique to listOf(served))))
+        }
+
+        failure.message.orEmpty() shouldContain "com.davils:victim:$LOCAL:20261206.123456-1"
     }
 
     test("passes a local version without artifacts that the local repository holds") {
@@ -187,10 +193,38 @@ class LocalOriginCheckTest : FunSpec({
         }
     }
 
-    test("asks leniently for the artifacts of the local versions only") {
+    test("leaves local versions outside com.davils to dependency verification") {
+        val local = module(LOCAL, group = "org.example")
+        val nested = module(LOCAL, group = "com.davilsx")
+        val cached = installed(workspace.freshDirectory("cache"))
+        val dependencies = dependencies(listOf(local, nested), mapOf(local to listOf(cached)))
+
+        shouldNotThrowAny { check(workspace.freshDirectory("m2"), "CI").afterResolve(dependencies) }
+        verify(exactly = 0) { dependencies.artifactView(any()) }
+    }
+
+    test("checks the files a failed resolution still hands out") {
+        val repository = workspace.freshDirectory("m2")
+        val hidden = module(LOCAL)
+        val cached = installed(workspace.freshDirectory("cache"))
+
+        val failure = shouldThrow<GradleException> {
+            check(repository).afterResolve(dependencies(emptyList(), mapOf(hidden to listOf(cached)), failed = true))
+        }
+
+        failure.message.orEmpty() shouldContain "com.davils:victim:$LOCAL"
+    }
+
+    test("passes a failed resolution that hands out no local version") {
+        val dependencies = dependencies(emptyList(), failed = true)
+
+        shouldNotThrowAny { check(workspace.freshDirectory("m2")).afterResolve(dependencies) }
+        verify { dependencies.artifactView(any()) }
+    }
+
+    test("asks leniently for the artifacts of every local version of com.davils") {
         val local = module(LOCAL)
-        val released = module("1.0.0")
-        val dependencies = dependencies(listOf(local, released))
+        val dependencies = dependencies(listOf(local))
         val action = slot<Action<in ArtifactView.ViewConfiguration>>()
         every { dependencies.artifactView(capture(action)) } returns mockk(relaxed = true)
         val configuration = mockk<ArtifactView.ViewConfiguration>(relaxed = true)
@@ -201,7 +235,11 @@ class LocalOriginCheckTest : FunSpec({
         action.captured.execute(configuration)
 
         filter.captured.isSatisfiedBy(local) shouldBe true
-        filter.captured.isSatisfiedBy(released) shouldBe false
+        filter.captured.isSatisfiedBy(module(TIMESTAMPED)) shouldBe true
+        filter.captured.isSatisfiedBy(module(LOCAL, group = "com.davils.e2e")) shouldBe true
+        filter.captured.isSatisfiedBy(module("1.0.0")) shouldBe false
+        filter.captured.isSatisfiedBy(module(LOCAL, group = "org.example")) shouldBe false
+        filter.captured.isSatisfiedBy(mockk<ProjectComponentIdentifier>()) shouldBe false
         verify { configuration.lenient(true) }
     }
 
@@ -218,7 +256,25 @@ class LocalOriginCheckTest : FunSpec({
         failure.message.orEmpty() shouldContain "refuses to resolve a local build in CI"
     }
 
-    test("ignores the start of a resolution") {
-        shouldNotThrowAny { check(workspace.freshDirectory("m2")).beforeResolve(mockk()) }
+    test("refuses in CI a local version only a failed resolution hands out") {
+        val hidden = module(TIMESTAMPED)
+        val cached = installed(workspace.freshDirectory("cache"), TIMESTAMPED)
+
+        val failure = shouldThrow<GradleException> {
+            check(workspace.freshDirectory("m2"), "GITLAB_CI").afterResolve(
+                dependencies(emptyList(), mapOf(hidden to listOf(cached)), failed = true)
+            )
+        }
+
+        failure.message.orEmpty() shouldContain "GITLAB_CI"
+    }
+
+    test("fails closed when it cannot reach the repositories of a resolution") {
+        val dependencies = mockk<ResolvableDependencies>()
+        every { dependencies.path } returns ":classpath"
+
+        val failure = shouldThrow<GradleException> { check(workspace.freshDirectory("m2")).beforeResolve(dependencies) }
+
+        failure.message.orEmpty() shouldContain "cannot reach the repositories"
     }
 })

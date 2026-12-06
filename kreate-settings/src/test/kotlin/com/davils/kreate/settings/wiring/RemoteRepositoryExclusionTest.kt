@@ -34,7 +34,7 @@ import java.net.URI
 
 class RemoteRepositoryExclusionTest : FunSpec({
 
-    test("excludes every version ending in -local-SNAPSHOT from a repository") {
+    test("excludes every local version of com.davils from a repository") {
         val repository = mockk<ArtifactRepository>()
         val captured = slot<Action<in RepositoryContentDescriptor>>()
         every { repository.content(capture(captured)) } returns Unit
@@ -43,7 +43,10 @@ class RemoteRepositoryExclusionTest : FunSpec({
 
         val descriptor = mockk<RepositoryContentDescriptor>(relaxed = true)
         captured.captured.execute(descriptor)
-        verify { descriptor.excludeVersionByRegex(".*", ".*", ".*-local-SNAPSHOT") }
+        verify { descriptor.excludeVersionByRegex("^com[.]davils($|([.].*))", ".*", ".*-local-SNAPSHOT") }
+        verify {
+            descriptor.excludeVersionByRegex("^com[.]davils($|([.].*))", ".*", ".*-local-[0-9]{8}[.][0-9]{6}-[0-9]+")
+        }
     }
 
     test("leaves alone the exact repository Kreate declared") {

@@ -27,6 +27,7 @@ import org.gradle.api.Action
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 import org.gradle.api.artifacts.repositories.MavenRepositoryContentDescriptor
 import org.gradle.api.artifacts.repositories.RepositoryContentDescriptor
+import java.net.URI
 
 class LocalRepositoryDeclarationTest : FunSpec({
 
@@ -89,6 +90,19 @@ class LocalRepositoryDeclarationTest : FunSpec({
         declaration("com.example:core").execute(repository)
 
         LocalRepositoryRegistry.isDeclared(repository) shouldBe true
+    }
+
+    test("records the repository at the location it declared, not the one it had before") {
+        val repository = mockk<MavenArtifactRepository>(relaxed = true)
+        var location = URI("file:/before/")
+        every { repository.url } answers { location }
+        every { repository.setUrl(any<Any>()) } answers { location = URI(firstArg<String>()) }
+
+        declaration("com.example:core").execute(repository)
+
+        LocalRepositoryRegistry.isDeclared(repository) shouldBe true
+        location = URI("file:/before/")
+        LocalRepositoryRegistry.isDeclared(repository) shouldBe false
     }
 
     test("skips a coordinate whose group or name is empty") {

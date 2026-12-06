@@ -59,11 +59,10 @@ class ScriptPluginSafetyFunctionalTest : FunSpec({
         app.write("$name/build.gradle.kts", "tasks.register(\"z\")")
     }
 
-    fun KreateBuildFixture.refusesTheVictim(vararg tasks: String) {
+    fun KreateBuildFixture.refusesTheVictim(vararg tasks: String, missing: String = VICTIM_NOT_FOUND) {
         val result = buildAndFail(*tasks, "--dependency-verification=off")
 
-        result.output shouldContain NOT_SERVED_LOCALLY
-        result.output shouldContain "com.davils:victim:$VICTIM_VERSION"
+        result.output shouldContain missing
         result.output shouldNotContain VICTIM_MARKER
     }
 
@@ -82,7 +81,7 @@ class ScriptPluginSafetyFunctionalTest : FunSpec({
             app.write("build.gradle.kts", APPLY_EVIL_PLUGIN)
             app.write(EVIL_PLUGIN, victimScriptPlugin(victimRepository, "dynamic", "1.+"))
 
-            app.refusesTheVictim("help")
+            app.refusesTheVictim("help", missing = "Could not find any matches for com.davils:victim:1.+")
         }
 
         test("cannot load one in the settings script of the root build") {
@@ -194,13 +193,13 @@ class ScriptPluginSafetyFunctionalTest : FunSpec({
             app.write(EVIL_PLUGIN, victimScriptPlugin(victimRepository, "timestamped", version))
         }
 
-        test("is refused even with dependency verification switched off") {
+        test("is not asked of a remote, even with dependency verification switched off") {
             val app = rootBuild()
             timestamped(app, "1.1.0-local-20261206.123456-1")
 
             val result = app.buildAndFail("help", "--dependency-verification=off")
 
-            result.output shouldContain NOT_SERVED_LOCALLY
+            result.output shouldContain "Could not find com.davils:victim:1.1.0-local-20261206.123456-1"
             result.output shouldNotContain VICTIM_MARKER
         }
 

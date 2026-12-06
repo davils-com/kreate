@@ -79,66 +79,70 @@ internal fun KreateBuildFixture.admitLocalBuilds() {
     )
 }
 
+internal fun localProducerIn(workspace: File): KreateBuildFixture {
+    val fixture = KreateBuildFixture.createIn(workspace)
+    fixture.writeSettings("library")
+    fixture.writeBuild(
+        kreateBlock = """
+            project {
+                name = "library"
+                version { property = "library.version" }
+                publish {
+                    enabled = true
+                    repositories { gitlab { enabled = true } }
+                }
+            }
+            ${KreateBuildFixture.platformBlock}
+        """.trimIndent()
+    )
+    val build = fixture.file("build.gradle.kts")
+    build.writeText(build.readText().replace("group = \"com.example\"", "group = \"com.davils.fixture\""))
+    fixture.write("gradle.properties", "library.version=1.1.0")
+    fixture.writeKotlin("Library.kt", "class Library")
+    return fixture
+}
+
+internal fun fakeRemoteIn(workspace: File, version: String): File {
+    val remote = File(workspace, "fake-remote-${System.nanoTime()}")
+    val directory = File(remote, "$GROUP_PATH/$version")
+    directory.mkdirs()
+    File(directory, "library-$version.pom").writeText(
+        """
+        <project xmlns="http://maven.apache.org/POM/4.0.0">
+          <modelVersion>4.0.0</modelVersion>
+          <groupId>com.davils.fixture</groupId>
+          <artifactId>library</artifactId>
+          <version>$version</version>
+        </project>
+        """.trimIndent()
+    )
+    ZipOutputStream(File(directory, "library-$version.jar").outputStream()).use { jar ->
+        jar.putNextEntry(ZipEntry("served.txt"))
+        jar.write("served by the fake remote".toByteArray())
+        jar.closeEntry()
+    }
+    File(remote, "$GROUP_PATH/maven-metadata.xml").writeText(
+        """
+        <metadata>
+          <groupId>com.davils.fixture</groupId>
+          <artifactId>library</artifactId>
+          <versioning>
+            <latest>$version</latest>
+            <versions><version>$version</version></versions>
+          </versioning>
+        </metadata>
+        """.trimIndent()
+    )
+    return remote
+}
+
 class LocalSafetyFunctionalTest : FunSpec({
 
     val workspace = kreateWorkspace()
 
-    fun producer(): KreateBuildFixture {
-        val fixture = KreateBuildFixture.createIn(workspace)
-        fixture.writeSettings("library")
-        fixture.writeBuild(
-            kreateBlock = """
-                project {
-                    name = "library"
-                    version { property = "library.version" }
-                    publish {
-                        enabled = true
-                        repositories { gitlab { enabled = true } }
-                    }
-                }
-                ${KreateBuildFixture.platformBlock}
-            """.trimIndent()
-        )
-        val build = fixture.file("build.gradle.kts")
-        build.writeText(build.readText().replace("group = \"com.example\"", "group = \"com.davils.fixture\""))
-        fixture.write("gradle.properties", "library.version=1.1.0")
-        fixture.writeKotlin("Library.kt", "class Library")
-        return fixture
-    }
+    fun producer(): KreateBuildFixture = localProducerIn(workspace)
 
-    fun fakeRemote(version: String): File {
-        val remote = File(workspace, "fake-remote-${System.nanoTime()}")
-        val directory = File(remote, "$GROUP_PATH/$version")
-        directory.mkdirs()
-        File(directory, "library-$version.pom").writeText(
-            """
-            <project xmlns="http://maven.apache.org/POM/4.0.0">
-              <modelVersion>4.0.0</modelVersion>
-              <groupId>com.davils.fixture</groupId>
-              <artifactId>library</artifactId>
-              <version>$version</version>
-            </project>
-            """.trimIndent()
-        )
-        ZipOutputStream(File(directory, "library-$version.jar").outputStream()).use { jar ->
-            jar.putNextEntry(ZipEntry("served.txt"))
-            jar.write("served by the fake remote".toByteArray())
-            jar.closeEntry()
-        }
-        File(remote, "$GROUP_PATH/maven-metadata.xml").writeText(
-            """
-            <metadata>
-              <groupId>com.davils.fixture</groupId>
-              <artifactId>library</artifactId>
-              <versioning>
-                <latest>$version</latest>
-                <versions><version>$version</version></versions>
-              </versioning>
-            </metadata>
-            """.trimIndent()
-        )
-        return remote
-    }
+    fun fakeRemote(version: String): File = fakeRemoteIn(workspace, version)
 
     fun printTask(configuration: String): String =
         """

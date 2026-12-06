@@ -21,6 +21,7 @@ import io.mockk.mockk
 import io.mockk.slot
 import org.gradle.api.Action
 import org.gradle.api.Plugin
+import org.gradle.api.artifacts.ConfigurationContainer
 import org.gradle.api.artifacts.dsl.RepositoryHandler
 import org.gradle.api.artifacts.repositories.ArtifactRepository
 import org.gradle.api.artifacts.verification.DependencyVerificationMode
@@ -69,6 +70,8 @@ internal class FakeSettings(
     val buildscriptRepositories: RepositoryHandler = mockk(relaxed = true)
 
     val buildscriptExclusion = slot<Action<in ArtifactRepository>>()
+
+    val buildscriptConfigurations: ConfigurationContainer = mockk()
 
     val gradle: GradleInternal = mockk()
 
@@ -122,6 +125,8 @@ internal class FakeSettings(
         val buildscript = mockk<ScriptHandler>()
         every { buildscript.repositories } returns buildscriptRepositories
         every { buildscriptRepositories.configureEach(capture(buildscriptExclusion)) } returns Unit
+        every { buildscriptConfigurations.findByName(any()) } returns null
+        every { buildscript.configurations } returns buildscriptConfigurations
         every { settings.buildscript } returns buildscript
         every { settings.startParameter } returns startParameter
         every { settings.dependencyResolutionManagement } returns resolution

@@ -59,8 +59,11 @@ public class LocalVersionGuard(
         if (local.isEmpty()) return
 
         val coordinates = local.map { identifier -> escapedForMessage(identifier.toString()) }
-        throw GradleException(refusal(dependencies.path, coordinates.sorted()))
+        throw refusalOf(dependencies.path, coordinates.sorted())
     }
+
+    internal fun refusalOf(configuration: String, coordinates: List<String>): GradleException =
+        GradleException(refusal(configuration, coordinates))
 
     private fun isOfBuild(component: ResolvedComponentResult, build: String?): Boolean {
         val path = buildPathOf(component) ?: return false

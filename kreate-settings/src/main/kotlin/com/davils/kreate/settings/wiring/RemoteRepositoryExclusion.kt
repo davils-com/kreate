@@ -13,11 +13,11 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package com.davils.kreate.settings.wiring
 
 import com.davils.kreate.settings.local.LOCAL_VERSION_PATTERN
 import com.davils.kreate.settings.local.LocalRepositoryRegistry
+import com.davils.kreate.settings.local.TRUST_RULE_GROUP
 import org.gradle.api.Action
 import org.gradle.api.artifacts.repositories.ArtifactRepository
 import org.gradle.api.artifacts.repositories.RepositoryContentDescriptor
@@ -25,6 +25,13 @@ import org.gradle.api.initialization.Settings
 import java.io.Serializable
 
 private const val ANY: String = ".*"
+
+internal const val TIMESTAMPED_LOCAL_PATTERN: String = ".*-local-[0-9]{8}[.][0-9]{6}-[0-9]+"
+
+internal val LOCAL_VERSIONS_EXCLUDED: Action<RepositoryContentDescriptor> = Action {
+    excludeVersionByRegex(TRUST_RULE_GROUP, ANY, LOCAL_VERSION_PATTERN)
+    excludeVersionByRegex(TRUST_RULE_GROUP, ANY, TIMESTAMPED_LOCAL_PATTERN)
+}
 
 internal fun Settings.excludeLocalVersions() {
     val exclusion = RemoteRepositoryExclusion()
@@ -41,9 +48,5 @@ internal class RemoteRepositoryExclusion : Action<ArtifactRepository>, Serializa
 
     private companion object {
         private const val serialVersionUID: Long = 1L
-
-        private val LOCAL_VERSIONS_EXCLUDED: Action<RepositoryContentDescriptor> = Action {
-            excludeVersionByRegex(ANY, ANY, LOCAL_VERSION_PATTERN)
-        }
     }
 }

@@ -31,7 +31,10 @@ import java.util.function.Predicate
  * Every other repository, a `mavenLocal()` of the build included, excludes versions ending in
  * [LOCAL_VERSION_SUFFIX]. Only the exact objects recorded here are exempt, and only while they still
  * point at the location they had when Kreate declared them, so a repository that merely points at
- * the same directory is not: Gradle's repositories compare by identity. The record holds the
+ * the same directory is not: Gradle's repositories compare by identity. The settings plugin asks
+ * again right before every resolution, so a repository pointed elsewhere after Kreate declared it
+ * is excluded from then on, or fails the resolution when Gradle no longer allows its content to
+ * change. The record holds the
  * repositories weakly and is shared by both plugins, which see the same class when the settings
  * plugin is applied. A copy of Kreate loaded by another build of the composite asks the copy that
  * declared a repository, through that repository; a value merely set on the repository exempts
@@ -61,6 +64,9 @@ public object LocalRepositoryRegistry {
     /**
      * Returns whether Kreate declared this exact repository and it still points where it did.
      *
+     * The answer holds for the moment it is asked only, since a build can point the repository
+     * elsewhere at any time; the settings plugin therefore asks again before every resolution.
+     *
      * @param repository The repository.
      * @return `true` only for the very object Kreate declared, at its declared location.
      * @since 5.7.0
@@ -72,6 +78,11 @@ public object LocalRepositoryRegistry {
         val recognition = extras.properties[MARK] as? Predicate<*> ?: return false
         if (recognition.javaClass.name != Recognition::class.java.name) return false
         return PREDICATE_TEST.invoke(recognition, repository) == true
+    }
+
+    internal fun isRelocated(repository: Any): Boolean {
+        val isMarked = extrasOf(repository)?.has(MARK) == true
+        return isMarked && !isDeclared(repository)
     }
 
     private fun isRecorded(repository: Any): Boolean {

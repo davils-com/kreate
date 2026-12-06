@@ -18,6 +18,7 @@ package com.davils.kreate.local.wiring
 
 import com.davils.kreate.settings.local.LOCAL_VERSION_PATTERN
 import com.davils.kreate.settings.local.LocalRepositoryRegistry
+import com.davils.kreate.settings.local.TRUST_RULE_GROUP
 import org.gradle.api.Action
 import org.gradle.api.artifacts.repositories.ArtifactRepository
 import org.gradle.api.artifacts.repositories.RepositoryContentDescriptor
@@ -32,7 +33,7 @@ internal class ProjectRepositoryExclusion : Action<ArtifactRepository> {
 
     private companion object {
         private val LOCAL_VERSIONS_EXCLUDED: Action<RepositoryContentDescriptor> = Action {
-            excludeVersionByRegex(ANY, ANY, LOCAL_VERSION_PATTERN)
+            excludeVersionByRegex(TRUST_RULE_GROUP, ANY, LOCAL_VERSION_PATTERN)
         }
     }
 }

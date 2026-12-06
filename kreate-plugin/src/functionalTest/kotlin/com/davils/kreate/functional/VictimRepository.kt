@@ -25,7 +25,8 @@ internal const val VICTIM_VERSION: String = "1.1.0-local-SNAPSHOT"
 
 internal const val VICTIM_NOT_FOUND: String = "Could not find com.davils:victim:$VICTIM_VERSION"
 
-internal const val NOT_SERVED_LOCALLY: String = "Kreate refuses a local build that the local repository did not serve"
+internal const val NOT_SERVED_LOCALLY: String =
+    "Kreate refuses a local build that it did not install into the local repository"
 
 internal fun writeVictimRepository(repository: File): File {
     val module = File(repository, "com/davils/victim")
@@ -56,6 +57,29 @@ internal fun writeVictimRepository(repository: File): File {
     ZipOutputStream(File(directory, "victim-$VICTIM_VERSION.jar").outputStream()).use { jar ->
         jar.putNextEntry(ZipEntry("victim.txt"))
         jar.write("loaded from a remote that posed as a local build".toByteArray())
+        jar.closeEntry()
+    }
+    return repository
+}
+
+internal const val HARMLESS_MODULE: String = "com.example:harmless:1.0.0"
+
+internal fun writeHarmlessModule(repository: File): File {
+    val directory = File(repository, "com/example/harmless/1.0.0")
+    directory.mkdirs()
+    File(directory, "harmless-1.0.0.pom").writeText(
+        """
+        <project xmlns="http://maven.apache.org/POM/4.0.0">
+          <modelVersion>4.0.0</modelVersion>
+          <groupId>com.example</groupId>
+          <artifactId>harmless</artifactId>
+          <version>1.0.0</version>
+        </project>
+        """.trimIndent()
+    )
+    ZipOutputStream(File(directory, "harmless-1.0.0.jar").outputStream()).use { jar ->
+        jar.putNextEntry(ZipEntry("harmless.txt"))
+        jar.write("a release the build resolves before Kreate applies".toByteArray())
         jar.closeEntry()
     }
     return repository

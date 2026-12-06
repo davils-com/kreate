@@ -50,7 +50,7 @@ class ProjectRepositoryExclusionTest : FunSpec({
 
         val descriptor = mockk<RepositoryContentDescriptor>(relaxed = true)
         captured.captured.execute(descriptor)
-        verify { descriptor.excludeVersionByRegex(".*", ".*", ".*-local-SNAPSHOT") }
+        verify { descriptor.excludeVersionByRegex("^com[.]davils($|([.].*))", ".*", ".*-local-SNAPSHOT") }
     }
 
     test("excludes local versions from a remote Maven repository") {
