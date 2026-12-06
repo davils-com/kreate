@@ -55,11 +55,11 @@ class LenientResolutionSafetyFunctionalTest : FunSpec({
 
     context("a settings script whose repositories Gradle used before Kreate saw them") {
 
-        fun usedBeforeKreate(): String {
-            writeHarmlessModule(victimRepository)
+        fun usedBeforeKreate(repository: File = victimRepository): String {
+            writeHarmlessModule(repository)
             return """
                 |buildscript {
-                |    repositories { maven("${victimRepository.toURI()}") }
+                |    repositories { maven("${repository.toURI()}") }
                 |    dependencies { classpath("$HARMLESS_MODULE") }
                 |}
                 |""".trimMargin()
@@ -77,6 +77,19 @@ class LenientResolutionSafetyFunctionalTest : FunSpec({
                 result.output shouldContain "$VICTIM_MODULE:$VICTIM_VERSION"
                 result.output shouldNotContain VICTIM_MARKER
             }
+        }
+
+        test("is refused a local version a failed resolution hides, even when a view reselects its variant") {
+            val repository = writeHiddenVariantVictims(File(workspace, "hidden-variant-repository"))
+            val app = rootBuild(
+                PLUGIN_REPOSITORIES + usedBeforeKreate(repository) + settingsNamed("app") + "\n" + RESELECTING_SCRIPT
+            )
+
+            val result = app.buildAndFail("help", "--dependency-verification=off")
+
+            result.output shouldContain NOT_SERVED_LOCALLY
+            result.output shouldContain "$VICTIM_MODULE:$VICTIM_VERSION"
+            result.output shouldNotContain VICTIM_MARKER
         }
 
         test("is refused a timestamped local version, which Kreate never installs") {

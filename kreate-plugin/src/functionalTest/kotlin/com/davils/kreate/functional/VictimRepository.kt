@@ -93,3 +93,55 @@ internal fun victimScriptPlugin(repository: File, name: String, version: String 
     }
     println("$VICTIM_MARKER-$name " + (buildscript.classLoader.getResource("victim.txt") != null))
     """.trimIndent()
+
+internal const val HIDDEN_VARIANT_VERSION: String = "1.0.0-local-SNAPSHOT"
+
+internal fun writeHiddenVariantVictims(repository: File): File {
+    listOf(VICTIM_VERSION, HIDDEN_VARIANT_VERSION).forEach { version -> writeHiddenVariantVictim(repository, version) }
+    return repository
+}
+
+private fun writeHiddenVariantVictim(repository: File, version: String) {
+    val directory = File(repository, "com/davils/victim/$version")
+    directory.mkdirs()
+    File(directory, "victim-$version.pom").writeText(
+        """
+        <project xmlns="http://maven.apache.org/POM/4.0.0">
+          <!-- do_not_remove: published-with-gradle-metadata -->
+          <modelVersion>4.0.0</modelVersion>
+          <groupId>com.davils</groupId>
+          <artifactId>victim</artifactId>
+          <version>$version</version>
+        </project>
+        """.trimIndent()
+    )
+    File(directory, "victim-$version.module").writeText(
+        """
+        {
+          "formatVersion": "1.1",
+          "component": { "group": "com.davils", "module": "victim", "version": "$version" },
+          "variants": [
+            {
+              "name": "runtime",
+              "attributes": { "org.gradle.category": "library", "org.gradle.usage": "java-runtime" },
+              "files": []
+            },
+            {
+              "name": "hiddenSources",
+              "attributes": {
+                "org.gradle.category": "documentation",
+                "org.gradle.docstype": "sources",
+                "org.gradle.usage": "java-runtime"
+              },
+              "files": [ { "name": "victim-$version-hidden.jar", "url": "victim-$version-hidden.jar" } ]
+            }
+          ]
+        }
+        """.trimIndent()
+    )
+    ZipOutputStream(File(directory, "victim-$version-hidden.jar").outputStream()).use { jar ->
+        jar.putNextEntry(ZipEntry("victim.txt"))
+        jar.write("loaded from a variant a failed resolution hid".toByteArray())
+        jar.closeEntry()
+    }
+}

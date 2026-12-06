@@ -20,6 +20,7 @@ import org.gradle.api.GradleException
 import org.gradle.api.artifacts.ResolvableDependencies
 import org.gradle.api.artifacts.repositories.ArtifactRepository
 import org.gradle.api.internal.artifacts.ConfigurationResolver
+import org.gradle.api.internal.artifacts.configurations.ConfigurationInternal
 import java.lang.reflect.InaccessibleObjectException
 
 private const val CONFIGURATION_FIELD: String = "configuration"
@@ -32,9 +33,16 @@ internal fun repositoriesOf(dependencies: ResolvableDependencies): List<Artifact
     return repositories.map { repository -> repository ?: throw unreachableRepositoriesFailure(dependencies.path) }
 }
 
-private fun resolverOf(dependencies: ResolvableDependencies): ConfigurationResolver? = try {
+internal fun configurationOf(dependencies: ResolvableDependencies): ConfigurationInternal? =
+    reflected { fieldOf(dependencies, CONFIGURATION_FIELD) as? ConfigurationInternal }
+
+private fun resolverOf(dependencies: ResolvableDependencies): ConfigurationResolver? = reflected {
     val configuration = fieldOf(dependencies, CONFIGURATION_FIELD)
     configuration?.let { owner -> fieldOf(owner, RESOLVER_FIELD) } as? ConfigurationResolver
+}
+
+private fun <T : Any> reflected(read: () -> T?): T? = try {
+    read()
 } catch (ignored: InaccessibleObjectException) {
     null
 } catch (ignored: IllegalAccessException) {

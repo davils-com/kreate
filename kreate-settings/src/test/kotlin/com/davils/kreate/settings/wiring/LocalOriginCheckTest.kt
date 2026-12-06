@@ -25,6 +25,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -77,8 +78,9 @@ class LocalOriginCheckTest : FunSpec({
     fun check(
         repository: File,
         ciVariable: String? = null,
-        state: LocalWorkspace = recorded()
-    ): LocalOriginCheck = LocalOriginCheck({ ciVariable }, { repository }, { state })
+        state: LocalWorkspace = recorded(),
+        selected: List<ComponentIdentifier> = emptyList()
+    ): LocalOriginCheck = LocalOriginCheck({ ciVariable }, { repository }, { state }, { selected })
 
     fun installed(repository: File, version: String = LOCAL): File {
         val directory = File(repository, "com/davils/victim/$version")
@@ -213,6 +215,50 @@ class LocalOriginCheckTest : FunSpec({
         }
 
         failure.message.orEmpty() shouldContain "com.davils:victim:$LOCAL"
+    }
+
+    test("refuses a local version a failed resolution selected but hides, whatever its views hand out") {
+        val repository = workspace.freshDirectory("m2")
+        val hidden = module(LOCAL)
+        val released = module("1.0.0")
+        val dependencies = dependencies(emptyList(), failed = true)
+
+        val failure = shouldThrow<GradleException> {
+            check(repository, selected = listOf(released, hidden, mockk<ProjectComponentIdentifier>()))
+                .afterResolve(dependencies)
+        }
+
+        failure.message.orEmpty() shouldContain "com.davils:victim:$LOCAL"
+        failure.message.orEmpty() shouldNotContain "com.davils:victim:1.0.0"
+    }
+
+    test("passes a local version a failed resolution selected that Kreate installed and recorded") {
+        val repository = workspace.freshDirectory("m2")
+        installed(repository)
+        val dependencies = dependencies(emptyList(), failed = true)
+
+        shouldNotThrowAny { check(repository, selected = listOf(module(LOCAL))).afterResolve(dependencies) }
+    }
+
+    test("refuses in CI a local version a failed resolution selected but hides") {
+        val repository = workspace.freshDirectory("m2")
+        installed(repository)
+        val dependencies = dependencies(emptyList(), failed = true)
+
+        val failure = shouldThrow<GradleException> {
+            check(repository, "CI", selected = listOf(module(LOCAL))).afterResolve(dependencies)
+        }
+
+        failure.message.orEmpty() shouldContain "refuses to resolve a local build in CI"
+    }
+
+    test("reads the selected graph only of a resolution that failed") {
+        val repository = workspace.freshDirectory("m2")
+        val local = module(LOCAL)
+        val dependencies = dependencies(listOf(local), mapOf(local to listOf(installed(repository))))
+        val check = LocalOriginCheck({ null }, { repository }, { recorded() }, { error("read the selected graph") })
+
+        shouldNotThrowAny { check.afterResolve(dependencies) }
     }
 
     test("passes a failed resolution that hands out no local version") {

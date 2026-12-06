@@ -19,6 +19,31 @@ internal const val LENIENT_MARKER: String = "LENIENT-FILES"
 
 internal const val VICTIM_MODULE: String = "com.davils:victim"
 
+internal val RESELECTING_SCRIPT: String = """
+    |val services = (settings as org.gradle.api.internal.SettingsInternal).services
+    |val objects = services.get(org.gradle.api.model.ObjectFactory::class.java)
+    |val reselected = buildscript.configurations.detachedConfiguration(
+    |    buildscript.dependencies.create("$VICTIM_MODULE:$VICTIM_VERSION"),
+    |    buildscript.dependencies.create("$VICTIM_MODULE:$HIDDEN_VARIANT_VERSION")
+    |)
+    |reselected.attributes {
+    |    attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category::class.java, Category.LIBRARY))
+    |    attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage::class.java, Usage.JAVA_RUNTIME))
+    |}
+    |reselected.resolutionStrategy.failOnVersionConflict()
+    |val handedOut = reselected.incoming.artifactView {
+    |    lenient(true)
+    |    withVariantReselection()
+    |    attributes {
+    |        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category::class.java, Category.DOCUMENTATION))
+    |        attribute(DocsType.DOCS_TYPE_ATTRIBUTE, objects.named(DocsType::class.java, DocsType.SOURCES))
+    |        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage::class.java, Usage.JAVA_RUNTIME))
+    |    }
+    |}.files.files
+    |println("$LENIENT_MARKER " + handedOut.map { it.name })
+    |if (handedOut.isNotEmpty()) println("$VICTIM_MARKER-reselected true")
+    |""".trimMargin()
+
 internal enum class LenientResolution(val strategy: String, val dependencies: List<String>, val files: String) {
     CONFLICT(
         "failOnVersionConflict()",

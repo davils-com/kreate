@@ -75,7 +75,8 @@ private fun Settings.localOriginCheckOf(ciVariable: () -> String?): LocalOriginC
 internal class LocalOriginCheck(
     private val ciVariable: () -> String?,
     private val localRepository: () -> File,
-    private val workspace: () -> LocalWorkspace
+    private val workspace: () -> LocalWorkspace,
+    private val selectedComponents: (ResolvableDependencies) -> List<ComponentIdentifier> = ::selectedComponentsOf
 ) : DependencyResolutionListener {
     override fun beforeResolve(dependencies: ResolvableDependencies) {
         val repositories = repositoriesOf(dependencies)
@@ -89,8 +90,9 @@ internal class LocalOriginCheck(
         val failed = result.allDependencies.any { dependency -> dependency is UnresolvedDependencyResult }
         if (resolved.isEmpty() && !failed) return
 
+        val selected = selectedLocalOf(dependencies, failed)
         val files = artifactsOf(dependencies)
-        val local = (resolved + files.keys).distinct()
+        val local = (resolved + selected + files.keys).distinct()
         if (local.isEmpty()) return
 
         val coordinates = local.map { identifier -> escapedForMessage(identifier.displayName) }
@@ -104,6 +106,17 @@ internal class LocalOriginCheck(
 
         val refused = foreign.map { identifier -> escapedForMessage(identifier.displayName) }
         throw GradleException(refusal(dependencies.path, refused.sorted(), repository))
+    }
+
+    private fun selectedLocalOf(
+        dependencies: ResolvableDependencies,
+        failed: Boolean
+    ): List<ModuleComponentIdentifier> {
+        if (!failed) return emptyList()
+
+        val components = selectedComponents(dependencies)
+        val modules = components.mapNotNull { identifier -> identifier as? ModuleComponentIdentifier }
+        return modules.filter(::isGuardedLocal)
     }
 
     private fun artifactsOf(dependencies: ResolvableDependencies): Map<ModuleComponentIdentifier, List<File>> {
