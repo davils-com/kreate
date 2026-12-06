@@ -245,7 +245,7 @@ class LocalResolutionFunctionalTest : FunSpec({
                 result.output shouldContain "Kreate local mode is ON"
                 result.output shouldContain "library"
                 result.output shouldContain "1.1.0-local-SNAPSHOT"
-                result.output shouldContain "Dependency locking is off"
+                result.output shouldContain "A configuration that resolves one of them is not locked"
             }
 
             test("stays quiet when nothing is published") {

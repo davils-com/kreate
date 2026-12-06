@@ -16,7 +16,6 @@
 package com.davils.kreate.functional
 
 import io.kotest.core.spec.style.FunSpec
-import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import java.io.File
@@ -242,16 +241,16 @@ class LocalVerificationFunctionalTest : FunSpec({
 
     context("writing verification metadata") {
 
-        test("is refused while local mode is on, and leaves the committed file alone") {
+        test("is refused once a resolution reaches a local build, which never enters the committed file") {
             val app = consumer(published())
             val metadata = app.file("gradle/verification-metadata.xml")
-            val committed = metadata.readText()
 
             val result = app.buildAndFail("printResolved", "--write-verification-metadata", "sha256")
 
             result.output shouldContain "Refusing --write-verification-metadata"
             result.output shouldContain "$LIBRARY:1.1.0-local-SNAPSHOT"
-            metadata.readText() shouldBe committed
+            metadata.readText() shouldContain TRUST_RULE
+            metadata.readText() shouldNotContain "<component "
         }
     }
 

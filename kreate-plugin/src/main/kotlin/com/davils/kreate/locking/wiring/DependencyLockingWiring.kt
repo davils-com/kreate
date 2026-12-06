@@ -17,34 +17,24 @@
 package com.davils.kreate.locking.wiring
 
 import com.davils.kreate.KreateExtension
-import com.davils.kreate.local.LocalWorkflowTaskNames
 import com.davils.kreate.locking.DependencyLockingTaskNames
-import com.davils.kreate.settings.local.LocalMode
-import com.davils.kreate.settings.local.gatherLocalModeInputs
-import com.davils.kreate.settings.local.isActive
-import com.davils.kreate.settings.local.resolveLocalMode
-import com.davils.kreate.settings.local.workspace
 import com.davils.kreate.task.KreateTaskGroup
 import com.davils.kreate.testing.suite.enabledSuites
 import com.davils.kreate.testing.suite.lowerCamelCaseName
 import org.gradle.api.GradleException
 import org.gradle.api.Project
+import org.gradle.api.artifacts.Configuration
+import org.gradle.api.artifacts.component.ModuleComponentSelector
 import org.gradle.api.artifacts.dsl.LockMode
+import org.gradle.api.artifacts.result.UnresolvedDependencyResult
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 private const val COMPILE_CLASSPATH_SUFFIX = "CompileClasspath"
 private const val RUNTIME_CLASSPATH_SUFFIX = "RuntimeClasspath"
-private const val SUBSTITUTION_SEPARATOR = "\n        "
 
 internal fun Project.initializeDependencyLocking(extension: KreateExtension) {
     val lockingExtension = extension.project.dependencyLocking
     if (!lockingExtension.enabled.get()) return
-
-    val localMode = localModeOf(extension)
-    if (localMode.isActive) {
-        deactivateLockingForLocalMode(localMode)
-        return
-    }
 
     if (lockingExtension.strict.get()) {
         dependencyLocking.lockMode.set(LockMode.STRICT)
@@ -73,50 +63,6 @@ private fun Project.lockClasspaths(lockedClasspaths: Set<String>) {
     }
     registerResolveAndLockAll { configurationName -> configurationName in lockedClasspaths }
 }
-
-private fun Project.localModeOf(extension: KreateExtension): LocalMode = resolveLocalMode(
-    gatherLocalModeInputs(
-        providers,
-        gradle.gradleUserHomeDir,
-        extension.local.ciEnvironmentVariables.get()
-    )
-)
-
-private fun Project.deactivateLockingForLocalMode(localMode: LocalMode) {
-    if (gradle.startParameter.isWriteDependencyLocks) {
-        throw GradleException(localLockWriteRefusal(localSubstitutionsOf(localMode)))
-    }
-
-    dependencyLocking.unlockAllConfigurations()
-    logger.lifecycle(
-        "Kreate local mode: dependency locking is off for '$path'. No lock file is read or written."
-    )
-}
-
-private fun localSubstitutionsOf(localMode: LocalMode): List<Map.Entry<String, String>> {
-    val substitutions = localMode.workspace.substitutions
-    return substitutions.entries.sortedBy { it.key }
-}
-
-private fun localLockWriteRefusal(substituted: List<Map.Entry<String, String>>): String =
-    """
-        Refusing to write lock files while resolving from the local Maven repository.
-
-        These versions would have been recorded into a committed lock file:
-
-        ${substituted.joinToString(SUBSTITUTION_SEPARATOR) { "${it.key}:${it.value}" }}
-
-        They exist on this machine only, so the lock file would break every pipeline and
-        every other checkout.
-
-        Clear the local publications first:
-
-            ./gradlew ${LocalWorkflowTaskNames.CLEAN}
-
-        or write the locks with local mode off:
-
-            ./gradlew ${DependencyLockingTaskNames.RESOLVE_AND_LOCK_ALL} --write-locks -Pkreate.local=false
-    """.trimIndent()
 
 private fun Project.multiplatformClasspaths(): Set<String> {
     val multiplatform = extensions.findByType(KotlinMultiplatformExtension::class.java) ?: return emptySet()
@@ -166,10 +112,21 @@ private fun Project.registerResolveAndLockAll(isLocked: (String) -> Boolean) {
                 configuration.isCanBeResolved && isLocked(configuration.name)
             }
 
-            locked.forEach { configuration -> configuration.incoming.resolutionResult.root }
+            locked.forEach(::requireResolved)
             logger.lifecycle(
                 "Resolved ${locked.size} locked configuration(s): ${locked.joinToString { it.name }}"
             )
         }
     }
+}
+
+private fun requireResolved(configuration: Configuration) {
+    val dependencies = configuration.incoming.resolutionResult.allDependencies
+    val failed = dependencies.filterIsInstance<UnresolvedDependencyResult>()
+    val unresolved = failed.firstOrNull { result -> result.requested is ModuleComponentSelector } ?: return
+
+    throw GradleException(
+        "Could not resolve a module of ${configuration.name}, so --write-locks records nothing for it.",
+        unresolved.failure
+    )
 }
