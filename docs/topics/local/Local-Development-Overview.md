@@ -51,7 +51,7 @@ itself:
 ```
 Kreate local mode is ON — 1 library resolved from /home/dev/.m2/repository:
     core            3.0.0-local-SNAPSHOT 4 min ago      4 module(s)  /workspace/libraries/core
-  Dependency locking is off. No lock file is read or written.
+  A configuration that resolves one of them is not locked; every other one is.
   Switch off with -Pkreate.local=false; clear with ./gradlew kreateLocalClean.
 ```
 
@@ -73,7 +73,7 @@ Kreate local mode is ON — 1 library resolved from /home/dev/.m2/repository:
 - **Never published onward.** A build resolving local artefacts refuses to push its output to a
   shared registry, and a `-local-SNAPSHOT` version is never uploaded anywhere.
 - **Never written to a lock file or verification metadata.** `--write-locks` and
-  `--write-verification-metadata` in local mode are refused outright.
+  `--write-verification-metadata` are refused outright once a resolution reaches a local build.
 
 See [](Local-Development-Safety.md) for each of those in full.
 

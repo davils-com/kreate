@@ -16,8 +16,10 @@
 package com.davils.kreate.governance.policy
 
 import com.davils.kreate.assurance.finding.Finding
+import com.davils.kreate.assurance.policy.REPORT_ONLY_ATTRIBUTE
 import com.davils.kreate.assurance.rule.ruleFinding
 import com.davils.kreate.dependency.ModuleCoordinate
+import com.davils.kreate.settings.local.isLocalVersion
 
 private const val TEST_MARKER: String = "test"
 
@@ -31,7 +33,7 @@ internal class ModulePolicy(private val settings: PolicySettings) {
         val denied = deniedOf(modules)
         val listed = notAllowedOf(direct)
         val versions = versionsOf(direct)
-        return denied + listed + versions + testLibrariesOf(declared) + overridesOf(forced)
+        return denied + listed + versions + testLibrariesOf(declared) + overridesOf(forced) + localBuildsOf(modules)
     }
 
     fun deniedOf(modules: List<ModuleCoordinate>): List<Finding> = modules.mapNotNull { module ->
@@ -69,6 +71,14 @@ internal class ModulePolicy(private val settings: PolicySettings) {
 
     private fun overridesOf(forced: List<ModuleCoordinate>): List<Finding> = forced.distinct().map { module ->
         ruleFinding("DEPENDENCY_OVERRIDE", module, "${module.module} is forced to ${module.version}")
+    }
+
+    private fun localBuildsOf(modules: List<ModuleCoordinate>): List<Finding> {
+        val local = modules.distinct().filter { module -> isLocalVersion(module.version) }
+        return local.map { module ->
+            val title = "${module.module} is resolved from a local build, ${module.version}"
+            ruleFinding("LOCAL_BUILD", module, title, mapOf(REPORT_ONLY_ATTRIBUTE to true.toString()))
+        }
     }
 
     private fun versionFinding(rule: String, dependency: DeclaredDependency): Finding {

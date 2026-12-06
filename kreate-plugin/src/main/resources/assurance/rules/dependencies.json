@@ -65,6 +65,13 @@
       "explanation": "force overrides every other request and outlives the reason it was added. Accept it with an ignore rule that names the reason and expires."
     },
     {
+      "id": "LOCAL_BUILD",
+      "severity": "LOW",
+      "category": "version",
+      "summary": "A module is resolved from a local build",
+      "explanation": "Kreate local mode resolves this module from a build kreateLocalPublish installed on this machine, in place of the version the build requests. It is reported and never blocks; a CI build refuses it."
+    },
+    {
       "id": "LOCKING_DISABLED",
       "severity": "MEDIUM",
       "category": "hardening",

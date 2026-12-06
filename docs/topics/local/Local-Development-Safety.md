@@ -87,32 +87,35 @@ a shared repository that served it would hand one machine's working copy to ever
 Only remote targets are blocked. `publishToMavenLocal` — the publication local mode exists to
 produce — is a different task type and is unaffected.
 
-## Lock files are neither read nor written
+## Lock files never record a local build
 
 This is the rail worth the most. A lock file pinning `3.0.0-local-SNAPSHOT` looks entirely plausible in
 review, passes on the machine that wrote it, and breaks every pipeline and every colleague.
 
+`--write-locks` is refused as soon as a resolution reaches a local build, and the message names the
+modules it reached. The resolution fails, so Gradle records nothing for it. A build that resolves
+no local build writes its locks as usual, local mode or not.
+
 ```
-Refusing to write lock files while resolving from the local Maven repository.
+Refusing --write-locks while resolving from the local Maven repository.
 
 These versions would have been recorded into a committed lock file:
 
-com.example:core:3.0.0-local-SNAPSHOT
-com.example:core-jvm:3.0.0-local-SNAPSHOT
+    com.example:core:3.0.0-local-SNAPSHOT
 
-They exist on this machine only, so the lock file would break every pipeline and every
-other checkout.
+They exist on this machine only, so the committed file would break every pipeline and
+every other checkout.
 ```
 
-Locking is also deactivated while local mode is on — a lock file records released versions and
-cannot contain a machine-local snapshot, so enforcing it against one would be enforcing a
-constraint that can never be satisfied.
+Locking is also deactivated for a configuration that resolves a local build — a lock file records
+released versions and cannot contain a machine-local snapshot, so enforcing it against one would
+be enforcing a constraint that can never be satisfied. Every other configuration stays locked.
 
 ## Verification metadata is never written
 
-`--write-verification-metadata` is refused while local mode is on, by the settings plugin and by
-the project plugin, for the same reason as `--write-locks`: the checksums of a local build would be
-committed, and break every other checkout.
+`--write-verification-metadata` is refused as soon as a resolution reaches a local build, for the
+same reason as `--write-locks`: the checksums of a local build would be committed, and break every
+other checkout. A build that resolves no local build writes its metadata as usual.
 
 ```bash
 ./gradlew kreateLocalClean
@@ -270,6 +273,10 @@ The settings plugin inspects every dependency graph its build resolves once the 
 Every local version of `com.davils` in it has to be one `kreateLocalPublish` installed: %product%'s
 local state has to record its module at that version, each of its artifacts has to lie in the local
 Maven repository, and a component without artifacts, such as a platform, has to be installed there.
+Gradle hands out some artifacts from a copy in its own cache under the name the Gradle module
+metadata gives them, such as the metadata variant of a multiplatform library. Such a copy counts
+only when its SHA-256 equals that of a file of the same module and version in the local Maven
+repository; content found nowhere there is refused.
 The local Maven repository is shared with Maven itself, which may download a version ending in
 `-local-SNAPSHOT` into it; the record is what tells such a download from a local build. A timestamped
 version is refused wherever it came from, since `kreateLocalPublish` never installs one. In CI the

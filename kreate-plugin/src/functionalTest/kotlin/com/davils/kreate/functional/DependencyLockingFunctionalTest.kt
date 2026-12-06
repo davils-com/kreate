@@ -106,6 +106,20 @@ class DependencyLockingFunctionalTest : FunSpec({
             result.output shouldContain "commons-lang3"
         }
 
+        test("fails on a locked classpath it cannot resolve instead of leaving it out of the lock file") {
+            val fixture = newFixture()
+            fixture.writeLockedBuild()
+            val script = fixture.file("build.gradle.kts")
+            val released = "org.apache.commons:commons-lang3:3.14.0"
+            script.writeText(script.readText().replace(released, "org.example.kreate:missing:1.0"))
+
+            val result = fixture.buildAndFail("kreateResolveAndLockAll", "--write-locks")
+
+            val refusal = "Could not resolve a module of compileClasspath, so --write-locks records nothing"
+            result.output shouldContain refusal
+            result.output shouldContain "org.example.kreate:missing:1.0"
+        }
+
         test("refuses to run without --write-locks and says what to type instead") {
             val fixture = newFixture()
             fixture.writeLockedBuild()

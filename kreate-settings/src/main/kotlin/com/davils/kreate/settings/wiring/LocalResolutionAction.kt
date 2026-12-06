@@ -25,33 +25,56 @@ import java.util.concurrent.TimeUnit
 
 private const val LOCAL_SNAPSHOT_CACHE_SECONDS: Int = 0
 
+private const val DEFAULT_LOCK_FILE: String = "gradle.lockfile"
+
 internal class LocalResolutionAction(
     private val substitutions: HashMap<String, String>,
     private val repositoryName: String,
     private val repositoryUri: String,
     private val repositoryPath: String,
-    private val declaresProjectRepository: Boolean
+    private val declaresProjectRepository: Boolean,
+    private val stateWrite: LocalStateWrite? = null
 ) : IsolatedAction<Project> {
     override fun execute(target: Project) {
         if (declaresProjectRepository) {
             val coordinates = substitutions.keys.sorted()
             target.repositories.maven(LocalRepositoryDeclaration(repositoryName, repositoryUri, coordinates))
         }
-        target.configurations.configureEach(resolutionAction())
+        target.configurations.configureEach(resolutionAction(lockFileOf(target)))
     }
 
-    private fun resolutionAction(): Action<Configuration> {
-        val forced = substitutions.map { (coordinate, version) -> "$coordinate:$version" }
+    private fun resolutionAction(lockFile: () -> String?): Action<Configuration> {
         val reachability = LocalReachabilityCheck(substitutions, repositoryPath)
+        val substitution = LocalSubstitution(substitutions, stateWrite)
+        val modules = substitutions.keys.toSet()
 
         val strategy = Action<ResolutionStrategy> {
-            force(*forced.toTypedArray())
+            eachDependency(substitution)
             cacheChangingModulesFor(LOCAL_SNAPSHOT_CACHE_SECONDS, TimeUnit.SECONDS)
         }
 
         return Action {
             resolutionStrategy(strategy)
-            incoming.afterResolve(reachability)
+            guardLocking(this, modules, lockFile, reachability)
         }
+    }
+
+    private fun guardLocking(
+        configuration: Configuration,
+        modules: Set<String>,
+        lockFile: () -> String?,
+        reachability: LocalReachabilityCheck
+    ) {
+        if (stateWrite != null) return
+
+        configuration.incoming.beforeResolve(LocalLockRelease(configuration, modules, lockFile))
+        configuration.incoming.afterResolve(reachability)
+    }
+
+    private fun lockFileOf(target: Project): () -> String? {
+        val providers = target.providers
+        val fallback = target.layout.projectDirectory.file(DEFAULT_LOCK_FILE)
+        val lockFile = target.dependencyLocking.lockFile.orElse(fallback)
+        return { providers.fileContents(lockFile).asText.orNull }
     }
 }

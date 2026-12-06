@@ -295,6 +295,7 @@ A module is named as `group:artifact`, as `group:*`, or as a group with its subg
 | `VERIFICATION_DISABLED` | Medium | No `gradle/verification-metadata.xml`, or verification is lenient or off |
 | `WRAPPER_UNVERIFIED` | Medium | The wrapper names no `distributionSha256Sum` |
 | `LENIENT_LOCKING` | Low | Locking does not run in `LockMode.STRICT` |
+| `LOCAL_BUILD` | Low | Local mode resolves a module from a build `kreateLocalPublish` installed; a notice that never blocks |
 
 A forced module stays reported until an ignore rule accepts it, with a reason and an expiry. Gradle
 does not show the repositories of `settings.gradle.kts` to a project, so only the repositories of the

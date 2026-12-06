@@ -62,6 +62,16 @@ class VerdictRulesTest : FunSpec({
             VerdictRules(Severity.HIGH).decide(complete, outcome(listOf(advisory))).status shouldBe GateStatus.FINDINGS
         }
 
+        test("never blocks on a finding that is only reported, whatever its severity") {
+            val attributes = mapOf(REPORT_ONLY_ATTRIBUTE to "true")
+            val reported = finding(severity = Severity.CRITICAL).copy(attributes = attributes)
+
+            val verdict = VerdictRules(Severity.LOW).decide(complete, outcome(listOf(reported)))
+
+            verdict.status shouldBe GateStatus.PASSED
+            verdict.blockingFindings shouldBe 0
+        }
+
         test("hides findings when only reporting") {
             val high = outcome(listOf(finding()))
 

@@ -15,6 +15,7 @@
  */
 package com.davils.kreate.governance.policy
 
+import com.davils.kreate.assurance.policy.REPORT_ONLY_ATTRIBUTE
 import com.davils.kreate.dependency.ModuleCoordinate
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -111,6 +112,30 @@ class ModulePolicyTest : FunSpec({
             val forced = listOf(ModuleCoordinate("org.example", "lib", "1.0"))
 
             rulesOf(forced = forced) shouldBe listOf("DEPENDENCY_OVERRIDE")
+        }
+    }
+
+    context("modules resolved from a local build") {
+        val local = ModuleCoordinate("com.example", "used", "1.1.0-local-SNAPSHOT")
+
+        test("are reported once, as a notice that never blocks") {
+            val findings = ModulePolicy(PolicySettings()).findingsOf(listOf(local, local), emptyList(), emptyList())
+
+            val finding = findings.single()
+            finding.ruleId shouldBe "LOCAL_BUILD"
+            finding.title shouldBe "com.example:used is resolved from a local build, 1.1.0-local-SNAPSHOT"
+            finding.attributes[REPORT_ONLY_ATTRIBUTE] shouldBe "true"
+        }
+
+        test("are no override, unlike a module the build forces") {
+            rulesOf(modules = listOf(local)) shouldBe listOf("LOCAL_BUILD")
+        }
+
+        test("leave a released or snapshot version alone") {
+            val released = ModuleCoordinate("com.example", "unused", "1.1.0")
+            val snapshot = ModuleCoordinate("com.example", "other", "1.2.0-SNAPSHOT")
+
+            rulesOf(modules = listOf(released, snapshot)).shouldBeEmpty()
         }
     }
 })

@@ -156,7 +156,8 @@ internal class LocalOriginCheck(
 
     private fun isServedFrom(repository: File, module: LocalModule, version: String, files: List<File>?): Boolean {
         if (files.isNullOrEmpty()) return moduleDirectory(repository, module, version).isDirectory
-        return files.all { file -> canonicalOf(file).startsWith(repository) }
+        val directory = moduleDirectory(repository, module, version)
+        return files.all { file -> canonicalOf(file).startsWith(repository) || hasCopyIn(directory, file) }
     }
 
     private fun refusal(configuration: String, coordinates: List<String>, repository: File): String =

@@ -13,18 +13,9 @@
  * See the License for the specific language governing permissions and
  * limitations under the License.
  */
-
 package com.davils.kreate.settings.wiring
 
-import org.gradle.api.Action
-import org.gradle.api.IsolatedAction
-import org.gradle.api.Project
-import org.gradle.api.artifacts.Configuration
-
-internal class DeactivateLockingAction : IsolatedAction<Project> {
-    override fun execute(target: Project) {
-        target.configurations.configureEach(
-            Action<Configuration> { resolutionStrategy.deactivateDependencyLocking() }
-        )
-    }
+internal enum class LocalStateWrite(val option: String, val record: String) {
+    LOCKS("--write-locks", "a committed lock file"),
+    VERIFICATION_METADATA("--write-verification-metadata", "the committed gradle/verification-metadata.xml")
 }
