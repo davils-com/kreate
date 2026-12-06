@@ -56,4 +56,11 @@ public object LocalTaskNames {
      * @since 3.4.0
      */
     public const val CLEAN: String = "kreateLocalClean"
+
+    /**
+     * Checks that the dependency verification metadata admits local builds and nothing broader.
+     *
+     * @since 5.7.0
+     */
+    public const val TRUST_CHECK: String = "kreateLocalTrustCheck"
 }

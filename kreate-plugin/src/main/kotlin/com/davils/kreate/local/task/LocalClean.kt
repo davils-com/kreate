@@ -17,7 +17,8 @@
 package com.davils.kreate.local.task
 
 import com.davils.kreate.local.LocalWorkflowTaskNames
-import com.davils.kreate.settings.local.LocalWorkspace
+import com.davils.kreate.settings.local.LocalLibrary
+import com.davils.kreate.settings.local.groupDirectory
 import com.davils.kreate.settings.local.moduleDirectory
 import com.davils.kreate.settings.local.readLocalWorkspace
 import com.davils.kreate.settings.local.snapshotDirectories
@@ -60,28 +61,29 @@ internal abstract class LocalClean : KreateTask(
         val repository = mavenLocal.get().asFile
         val workspace = readLocalWorkspace(state)
 
-        if (workspace.isEmpty) {
+        if (!workspace.hasRecords) {
             logger.lifecycle("Nothing is published locally. Nothing to clean.")
             return
         }
 
-        val recorded = deleteRecordedArtifacts(workspace, repository)
-        val swept = sweepSnapshotsIfRequested(workspace, repository)
+        val records = workspace.libraries + workspace.stale
+        val recorded = deleteRecordedArtifacts(records, repository)
+        val swept = sweepSnapshotsIfRequested(records, repository)
         val distinctRemoved = (recorded + swept).distinct()
 
         distinctRemoved.sorted().forEach { path -> logger.lifecycle("  removed $path") }
-        deleteRecords(state, workspace)
+        deleteRecords(state, records)
 
         logger.lifecycle("")
         logger.lifecycle(
             "Removed ${distinctRemoved.size} ${directoryNoun(distinctRemoved.size)} " +
-                "and ${workspace.libraries.size} record(s). Builds resolve released versions again."
+                "and ${records.size} record(s). Builds resolve released versions again."
         )
     }
 
-    private fun sweepSnapshotsIfRequested(workspace: LocalWorkspace, repository: File): List<String> {
+    private fun sweepSnapshotsIfRequested(records: List<LocalLibrary>, repository: File): List<String> {
         if (!sweepAll.get()) return emptyList()
-        return sweepSnapshots(workspace, repository)
+        return sweepSnapshots(records, repository)
     }
 
     private fun directoryNoun(count: Int): String {
@@ -89,17 +91,19 @@ internal abstract class LocalClean : KreateTask(
         return "directories"
     }
 
-    private fun deleteRecordedArtifacts(workspace: LocalWorkspace, repository: File): List<String> =
-        workspace.libraries.flatMap { library ->
+    private fun deleteRecordedArtifacts(records: List<LocalLibrary>, repository: File): List<String> =
+        records.flatMap { library ->
             val directories = library.modules.map { module -> moduleDirectory(repository, module, library.version) }
             deleteExisting(directories, repository)
         }
 
-    private fun sweepSnapshots(workspace: LocalWorkspace, repository: File): List<String> {
-        val groups = workspace.libraries
+    private fun sweepSnapshots(records: List<LocalLibrary>, repository: File): List<String> {
+        val groups = records
             .flatMap { library -> library.modules.map { module -> module.group } }
             .distinct()
-        val directories = groups.flatMap { group -> snapshotDirectories(repository, group) }
+        val root = repository.canonicalFile
+        val sweepable = groups.filter { group -> isInside(groupDirectory(repository, group), root) }
+        val directories = sweepable.flatMap { group -> snapshotDirectories(repository, group) }
 
         return deleteExisting(directories, repository)
     }
@@ -133,15 +137,15 @@ internal abstract class LocalClean : KreateTask(
     }
 
     private fun isPrunable(directory: File, stop: File): Boolean {
-        val isInsideRepository = directory != stop && directory.startsWith(stop)
+        val isInsideRepository = isInside(directory, stop.canonicalFile)
         if (!isInsideRepository) return false
 
         val remaining = directory.listFiles().orEmpty()
         return remaining.all { it.isFile && it.name.startsWith(METADATA_PREFIX) }
     }
 
-    private fun deleteRecords(directory: File, workspace: LocalWorkspace) {
-        workspace.libraries.forEach { library ->
+    private fun deleteRecords(directory: File, records: List<LocalLibrary>) {
+        records.forEach { library ->
             val stateFile = stateFileOf(directory, library.group, library.library)
             stateFile.delete()
         }

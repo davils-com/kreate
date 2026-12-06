@@ -181,7 +181,7 @@ class GradleCompatibilityFunctionalTest : FunSpec({
 
                 val result = consumer.build("printResolved")
 
-                result.output shouldContain "RESOLVED com.example:library:1.0.0-SNAPSHOT"
+                result.output shouldContain "RESOLVED com.example:library:1.0.0-local-SNAPSHOT"
             }
         }
     }

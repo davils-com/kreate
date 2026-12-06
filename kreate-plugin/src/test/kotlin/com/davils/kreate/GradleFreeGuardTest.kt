@@ -76,6 +76,8 @@ private val GRADLE_FREE_PACKAGES: List<String> = listOf(
     "assurance/config",
     "dependency/graph",
     "workspace/model",
+    "local/verification",
+    "local/setup",
     "workspace/policy",
     "workspace/affected",
     "githook/hook",

@@ -31,7 +31,7 @@ class LocalModeInputsTest : FunSpec({
                 library = "core",
                 group = "com.example",
                 repository = File("/workspace/core"),
-                version = "1.0.0-SNAPSHOT",
+                version = "1.0.0-local-SNAPSHOT",
                 publishedAt = null,
                 kreateVersion = "3.2.0",
                 modules = listOf(LocalModule(group = "com.example", name = "core"))
@@ -99,11 +99,11 @@ class LocalModeInputsTest : FunSpec({
 
         context("continuous integration") {
 
-            test("names the first configured variable that is set") {
+            test("names the first variable that is set, the defaults first") {
                 val home = workspace.freshDirectory()
-                val providers = fakeProviders(environment = mapOf("GITLAB_CI" to "true", "CI" to "true"))
+                val providers = fakeProviders(environment = mapOf("GITLAB_CI" to "true", "BUILDKITE" to "true"))
 
-                val inputs = gatherLocalModeInputs(providers, home, listOf("GITLAB_CI", "CI"))
+                val inputs = gatherLocalModeInputs(providers, home, listOf("BUILDKITE"))
 
                 inputs.continuousIntegration shouldBe true
                 inputs.ciVariable shouldBe "GITLAB_CI"
@@ -116,11 +116,44 @@ class LocalModeInputsTest : FunSpec({
                 gatherLocalModeInputs(providers, home, listOf("CI")).continuousIntegration shouldBe false
             }
 
-            test("only looks at the configured variables") {
-                val home = workspace.freshDirectory()
-                val providers = fakeProviders(environment = mapOf("CI" to "true"))
+            test("ignores a variable that is set to false or 0, in any case") {
+                listOf("false", "FALSE", " False ", "0").forEach { value ->
+                    val home = workspace.freshDirectory()
+                    val providers = fakeProviders(environment = mapOf("CI" to value))
 
-                gatherLocalModeInputs(providers, home, listOf("BUILDKITE")).ciVariable shouldBe null
+                    gatherLocalModeInputs(providers, home, listOf("CI")).continuousIntegration shouldBe false
+                }
+            }
+
+            test("counts any other value as CI") {
+                isContinuousIntegrationValue("1") shouldBe true
+                isContinuousIntegrationValue("yes") shouldBe true
+                isContinuousIntegrationValue(null) shouldBe false
+            }
+
+            test("keeps the defaults when the list is empty") {
+                val home = workspace.freshDirectory()
+                val providers = fakeProviders(environment = mapOf("TF_BUILD" to "True"))
+
+                gatherLocalModeInputs(providers, home, emptyList()).ciVariable shouldBe "TF_BUILD"
+            }
+
+            test("cannot switch a default off by configuring another variable") {
+                val home = workspace.freshDirectory()
+                val providers = fakeProviders(environment = mapOf("GITHUB_ACTIONS" to "true"))
+
+                gatherLocalModeInputs(providers, home, listOf("UNUSED")).ciVariable shouldBe "GITHUB_ACTIONS"
+            }
+
+            test("adds a configured variable to the defaults") {
+                val home = workspace.freshDirectory()
+                val providers = fakeProviders(environment = mapOf("BUILDKITE" to "true"))
+
+                gatherLocalModeInputs(providers, home, listOf("BUILDKITE")).ciVariable shouldBe "BUILDKITE"
+            }
+
+            test("lists the defaults first and drops duplicates") {
+                ciVariablesWith(listOf("CI", "BUILDKITE")) shouldBe DEFAULT_CI_VARIABLES + "BUILDKITE"
             }
         }
 

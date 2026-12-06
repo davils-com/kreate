@@ -32,7 +32,7 @@ class LocalModeTest : FunSpec({
                 library = name,
                 group = "com.example",
                 repository = File("/workspace/$name"),
-                version = "1.0.0-SNAPSHOT",
+                version = "1.0.0-local-SNAPSHOT",
                 publishedAt = null,
                 kreateVersion = "3.2.0",
                 modules = listOf(LocalModule("com.example", name))
@@ -89,6 +89,15 @@ class LocalModeTest : FunSpec({
                 failure.message.orEmpty() shouldContain "while running in CI"
                 failure.message.orEmpty() shouldContain "GITHUB_ACTIONS"
                 failure.message.orEmpty() shouldContain "core"
+            }
+
+            test("fails as well when the runner carries only records of an older Kreate") {
+                val old = workspace("legacy").libraries.map { library -> library.copy(version = "1.0.0-SNAPSHOT") }
+                val failure = shouldThrow<GradleException> {
+                    resolveLocalMode(inputs(LocalWorkspace(emptyList(), old), ciVariable = "CI"))
+                }
+
+                failure.message.orEmpty() shouldContain "legacy"
             }
         }
 

@@ -49,7 +49,8 @@ public data class LocalLibrary(
      */
     val repository: File,
     /**
-     * The published version, always carrying [SNAPSHOT_SUFFIX].
+     * The published version, carrying [LOCAL_VERSION_SUFFIX], or the plain [SNAPSHOT_SUFFIX] in a
+     * record a Kreate older than 5.7.0 wrote.
      * @since 3.2.0
      */
     val version: String,

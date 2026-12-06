@@ -39,5 +39,39 @@ class SnapshotVersionTest : FunSpec({
                 shouldThrow<IllegalArgumentException> { snapshotVersionOf("  ") }
             }
         }
+
+        context("deriving the version of a local publication") {
+
+            test("appends the local suffix to a release version") {
+                localVersionOf("3.0.0") shouldBe "3.0.0-local-SNAPSHOT"
+            }
+
+            test("replaces the plain snapshot suffix rather than stacking a second one") {
+                localVersionOf("3.0.0-SNAPSHOT") shouldBe "3.0.0-local-SNAPSHOT"
+            }
+
+            test("is idempotent") {
+                localVersionOf(" 3.0.0-local-SNAPSHOT ") shouldBe "3.0.0-local-SNAPSHOT"
+            }
+
+            test("refuses a version that was never resolved") {
+                shouldThrow<IllegalArgumentException> { localVersionOf(UNSPECIFIED_VERSION) }
+                shouldThrow<IllegalArgumentException> { localVersionOf("") }
+            }
+        }
+
+        context("recognising a local version") {
+
+            test("accepts only the local suffix") {
+                isLocalVersion("3.0.0-local-SNAPSHOT") shouldBe true
+                isLocalVersion("3.0.0-SNAPSHOT") shouldBe false
+                isLocalVersion("3.0.0") shouldBe false
+            }
+
+            test("matches the pattern the content filters and the trust rule use") {
+                Regex(LOCAL_VERSION_PATTERN).matches("3.0.0-local-SNAPSHOT") shouldBe true
+                Regex(LOCAL_VERSION_PATTERN).matches("3.0.0-SNAPSHOT") shouldBe false
+            }
+        }
     }
 })

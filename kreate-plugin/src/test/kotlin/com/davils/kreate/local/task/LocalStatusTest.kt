@@ -18,8 +18,11 @@ package com.davils.kreate.local.task
 
 import com.davils.kreate.capturedLogOf
 import com.davils.kreate.freshDirectory
+import com.davils.kreate.local.setup.SwitchOffSource
 import com.davils.kreate.settings.local.LocalLibrary
 import com.davils.kreate.settings.local.LocalModule
+import com.davils.kreate.settings.local.STATE_EXTENSION
+import com.davils.kreate.settings.local.TRUST_RULE_XML
 import com.davils.kreate.settings.local.moduleDirectory
 import com.davils.kreate.settings.local.writeLocalLibrary
 import io.kotest.core.spec.style.FunSpec
@@ -30,7 +33,7 @@ import java.io.File
 import java.time.Duration
 import java.time.Instant
 
-private const val VERSION = "1.0.0-SNAPSHOT"
+private const val VERSION = "1.0.0-local-SNAPSHOT"
 
 class LocalStatusTest : FunSpec({
     val workspace = tempdir()
@@ -59,7 +62,7 @@ class LocalStatusTest : FunSpec({
         }
     }
 
-    fun statusOf(state: File, repository: File, inactiveReason: String?): String {
+    fun taskOf(state: File, repository: File, inactiveReason: String?): LocalStatus {
         val builder = ProjectBuilder.builder()
         builder.withProjectDir(workspace.freshDirectory("project"))
         val project = builder.build()
@@ -67,7 +70,21 @@ class LocalStatusTest : FunSpec({
         task.stateDirectory.set(state)
         task.mavenLocal.set(repository)
         task.inactiveReason.set(inactiveReason)
+        task.kreateVersion.set("5.7.0")
+        task.rootSettingsName.set("settings.gradle.kts")
+        task.signingKeyFingerprint.set("36F578E8AD2D4391E0FA6C18154C625FAD370063")
+        return task
+    }
+
+    fun statusOf(state: File, repository: File, inactiveReason: String?): String {
+        val task = taskOf(state, repository, inactiveReason)
         return capturedLogOf { task.report() }
+    }
+
+    fun write(file: File, content: String): File {
+        file.parentFile.mkdirs()
+        file.writeText(content)
+        return file
     }
 
     context("LocalStatus") {
@@ -125,6 +142,102 @@ class LocalStatusTest : FunSpec({
             status shouldContain "recorded coordinate(s) are not installed: com.acme:shared:$VERSION"
             status shouldContain "claimed by more than one library"
             status shouldContain "Local mode is OFF for this build, because the build runs in CI."
+        }
+
+        test("names records of an older Kreate and how to republish them") {
+            val state = workspace.freshDirectory("state")
+            val repository = workspace.freshDirectory("m2")
+            write(
+                File(state, "com.acme.old$STATE_EXTENSION"),
+                "library=old\ngroup=com.acme\nrepository=/work/old\nversion=1.0.0-SNAPSHOT\nmodules=com.acme:old\n"
+            )
+
+            val status = statusOf(state, repository, null)
+
+            status shouldContain "1 record(s) were written by a Kreate older than 5.7.0 and are not resolved:"
+            status shouldContain "republish: cd ${File("/work/old").path} && ./gradlew kreateLocalPublish"
+            status shouldContain "Nothing is published locally."
+        }
+    }
+
+    context("the setup diagnosis") {
+
+        test("names every gap of a build that is not set up, each with its fix") {
+            val directory = workspace.freshDirectory("unprepared")
+            val task = taskOf(workspace.freshDirectory("state"), workspace.freshDirectory("m2"), null)
+            val buildLogic = File(directory, "build-logic/settings.gradle.kts")
+            task.buildLogicSettings.set(write(buildLogic, "rootProject.name = \"x\""))
+            task.verificationMetadata.set(
+                write(File(directory, "gradle/verification-metadata.xml"), "<verification-metadata/>")
+            )
+            task.localSwitchedOff.set(SwitchOffSource.PROJECT_PROPERTIES)
+
+            val status = capturedLogOf { task.report() }
+
+            status shouldContain "  GAP  The settings plugin is applied in settings.gradle.kts"
+            status shouldContain "id(\"com.davils.kreate.settings\") version \"5.7.0\""
+            status shouldContain "  GAP  The settings plugin is applied in build-logic/settings.gradle.kts"
+            status shouldContain "val kreateLocal = kreateSettings.localRepository(this)"
+            status shouldContain "  GAP  gradle/verification-metadata.xml admits local builds and nothing broader"
+            status shouldContain "Remove kreate.local=false from gradle.properties."
+            status shouldContain "6 gap(s) in the setup. Each one names its fix."
+        }
+
+        test("confirms a build that is set up") {
+            val directory = workspace.freshDirectory("prepared")
+            val task = taskOf(workspace.freshDirectory("state"), workspace.freshDirectory("m2"), null)
+            task.repositoryRoute.set("SETTINGS")
+            task.buildLogicSettings.set(
+                write(
+                    File(directory, "build-logic/settings.gradle.kts"),
+                    "plugins { id(\"com.davils.kreate.settings\") }\n" +
+                        "exclusiveContent { forRepositories(kreateSettings.localRepository(this)) }"
+                )
+            )
+            task.verificationMetadata.set(
+                write(
+                    File(directory, "gradle/verification-metadata.xml"),
+                    "<verification-metadata><configuration><verify-signatures>true</verify-signatures>" +
+                        "<trusted-artifacts>$TRUST_RULE_XML</trusted-artifacts></configuration></verification-metadata>"
+                )
+            )
+
+            val status = capturedLogOf { task.report() }
+
+            status shouldContain "  ok   The local repository is declared in the exclusiveContent block of settings"
+            status shouldContain "The build is set up for local development."
+        }
+
+        test("reads a Groovy build-logic settings script and names it") {
+            val directory = workspace.freshDirectory("groovy")
+            val task = taskOf(workspace.freshDirectory("state"), workspace.freshDirectory("m2"), null)
+            task.rootSettingsName.set("settings.gradle")
+            task.buildLogicSettings.set(File(directory, "build-logic/settings.gradle.kts"))
+            task.buildLogicGroovySettings.set(
+                write(File(directory, "build-logic/settings.gradle"), "plugins { id 'com.davils.kreate.settings' }")
+            )
+
+            val status = capturedLogOf { task.report() }
+
+            status shouldContain "  GAP  The settings plugin is applied in settings.gradle\n"
+            status shouldContain "  ok   The settings plugin is applied in build-logic/settings.gradle\n"
+            status shouldContain
+                "  GAP  The local repository is declared in the exclusiveContent block of build-logic/settings.gradle\n"
+        }
+
+        test("reports a missing trust rule even while local mode is off, with the gaps of the policy") {
+            val directory = workspace.freshDirectory("policy")
+            val task = taskOf(workspace.freshDirectory("state"), workspace.freshDirectory("m2"), "it is off")
+            task.repositoryRoute.set("SETTINGS")
+            task.committedVerificationMode.set("lenient")
+            task.verificationMetadata.set(
+                write(File(directory, "gradle/verification-metadata.xml"), "<verification-metadata/>")
+            )
+
+            val status = capturedLogOf { task.report() }
+
+            status shouldContain "Local mode is on, but the trust rule for local builds is missing."
+            status shouldContain "gradle.properties sets org.gradle.dependency.verification=lenient."
         }
     }
 })

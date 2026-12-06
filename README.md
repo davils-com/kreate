@@ -129,8 +129,13 @@ Kreate reacts to the Kotlin plugin you applied rather than guessing at your proj
   affected build announces what it is substituting.
 - **Impossible in CI**: the state lives under `GRADLE_USER_HOME`, which pipelines recreate per
   job; a runner that carries it fails rather than resolving from it.
-- **Lock files untouched**: locking is deactivated and `--write-locks` refused, so a snapshot can
-  never reach a committed lock file.
+- **Lock files untouched**: locking is deactivated and `--write-locks` refused, so a local build can
+  never reach a committed lock file; `--write-verification-metadata` is refused the same way.
+- **Strict repositories welcome**: `kreateSettings.localRepository(this)` hands the local repository
+  to `exclusiveContent` in builds that reject project repositories, and one narrow trust rule admits
+  the unsigned `-local-SNAPSHOT` builds to dependency verification. No remote of a build with the
+  settings plugin is asked for such a version, none is ever uploaded, and the pipeline removes the
+  rule before every CI build. Every repository that takes part needs 5.7.0 or later.
 - **Whole workspaces**: `kreateLocalPublishAll --from core` republishes a library and everything
   downstream of it, in dependency order.
 
@@ -294,7 +299,7 @@ kreate {
 ./gradlew kreateResolveAndLockAll --write-locks   # write the dependency lock file
 ./gradlew kreateBenchmarkCheck      # run benchmarks and compare against the baseline
 ./gradlew kreateLocalPublish        # install this repository for other checkouts to resolve
-./gradlew kreateLocalStatus         # what is published locally, or why local mode is off
+./gradlew kreateLocalStatus         # what is published locally, why local mode is off, and setup gaps
 ./gradlew kreateLocalClean          # undo it
 ./gradlew kreateAssurance           # run the assurance gate
 ./gradlew kreateExplain --rule=FRESH_RELEASE   # explain a rule

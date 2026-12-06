@@ -102,7 +102,8 @@ public fun stateDirectoryOf(providers: ProviderFactory, gradleUserHome: File): F
  * A file that cannot be parsed is skipped rather than failing the build, because a half-written
  * or hand-edited file in a machine-global directory must not block every build on the machine.
  * Recorded libraries whose artefacts are missing are checked separately, against the Maven
- * repository.
+ * repository. A record whose version carries the plain [SNAPSHOT_SUFFIX], written by a Kreate older
+ * than 5.7.0, is returned as [LocalWorkspace.stale] and never resolved.
  *
  * @param directory The state directory, as resolved by [stateDirectoryOf].
  * @return The libraries currently published locally, ordered by name.
@@ -113,7 +114,9 @@ public fun readLocalWorkspace(directory: File): LocalWorkspace {
     val files = directory.listFiles { file -> file.isFile && file.name.endsWith(STATE_EXTENSION) }
         ?: return LocalWorkspace.EMPTY
 
-    return LocalWorkspace(files.mapNotNull(::readLocalLibrary).sortedBy { it.library })
+    val records = files.mapNotNull(::readLocalLibrary)
+    val (current, stale) = records.sortedBy { it.library }.partition { record -> isLocalVersion(record.version) }
+    return LocalWorkspace(current, stale)
 }
 
 private fun readLocalLibrary(file: File): LocalLibrary? {
@@ -143,7 +146,7 @@ private fun buildLocalLibrary(properties: Properties): LocalLibrary? {
     val modules = recordedModules(properties)
 
     val substitutesNothing = library.isEmpty() || group.isEmpty() || version.isEmpty() || modules.isEmpty()
-    if (substitutesNothing || !isLocalVersion(version)) return null
+    if (substitutesNothing || !isRecordableVersion(version)) return null
 
     return LocalLibrary(
         library = library,
@@ -156,7 +159,7 @@ private fun buildLocalLibrary(properties: Properties): LocalLibrary? {
     )
 }
 
-private fun isLocalVersion(version: String): Boolean {
+private fun isRecordableVersion(version: String): Boolean {
     val namesOneDirectory = UNSAFE_VERSION_FRAGMENTS.none { fragment -> fragment in version }
     return namesOneDirectory && version.endsWith(SNAPSHOT_SUFFIX)
 }
@@ -178,15 +181,15 @@ private fun Properties.valueOf(key: String): String? = getProperty(key).trimmedO
  * @param directory The state directory, as resolved by [stateDirectoryOf].
  * @param library The library to record.
  * @return The file that was written.
- * @throws IllegalArgumentException If the version does not carry [SNAPSHOT_SUFFIX].
+ * @throws IllegalArgumentException If the version does not carry [LOCAL_VERSION_SUFFIX].
  * @since 3.2.0
  */
 @InternalKreateApi
 public fun writeLocalLibrary(directory: File, library: LocalLibrary): File {
-    require(library.version.endsWith(SNAPSHOT_SUFFIX)) {
+    require(isLocalVersion(library.version)) {
         "Refusing to record '${library.group}:${library.library}:${library.version}' as a local " +
-            "build: a local publication has to carry the '$SNAPSHOT_SUFFIX' suffix so that it " +
-            "can never shadow a release."
+            "build: a local publication has to carry the '$LOCAL_VERSION_SUFFIX' suffix so that it " +
+            "can never shadow a release, nor be shadowed by a snapshot from a remote repository."
     }
 
     Files.createDirectories(directory.toPath())

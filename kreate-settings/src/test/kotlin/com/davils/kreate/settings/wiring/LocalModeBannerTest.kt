@@ -71,7 +71,7 @@ class LocalModeBannerTest : FunSpec({
         library = name,
         group = "com.example",
         repository = File("/workspace/$name"),
-        version = "1.0.0-SNAPSHOT",
+        version = "1.0.0-local-SNAPSHOT",
         publishedAt = publishedAt,
         kreateVersion = "3.2.0",
         modules = modules.map { LocalModule(group = "com.example", name = it) }
@@ -118,7 +118,7 @@ class LocalModeBannerTest : FunSpec({
             test("shows the version, the module count and the producing checkout") {
                 announce(library("core", modules = listOf("core", "core-jvm")))
 
-                rowOf("core") shouldContain "1.0.0-SNAPSHOT"
+                rowOf("core") shouldContain "1.0.0-local-SNAPSHOT"
                 rowOf("core") shouldContain "2 module(s)"
                 rowOf("core") shouldEndWith File("/workspace/core").toString()
             }

@@ -20,6 +20,7 @@ import com.davils.kreate.capturedLogOf
 import com.davils.kreate.freshDirectory
 import com.davils.kreate.settings.local.LocalLibrary
 import com.davils.kreate.settings.local.LocalModule
+import com.davils.kreate.settings.local.STATE_EXTENSION
 import com.davils.kreate.settings.local.groupDirectory
 import com.davils.kreate.settings.local.moduleDirectory
 import com.davils.kreate.settings.local.writeLocalLibrary
@@ -33,7 +34,7 @@ import org.gradle.testfixtures.ProjectBuilder
 import java.io.File
 import java.nio.file.Files
 
-private const val VERSION = "1.0.0-SNAPSHOT"
+private const val VERSION = "1.0.0-local-SNAPSHOT"
 private const val GROUP = "com.acme"
 
 class LocalCleanTest : FunSpec({
@@ -155,6 +156,23 @@ class LocalCleanTest : FunSpec({
             log shouldContain "Removed 2 directories and 1 record(s)."
         }
 
+        test("never sweeps beyond the recorded groups, whatever a record claims") {
+            val state = workspace.freshDirectory("state")
+            val repository = workspace.freshDirectory("m2")
+            val modules = listOf(LocalModule(".", "core"), LocalModule(GROUP, "core"))
+            val traversing = library("core").copy(modules = modules)
+            writeLocalLibrary(state, traversing)
+            installed(repository, "core", VERSION)
+            val foreign = moduleDirectory(repository, LocalModule("org.other", "lib"), "2.0.0-SNAPSHOT")
+            foreign.mkdirs()
+            foreign.resolve("lib-2.0.0-SNAPSHOT.jar").writeText("")
+            val task = cleanTask(state, repository, true, false)
+
+            capturedLogOf { task.clean() }
+
+            foreign.shouldExist()
+        }
+
         test("keeps a state directory that still holds other files") {
             val state = workspace.freshDirectory("state")
             val repository = workspace.freshDirectory("m2")
@@ -166,6 +184,20 @@ class LocalCleanTest : FunSpec({
             capturedLogOf { task.clean() }
 
             state.resolve("notes.txt").shouldExist()
+        }
+
+        test("removes a record of an older Kreate together with its plain snapshot") {
+            val state = workspace.freshDirectory("state")
+            val repository = workspace.freshDirectory("m2")
+            val record = File(state, "$GROUP.old$STATE_EXTENSION")
+            record.writeText("library=old\ngroup=$GROUP\nversion=1.0.0-SNAPSHOT\nmodules=$GROUP:old\n")
+            val published = installed(repository, "old", "1.0.0-SNAPSHOT")
+            val task = cleanTask(state, repository, false, false)
+
+            capturedLogOf { task.clean() }
+
+            published.shouldNotExist()
+            record.shouldNotExist()
         }
     }
 })

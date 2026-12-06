@@ -27,6 +27,8 @@ private const val FALSE_VALUE: String = "false"
 
 private const val LIBRARY_SEPARATOR: Char = ','
 
+private const val ZERO_VALUE: String = "0"
+
 /**
  * The inputs the activation rule is evaluated against.
  *
@@ -78,7 +80,7 @@ public data class LocalModeInputs(
  *
  * @param providers The provider factory of the surrounding `Project` or `Settings`.
  * @param gradleUserHome The Gradle user home holding the state directory.
- * @param ciVariables The environment variables whose presence means CI.
+ * @param ciVariables The configured environment variables that mean CI, in addition to [DEFAULT_CI_VARIABLES].
  * @return The gathered inputs.
  * @since 3.2.0
  */
@@ -91,7 +93,8 @@ public fun gatherLocalModeInputs(
     val requestProperty = providers.gradleProperty(LOCAL_PROPERTY)
     val requested = requestProperty.orElse(providers.environmentVariable(LOCAL_VARIABLE)).orNull
 
-    val ciVariable = ciVariables.firstOrNull { variable -> providers.isEnvironmentVariableSet(variable) }
+    val effectiveCiVariables = ciVariablesWith(ciVariables)
+    val ciVariable = effectiveCiVariables.firstOrNull { variable -> providers.isEnvironmentVariableSet(variable) }
 
     val directory = stateDirectoryOf(providers, gradleUserHome)
 
@@ -106,9 +109,40 @@ public fun gatherLocalModeInputs(
 }
 
 private fun ProviderFactory.isEnvironmentVariableSet(variable: String): Boolean {
-    val value = environmentVariable(variable).getOrElse("")
-    return value.isNotBlank()
+    val value = environmentVariable(variable).orNull
+    return isContinuousIntegrationValue(value)
 }
+
+/**
+ * Returns whether the value of a CI environment variable marks a CI run.
+ *
+ * A blank value, `false` and `0`, in any case, count as unset, so that `CI=false` on a workstation
+ * does not switch local mode off.
+ *
+ * @param value The value of the variable, or `null` if unset.
+ * @return `true` if the value marks a CI run.
+ * @since 5.7.0
+ */
+@InternalKreateApi
+public fun isContinuousIntegrationValue(value: String?): Boolean {
+    val trimmed = value.trimmedOrNull() ?: return false
+    val isFalse = trimmed.equals(FALSE_VALUE, ignoreCase = true) || trimmed == ZERO_VALUE
+    return !isFalse
+}
+
+/**
+ * Returns the environment variables that mean CI: [DEFAULT_CI_VARIABLES], followed by the configured
+ * ones.
+ *
+ * The defaults always count, so configuring the list can only add variables and never switch the
+ * detection of a common pipeline off.
+ *
+ * @param configured The variables a build configured.
+ * @return The defaults and the configured variables, without duplicates.
+ * @since 5.7.0
+ */
+@InternalKreateApi
+public fun ciVariablesWith(configured: List<String>): List<String> = (DEFAULT_CI_VARIABLES + configured).distinct()
 
 /**
  * Parses the value of [LOCAL_PROPERTY].

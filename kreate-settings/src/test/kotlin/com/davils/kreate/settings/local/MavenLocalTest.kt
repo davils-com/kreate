@@ -72,6 +72,16 @@ class MavenLocalTest : FunSpec({
                 resolveMavenLocal(emptyMap(), home) shouldBe configured.absoluteFile
             }
 
+            test("replaces a placeholder with the system property of its name by default") {
+                val home = workspace.freshDirectory()
+                File(home, ".m2").mkdirs()
+                File(home, ".m2/settings.xml").writeText(
+                    "<settings><localRepository>${'$'}{repositories}/m2</localRepository></settings>"
+                )
+
+                resolveMavenLocal(mapOf("repositories" to home.path), home) shouldBe File(home, "m2").absoluteFile
+            }
+
             test("expands a leading tilde in settings.xml") {
                 val home = workspace.freshDirectory()
                 File(home, ".m2").mkdirs()
@@ -130,6 +140,32 @@ class MavenLocalTest : FunSpec({
                 )
 
                 mavenLocalOf(providers) shouldBe configured.absoluteFile
+            }
+
+            test("replaces placeholders in settings.xml the way Gradle does") {
+                val home = workspace.freshDirectory()
+                File(home, ".m2").mkdirs()
+                File(home, ".m2/settings.xml").writeText(
+                    "<settings><localRepository>" +
+                        "${'$'}{user.home}/m2/${'$'}{env.REPOSITORY}</localRepository></settings>"
+                )
+                val providers = fakeProviders(
+                    environment = mapOf("REPOSITORY" to "local"),
+                    systemProperties = mapOf("user.home" to home.path)
+                )
+
+                mavenLocalOf(providers) shouldBe File(home, "m2/local").absoluteFile
+            }
+
+            test("leaves a placeholder without a value as it is") {
+                val home = workspace.freshDirectory()
+                File(home, ".m2").mkdirs()
+                File(home, ".m2/settings.xml").writeText(
+                    "<settings><localRepository>${'$'}{missing}/m2</localRepository></settings>"
+                )
+                val providers = fakeProviders(systemProperties = mapOf("user.home" to home.path))
+
+                mavenLocalOf(providers) shouldBe File("${'$'}{missing}/m2").absoluteFile
             }
 
             test("falls back to the repository below user.home") {

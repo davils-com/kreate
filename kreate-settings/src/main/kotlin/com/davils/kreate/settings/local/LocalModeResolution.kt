@@ -67,10 +67,11 @@ private fun availableWorkspace(inputs: LocalModeInputs): LocalWorkspace {
 }
 
 private fun failIfCiCarriesLocalState(inputs: LocalModeInputs) {
-    val carriesLocalState = inputs.continuousIntegration && !inputs.workspace.isEmpty
+    val carriesLocalState = inputs.continuousIntegration && inputs.workspace.hasRecords
     if (!carriesLocalState) return
 
-    val libraryNames = inputs.workspace.libraries.joinToString { it.library }
+    val recorded = inputs.workspace.libraries + inputs.workspace.stale
+    val libraryNames = recorded.joinToString { library -> escapedForMessage(library.library) }
     throw GradleException(
         """
             Kreate found local development state while running in CI.

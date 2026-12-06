@@ -17,6 +17,7 @@
 package com.davils.kreate.settings.wiring
 
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.types.shouldBeInstanceOf
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -26,20 +27,19 @@ import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
 import org.gradle.api.artifacts.ConfigurationContainer
 import org.gradle.api.artifacts.ResolutionStrategy
+import org.gradle.api.artifacts.ResolvableDependencies
 import org.gradle.api.artifacts.dsl.RepositoryHandler
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository
-import org.gradle.api.artifacts.repositories.MavenRepositoryContentDescriptor
-import org.gradle.api.artifacts.repositories.RepositoryContentDescriptor
 import java.util.concurrent.TimeUnit
 
 class LocalResolutionActionTest : FunSpec({
 
-    val repositoryUri = "file:/home/dev/.m2/repository/"
-
-    fun action(vararg substitutions: Pair<String, String>) = LocalResolutionAction(
-        substitutions = hashMapOf(*substitutions),
+    fun action(declaresProjectRepository: Boolean = true) = LocalResolutionAction(
+        substitutions = hashMapOf("com.example:core" to "1.0.0-local-SNAPSHOT"),
         repositoryName = "KreateLocal",
-        repositoryUri = repositoryUri
+        repositoryUri = "file:/home/dev/.m2/repository/",
+        repositoryPath = "/home/dev/.m2/repository",
+        declaresProjectRepository = declaresProjectRepository
     )
 
     fun project(repositories: RepositoryHandler, configurations: ConfigurationContainer): Project {
@@ -49,104 +49,71 @@ class LocalResolutionActionTest : FunSpec({
         return project
     }
 
-    fun repositoryActionOf(action: LocalResolutionAction): Action<in MavenArtifactRepository> {
-        val repositories = mockk<RepositoryHandler>()
-        val captured = slot<Action<in MavenArtifactRepository>>()
-        every { repositories.maven(capture(captured)) } returns mockk()
-        action.execute(project(repositories, mockk(relaxed = true)))
-        return captured.captured
-    }
-
-    fun configuredRepository(action: LocalResolutionAction): MavenArtifactRepository {
-        val repository = mockk<MavenArtifactRepository>(relaxed = true)
-        repositoryActionOf(action).execute(repository)
-        return repository
-    }
-
-    fun contentActionOf(action: LocalResolutionAction): Action<in RepositoryContentDescriptor> {
-        val repository = mockk<MavenArtifactRepository>(relaxed = true)
-        val captured = slot<Action<in RepositoryContentDescriptor>>()
-        every { repository.content(capture(captured)) } returns Unit
-        repositoryActionOf(action).execute(repository)
-        return captured.captured
-    }
-
-    fun includedContent(action: LocalResolutionAction): RepositoryContentDescriptor {
-        val descriptor = mockk<RepositoryContentDescriptor>(relaxed = true)
-        contentActionOf(action).execute(descriptor)
-        return descriptor
-    }
-
-    fun strategyActionOf(action: LocalResolutionAction): Action<in ResolutionStrategy> {
+    fun configurationActionOf(action: LocalResolutionAction): Action<in Configuration> {
         val configurations = mockk<ConfigurationContainer>()
-        val configurationAction = slot<Action<in Configuration>>()
-        every { configurations.configureEach(capture(configurationAction)) } returns Unit
+        val captured = slot<Action<in Configuration>>()
+        every { configurations.configureEach(capture(captured)) } returns Unit
         action.execute(project(mockk(relaxed = true), configurations))
-
-        val configuration = mockk<Configuration>()
-        val strategyAction = slot<Action<in ResolutionStrategy>>()
-        every { configuration.resolutionStrategy(capture(strategyAction)) } returns configuration
-        configurationAction.captured.execute(configuration)
-        return strategyAction.captured
+        return captured.captured
     }
 
     fun configuredStrategy(action: LocalResolutionAction): ResolutionStrategy {
+        val configuration = mockk<Configuration>(relaxed = true)
+        val strategyAction = slot<Action<in ResolutionStrategy>>()
+        every { configuration.resolutionStrategy(capture(strategyAction)) } returns configuration
+        configurationActionOf(action).execute(configuration)
+
         val strategy = mockk<ResolutionStrategy>(relaxed = true)
-        strategyActionOf(action).execute(strategy)
+        strategyAction.captured.execute(strategy)
         return strategy
     }
 
-    context("the injected repository") {
+    context("the project repository") {
 
-        test("carries the configured name and location") {
-            val repository = configuredRepository(action("com.example:core" to "1.0.0-SNAPSHOT"))
+        test("is declared where the settings script did not declare the local repository") {
+            val repositories = mockk<RepositoryHandler>()
+            val captured = slot<Action<in MavenArtifactRepository>>()
+            every { repositories.maven(capture(captured)) } returns mockk()
 
-            verify { repository.name = "KreateLocal" }
-            verify { repository.setUrl(repositoryUri) }
+            action().execute(project(repositories, mockk(relaxed = true)))
+
+            captured.captured.shouldBeInstanceOf<LocalRepositoryDeclaration>()
         }
 
-        test("serves snapshots only") {
-            val repository = mockk<MavenArtifactRepository>(relaxed = true)
-            val captured = slot<Action<in MavenRepositoryContentDescriptor>>()
-            every { repository.mavenContent(capture(captured)) } returns Unit
-            repositoryActionOf(action("com.example:core" to "1.0.0-SNAPSHOT")).execute(repository)
+        test("is left out once the settings script declared the local repository") {
+            val project = mockk<Project>()
+            every { project.configurations } returns mockk(relaxed = true)
 
-            val descriptor = mockk<MavenRepositoryContentDescriptor>(relaxed = true)
-            captured.captured.execute(descriptor)
+            action(declaresProjectRepository = false).execute(project)
 
-            verify { descriptor.snapshotsOnly() }
-        }
-
-        test("serves exactly the published modules") {
-            val descriptor = includedContent(
-                action("com.example:core" to "1.0.0-SNAPSHOT", "com.example:net" to "2.0.0-SNAPSHOT")
-            )
-
-            verify { descriptor.includeModule("com.example", "core") }
-            verify { descriptor.includeModule("com.example", "net") }
-        }
-
-        test("skips a coordinate whose group or name is empty") {
-            val descriptor = includedContent(
-                action(":orphan" to "1.0.0-SNAPSHOT", "com.example:" to "1.0.0-SNAPSHOT")
-            )
-
-            verify(exactly = 0) { descriptor.includeModule(any(), any()) }
+            verify(exactly = 0) { project.repositories }
         }
     }
 
     context("every configuration") {
 
         test("forces the published versions") {
-            val strategy = configuredStrategy(action("com.example:core" to "1.0.0-SNAPSHOT"))
+            val strategy = configuredStrategy(action())
 
-            verify { strategy.force("com.example:core:1.0.0-SNAPSHOT") }
+            verify { strategy.force("com.example:core:1.0.0-local-SNAPSHOT") }
         }
 
         test("never caches a changing local module") {
-            val strategy = configuredStrategy(action("com.example:core" to "1.0.0-SNAPSHOT"))
+            val strategy = configuredStrategy(action())
 
             verify { strategy.cacheChangingModulesFor(0, TimeUnit.SECONDS) }
+        }
+
+        test("checks after resolution that the local builds were reachable") {
+            val configuration = mockk<Configuration>(relaxed = true)
+            val incoming = mockk<ResolvableDependencies>(relaxed = true)
+            every { configuration.incoming } returns incoming
+            val captured = slot<Action<in ResolvableDependencies>>()
+            every { incoming.afterResolve(capture(captured)) } returns Unit
+
+            configurationActionOf(action()).execute(configuration)
+
+            captured.captured.shouldBeInstanceOf<LocalReachabilityCheck>()
         }
     }
 })

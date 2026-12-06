@@ -23,8 +23,6 @@ import org.gradle.api.provider.ProviderFactory
 import org.xml.sax.SAXException
 import java.io.File
 import java.io.IOException
-import javax.xml.parsers.DocumentBuilder
-import javax.xml.parsers.DocumentBuilderFactory
 import javax.xml.parsers.ParserConfigurationException
 
 /**
@@ -43,11 +41,13 @@ private const val MAVEN_SETTINGS_PATH: String = ".m2/settings.xml"
 
 private const val LOCAL_REPOSITORY_ELEMENT: String = "localRepository"
 
-private const val DISALLOW_DOCTYPE_FEATURE: String = "http://apache.org/xml/features/disallow-doctype-decl"
-
 private const val HOME_PREFIX: String = "~/"
 
 private const val FIRST_ELEMENT: Int = 0
+
+private const val ENVIRONMENT_PREFIX: String = "env."
+
+private val PLACEHOLDER: Regex = Regex("[$][{]([^}]*)}")
 
 private const val GROUP_SEPARATOR: Char = '.'
 
@@ -58,8 +58,10 @@ private val logger: Logger = Logging.getLogger(LocalWorkspace::class.java)
 /**
  * Resolves the local Maven repository from a build's provider factory.
  *
- * Reads both inputs through providers so that they are recorded as configuration cache inputs,
- * and a changed `maven.repo.local` is never answered from a stale cache entry.
+ * Reads every input through providers so that they are recorded as configuration cache inputs,
+ * and a changed `maven.repo.local` is never answered from a stale cache entry. A placeholder in
+ * `<localRepository>` is read the same way, from the environment for `${'$'}{env.NAME}` and from the
+ * system properties otherwise.
  *
  * @param providers The provider factory of the surrounding `Project` or `Settings`.
  * @return The directory holding the local Maven repository, which may not exist yet.
@@ -71,39 +73,56 @@ public fun mavenLocalOf(providers: ProviderFactory): File {
     val userHome = providers.systemProperty(USER_HOME_PROPERTY).getOrElse("")
     val systemProperties = configured?.let { mapOf(MAVEN_REPO_LOCAL_PROPERTY to it) }.orEmpty()
 
-    return resolveMavenLocal(systemProperties = systemProperties, userHome = File(userHome))
+    return resolveMavenLocal(systemProperties, File(userHome)) { name -> placeholderOf(providers, name) }
+}
+
+private fun placeholderOf(providers: ProviderFactory, name: String): String? {
+    if (!name.startsWith(ENVIRONMENT_PREFIX)) return providers.systemProperty(name).orNull
+    return providers.environmentVariable(name.removePrefix(ENVIRONMENT_PREFIX)).orNull
 }
 
 /**
  * Resolves the local Maven repository.
  *
- * Follows the same order as Gradle's own `mavenLocal()`, so that a build never publishes to one
- * directory and resolves from another: the `maven.repo.local` system property, then
- * `<localRepository>` in `~/.m2/settings.xml`, then `~/.m2/repository`.
+ * Reads the `maven.repo.local` system property, then `<localRepository>` in `~/.m2/settings.xml`,
+ * then falls back to `~/.m2/repository`, so that `kreateLocalPublish` and the builds resolving its
+ * output use one directory. Like Gradle, it replaces each `${'$'}{name}` in `<localRepository>` with
+ * the value [placeholders] gives for it, so that `${'$'}{user.home}` names the same directory for both.
+ *
+ * It does not follow Gradle's own `mavenLocal()` in every case yet: it does not read the global
+ * `${'$'}M2_HOME/conf/settings.xml`, it keeps a placeholder without a value as written where Gradle
+ * fails, and it expands a leading `~/` that Gradle keeps. In each case Kreate checks and declares a
+ * directory other than the one Gradle would use, so a local build from the latter is refused, never
+ * admitted. Aligning the two is planned for 5.7.1.
  *
  * @param systemProperties The system properties to read, injectable so tests do not have to
  * mutate the JVM's.
  * @param userHome The user's home directory.
+ * @param placeholders The value of a placeholder by its name, `env.` and all; by default the
+ * system property of that name in [systemProperties].
  * @return The directory holding the local Maven repository, which may not exist yet.
  * @since 3.2.0
  */
 @InternalKreateApi
+@JvmOverloads
 public fun resolveMavenLocal(
     systemProperties: Map<String, String>,
-    userHome: File
+    userHome: File,
+    placeholders: (String) -> String? = { name -> systemProperties[name] }
 ): File {
     val fromProperty = systemProperties[MAVEN_REPO_LOCAL_PROPERTY].trimmedOrNull()
     if (fromProperty != null) return File(fromProperty).absoluteFile
 
-    return localRepositoryFromSettings(File(userHome, MAVEN_SETTINGS_PATH), userHome)
-        ?: File(userHome, DEFAULT_REPOSITORY_PATH)
+    val settings = File(userHome, MAVEN_SETTINGS_PATH)
+    return localRepositoryFromSettings(settings, userHome, placeholders) ?: File(userHome, DEFAULT_REPOSITORY_PATH)
 }
 
-private fun localRepositoryFromSettings(settings: File, userHome: File): File? {
+private fun localRepositoryFromSettings(settings: File, userHome: File, placeholders: (String) -> String?): File? {
     if (!settings.isFile) return null
 
     val configured = readLocalRepositoryElement(settings) ?: return null
-    return expandHome(configured, userHome).absoluteFile
+    val resolved = PLACEHOLDER.replace(configured) { match -> placeholders(match.groupValues[1]) ?: match.value }
+    return expandHome(resolved, userHome).absoluteFile
 }
 
 private fun readLocalRepositoryElement(settings: File): String? =
@@ -124,14 +143,6 @@ private fun localRepositoryElementOf(settings: File): String? {
 
     val element = elements.item(FIRST_ELEMENT)
     return element?.textContent.trimmedOrNull()
-}
-
-private fun entityFreeDocumentBuilder(): DocumentBuilder {
-    val factory = DocumentBuilderFactory.newInstance()
-    factory.setFeature(DISALLOW_DOCTYPE_FEATURE, true)
-    factory.isXIncludeAware = false
-    factory.isExpandEntityReferences = false
-    return factory.newDocumentBuilder()
 }
 
 private fun skipUnreadableSettings(settings: File, cause: Exception): String? {

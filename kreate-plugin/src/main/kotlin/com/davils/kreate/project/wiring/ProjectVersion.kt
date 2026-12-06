@@ -16,19 +16,26 @@
 
 package com.davils.kreate.project.wiring
 
+import com.davils.kreate.settings.local.localVersionOf
 import com.davils.kreate.settings.local.snapshotVersionOf
 import org.gradle.api.Project
 
-internal fun Project.configureVersion(environmentVariable: String, propertyName: String, snapshot: Boolean) {
+internal fun Project.configureVersion(
+    environmentVariable: String,
+    propertyName: String,
+    snapshot: Boolean,
+    local: Boolean = false
+) {
     val resolved = getProjectVersion(environmentVariable, propertyName)
-    val projectVersion = configuredVersionOf(resolved, snapshot)
+    val projectVersion = configuredVersionOf(resolved, snapshot, local)
 
     if (projectVersion != version.toString()) {
         version = projectVersion
     }
 }
 
-private fun configuredVersionOf(resolved: String, snapshot: Boolean): String {
+private fun configuredVersionOf(resolved: String, snapshot: Boolean, local: Boolean): String {
+    if (local) return localVersionOf(resolved)
     if (snapshot) return snapshotVersionOf(resolved)
     return resolved
 }

@@ -56,12 +56,19 @@ public fun registerDavilsRepository(project: GradleProject, version: String) {
     }
 
     val uploads = project.tasks.withType(PublishToMavenRepository::class.java)
-    val problem = davilsLoginProblem(username, password)
+    val problem = localUploadProblem(version) ?: davilsLoginProblem(username, password)
     uploads.configureEach { doFirst(RequireDavilsLogin(problem)) }
 
     val markerUploads = uploads.matching { upload -> upload.name.contains(MARKER_PUBLICATION) }
     val artifactUploads = uploads.matching { upload -> !upload.name.contains(MARKER_PUBLICATION) }
     markerUploads.configureEach { mustRunAfter(artifactUploads) }
+}
+
+private fun localUploadProblem(version: String): String? {
+    if (!version.endsWith(LOCAL_VERSION_SUFFIX)) return null
+    return "Refusing to publish the local build $version to ${Project.Repository.HOST}. A version " +
+        "ending in $LOCAL_VERSION_SUFFIX is installed into the local Maven repository by " +
+        "$LOCAL_PUBLISH_TASK and nowhere else. Publish from an invocation that does not run it."
 }
 
 private fun authenticate(repository: MavenArtifactRepository, username: String?, password: String?) {

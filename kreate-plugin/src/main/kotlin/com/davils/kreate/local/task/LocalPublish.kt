@@ -17,9 +17,10 @@
 package com.davils.kreate.local.task
 
 import com.davils.kreate.local.LocalWorkflowTaskNames
+import com.davils.kreate.settings.local.LOCAL_VERSION_SUFFIX
 import com.davils.kreate.settings.local.LocalLibrary
 import com.davils.kreate.settings.local.LocalModule
-import com.davils.kreate.settings.local.SNAPSHOT_SUFFIX
+import com.davils.kreate.settings.local.isLocalVersion
 import com.davils.kreate.settings.local.missingArtifacts
 import com.davils.kreate.settings.local.writeLocalLibrary
 import com.davils.kreate.task.KreateTask
@@ -72,10 +73,11 @@ internal abstract class LocalPublish : KreateTask(
                 "entirely — and an artefact built from a local publication could not be " +
                 "reproduced by anyone else."
         }
-        check(version.endsWith(SNAPSHOT_SUFFIX)) {
+        check(isLocalVersion(version)) {
             "Refusing to record '$version' as a local build: a local publication has to carry " +
-                "the '$SNAPSHOT_SUFFIX' suffix so that it can never shadow a release. Run the " +
-                "task by name, or pass -Pkreate.local.publish=true."
+                "the '$LOCAL_VERSION_SUFFIX' suffix so that it can never shadow a release, nor be " +
+                "shadowed by a snapshot from a remote repository. Run the task by name, or pass " +
+                "-Pkreate.local.publish=true."
         }
 
         val modules = coordinates.get().mapNotNull(LocalModule.Companion::parse)

@@ -119,6 +119,7 @@ val functionalTestTask = tasks.register<Test>("functionalTest") {
 
     systemProperty("kreate.test.gradleVersion", gradle.gradleVersion)
     systemProperty("kreate.test.minGradleVersion", Project.Compatibility.MIN_GRADLE_VERSION)
+    systemProperty("kreate.test.gradleHome", gradle.gradleHomeDir?.absolutePath.orEmpty())
 
     maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
 

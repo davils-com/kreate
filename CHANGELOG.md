@@ -5,6 +5,140 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 5.7.0 - 2026-12-06
+
+Every repository that takes part in local development needs 5.7.0 or later, the one that publishes and every one that
+resolves: the safety rails below are enforced by the plugins of the build that runs, and a repository on an older Kreate
+applies none of them.
+
+### Added
+
+- **`kreateSettings.localRepository(repositories)` declares the local repository in the settings script** and returns
+  it, or declares nothing and returns `null` while local mode is off. A build with `FAIL_ON_PROJECT_REPOS` hands it to
+  the `exclusiveContent` block that claims `com.davils`, in `settings.gradle.kts` and in
+  `build-logic/settings.gradle.kts`; a build that allows project repositories and declares none in its settings script
+  still gets it added to every project. It cannot be called inside `pluginManagement { }`; a
+  `pluginManagement.repositories { }` block after `plugins { }` reaches local builds of a plugin.
+- **`kreateLocalTrustCheck` checks the trust rule for local builds**, as part of `check`, and stays registered with
+  `local { enabled = false }`. In every build it fails on a file it cannot read unambiguously, on a variant of the
+  rule, on `-local-SNAPSHOT` text outside the rule, on a component at a `-local-` version, and on a missing rule while
+  local mode is on. In a repository that adopts the rule, by carrying it or by applying the settings plugin, it also
+  fails on a trusted artifact that may cover `com.davils` and is not one of the known safe forms, on
+  `verify-metadata` or `verify-signatures` off, on a trusted key for `com.davils` other than
+  `kreate { local { signingKeyFingerprint } }` or that names it by its long id, on an `<ignored-key>` naming that key,
+  on a `com.davils` component that records a checksum or a `<pgp>` of its own, on
+  `org.gradle.dependency.verification=lenient` or `off` in `gradle.properties`, and in CI on a build not run in strict
+  mode. It reads the metadata of the settings directory, also when the root project is relocated, and it fails when
+  removing the rule by its exact text, as the pipeline does, would leave the rule or a variant in force or change
+  anything else the file says.
+- **`local { signingKeyFingerprint }`** names the key every trusted key covering `com.davils` must be, by default the
+  Davils signing key `36F578E8AD2D4391E0FA6C18154C625FAD370063`. It has to be a full fingerprint of 40 hexadecimal
+  characters, compared ignoring case.
+- **`kreateLocalStatus` diagnoses the setup.** It checks the settings plugin and the local repository in the root and
+  in `build-logic`, Kotlin or Groovy, the trust rule, and a `kreate.local=false` switch, and prints the fix for every
+  gap.
+- **API:** `kreate-settings` gains `readVerificationMetadata` with `VerificationMetadataReading`,
+  `VerificationMetadataDocument`, `TrustEntry`, `TrustedKeyEntry`, `ComponentEntry`, `isDavilsGroup` and
+  `mayMatchDavils` in `com.davils.kreate.settings.verification`, and `escapedForMessage`, `ruleStrippingProblemOf`, `ciVariablesWith` and
+  `LocalRepositoryRegistry` in `com.davils.kreate.settings.local`, all `@InternalKreateApi` and shared with the
+  project plugin.
+  `LocalExtension` gains `signingKeyFingerprint`.
+
+### Changed
+
+- **A local build is installed as `X.Y.Z-local-SNAPSHOT`** instead of `X.Y.Z-SNAPSHOT`, in every repository and in
+  Kreate's own `:kreate-plugin:kreateLocalPublish`. A record written before 5.7.0 is no longer resolved;
+  `kreateLocalStatus` names the command that publishes it again and `kreateLocalClean` removes it.
+- **`./gradlew kreateLocalPublish` at the root of Kreate installs the plugin, the settings plugin and the Detekt rule
+  set together.** The plugin depends on the other two at its own version, which a local build of the plugin alone left
+  unresolvable.
+- **A build that cannot reach the local repository fails while local mode is on**, with the snippet that declares it:
+  when project repositories are rejected or ignored, or preferred while the settings script declares repositories of
+  its own, and the settings script does not declare the local one, or when `exclusiveContent` keeps the declared one
+  out.
+- **Dependency verification admits local builds through exactly one rule**, written verbatim, reason included:
+  `<trust group="^com[.]davils($|([.].*))" version=".*-local-SNAPSHOT" regex="true" reason="Builds installed by
+  kreateLocalPublish are unsigned and exist on this machine only. Every other com.davils artifact is verified by its
+  signature."/>`. The pipeline removes it by its exact text before a CI build. While local mode is on, a root build
+  whose verification metadata lacks it, carries a variant of it or cannot be read fails before anything resolves.
+- **Both plugins read `gradle/verification-metadata.xml` with one parser that reads it as Gradle does** and refuses
+  what could be read two ways: a DOCTYPE, prefixed elements or attributes, unknown elements, unknown attributes on a
+  `<trust>`, a repeated `<configuration>`, `<trusted-artifacts>` or `<components>`, a nested
+  `<trusted-artifacts>`, a processing instruction, a file that is not UTF-8, and a `<trust>` that may cover `com.davils`
+  written with a character or entity reference outside its `reason`.
+- **A CI variable set to an empty value, `false` or `0` no longer means CI**, in both plugins and in Kreate's own build,
+  which now knows all seven variables. The seven always count: `ciEnvironmentVariables` of both plugins can only add
+  variables, so configuring it can no longer switch the detection of a common pipeline off.
+- **`LocalModule` refuses names that could leave the local repository**, such as `..`, and `kreateLocalClean` compares
+  canonical paths and skips a group outside the repository.
+- **Values a failure message echoes are escaped**, so a control character in a coordinate, a library name or a path
+  cannot rewrite the message.
+- **Placeholders in `<localRepository>` of `~/.m2/settings.xml` are replaced as Gradle replaces them.** A
+  `${user.home}` or `${env.NAME}` becomes the system property or environment variable of that name, so Kreate checks
+  and declares the directory `kreateLocalPublish` installs into. Kreate still locates the local Maven repository
+  differently from Gradle's `mavenLocal()` in three cases: it does not read the global `$M2_HOME/conf/settings.xml`, it
+  keeps a placeholder without a value as written where Gradle fails, and it expands a leading `~/` that Gradle keeps.
+  In each, a local build from the directory Gradle would use is refused, never admitted. Aligning the two is planned
+  for 5.7.1.
+
+### Security
+
+- **No repository but the local one is asked for a local version of `com.davils`.** The settings plugin excludes
+  `-local-SNAPSHOT` versions of `com.davils` and its subgroups, and their timestamped form, from every other repository
+  of `pluginManagement` and `dependencyResolutionManagement` and from the repositories and build script repositories
+  of every project, and the project plugin from every repository of its projects. Right before every resolution the
+  settings plugin applies the exclusion again to each repository that resolution uses, which also reaches the
+  `buildscript { }` block of a script plugin applied with `apply(from = ...)` and detached configurations. A
+  `mavenLocal()` the build declares itself is excluded too: only the repository Kreate declared is exempt, and it
+  serves nothing but `-local-SNAPSHOT` versions. A repository Gradle used before Kreate saw it, such as one of a
+  settings script's `buildscript { }` block, can no longer be changed and is left to the check below. Only the very
+  repository object Kreate declared is exempt, and only while it still points where Kreate pointed it: once a build
+  points it elsewhere it is excluded like any other, and a resolution fails when Gradle had already used it. A value a
+  build sets on a repository exempts nothing. Local versions of other groups are left to dependency verification.
+- **Every dependency graph a build resolves is checked for where its local versions came from.** Behind the exclusion,
+  the settings plugin inspects each graph its build resolves once it has applied, including those of detached
+  configurations and of script plugins. A local version of `com.davils` has to be one `kreateLocalPublish` installed:
+  Kreate's local state has to record its module at that version, its artifacts have to lie in the local Maven
+  repository, and a component without artifacts has to be installed there. A timestamped version is always refused,
+  as Kreate never installs one. A resolution that fails, for example under `failOnVersionConflict()` or
+  `failOnNonReproducibleResolution()`, is checked as well: Gradle hides the components it selected from the result,
+  while a lenient view still hands out their files from whichever variant it reselects, so Kreate reads them from
+  Gradle's internal record of the graph and fails the build when it cannot. A refusal fails the resolution, so the
+  request that started it receives no file. In CI every local version is refused. When the settings plugin applies,
+  and when it starts protecting a composite, it also checks what the settings scripts of the root and of the plugin
+  builds Gradle already configured resolved, after Gradle has loaded it; applied from an init script before the
+  settings script ran, it checks that script's classpath once the script has been evaluated.
+- **A root build that carries the trust rule protects its composite itself.** Before Gradle runs the settings script of
+  any other build of it, an included build at any depth, a plugin build an included build names in `pluginManagement {
+  includeBuild() }`, or the `buildSrc` of any of them, the settings plugin excludes local versions from the repositories
+  of that script's `buildscript { }` block, of its plugins, of its dependency resolution, of its projects and of the
+  build scripts of those projects, and installs the check of every dependency graph in that build, whether that build
+  applies the settings plugin, an older Kreate or none. Each such build has to declare its plugin repositories rather
+  than leave them to the implicit Gradle Plugin Portal, and fails before its projects load when it does not; the failure
+  names its settings directory and prints the block to add. Whichever build of the tree applies the settings plugin
+  first starts the protection, so a plugin build of the root that applies it protects what it includes. A plugin build
+  the root names itself is configured before any settings plugin of the root applies: it has to apply the settings
+  plugin 5.7.0 or later itself, or the build fails once the root's settings plugin applies, after its build script has
+  been resolved; a plugin class of that name counts only when it carries 5.7.0 or later and, when it is a local build,
+  matches byte for byte one of the local versions the settings script of that build resolved, which the check above
+  vouches for. Any other local build of the plugin in that build fails it with a message saying so; one an init
+  script applies is not checked, since it is the plugin that runs the checks. The root build has to apply the settings plugin itself: when it carries the rule and only another build applies the
+  plugin, the build fails and names the root build. Kreate finds the builds through the build registry and the build
+  tree listener manager of Gradle, which are internal; a root build that carries the rule fails when they cannot be
+  reached, and when Gradle did not report a build of the registry by the time the root build has loaded its projects.
+- **A CI build fails at settings time while the root build's metadata still admits local builds**, carrying the trust
+  rule, a variant of it, or a file Kreate cannot read, before Gradle loads the builds the root includes; plugin builds
+  the root names in `pluginManagement { includeBuild() }` have been configured by then. The root of a build tree a
+  `GradleBuild` task starts counts as a root. A run with `--write-verification-metadata`, which the pipeline uses to
+  regenerate the committed file, rule included, is let through; local versions stay excluded and refused in it.
+- **A `-local` version is never uploaded.** Every upload to a Maven or Ivy repository and `publishPlugins` refuse it,
+  in consuming builds and in Kreate's own build.
+- **A CI build refuses to resolve a `-local-SNAPSHOT` version** in any dependency graph a build that applies the
+  settings plugin resolves once it has applied, detached configurations and the build scripts of its projects and
+  script plugins included, even with local mode off.
+- **`--write-verification-metadata` is refused while local mode is on**, by the settings plugin and the project
+  plugin, like `--write-locks`, so the checksums of a local build never reach the committed metadata.
+
 ## 5.6.3
 
 ### Fixed

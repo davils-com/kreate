@@ -107,12 +107,6 @@ class BuildLogicLocalFunctionalTest : FunSpec({
                 id("com.davils.kreate.settings")
             }
 
-            dependencyResolutionManagement {
-                repositories {
-                    mavenCentral()
-                }
-            }
-
             rootProject.name = "build-logic"
             """.trimIndent()
         )
@@ -121,7 +115,98 @@ class BuildLogicLocalFunctionalTest : FunSpec({
         return fixture
     }
 
+    fun davilsSettings(name: String, extra: String = ""): String =
+        """
+        pluginManagement {
+            repositories {
+                gradlePluginPortal()
+            }
+        }
+
+        plugins {
+            id("com.davils.kreate.settings")
+        }
+
+        dependencyResolutionManagement {
+            repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+
+            repositories {
+                val kreateLocal = kreateSettings.localRepository(this)
+
+                exclusiveContent {
+                    forRepositories(*listOfNotNull(kreateLocal).toTypedArray())
+                    filter { includeGroupAndSubgroups("com.davils") }
+                }
+            }
+        }
+
+        rootProject.name = "$name"
+        $extra
+        """.trimIndent()
+
+    fun davilsConsumerWithBuildLogic(producer: KreateBuildFixture): KreateBuildFixture {
+        val fixture = KreateBuildFixture.createIn(workspace)
+        fixture.resolvingFrom(producer)
+        fixture.write("settings.gradle.kts", davilsSettings("consumer", "includeBuild(\"build-logic\")"))
+        fixture.write("build.gradle.kts", "")
+        fixture.write("gradle.properties", "org.gradle.dependency.verification=strict")
+        fixture.write(
+            "gradle/verification-metadata.xml",
+            """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <verification-metadata xmlns="https://schema.gradle.org/dependency-verification">
+               <configuration>
+                  <verify-metadata>true</verify-metadata>
+                  <verify-signatures>true</verify-signatures>
+                  <trusted-artifacts>
+                     ${KreateBuildFixture.LOCAL_TRUST_RULE}
+                  </trusted-artifacts>
+               </configuration>
+               <components/>
+            </verification-metadata>
+            """.trimIndent()
+        )
+        fixture.write("build-logic/settings.gradle.kts", davilsSettings("build-logic"))
+        fixture.write(
+            "build-logic/build.gradle.kts",
+            """
+            val conventions = configurations.create("conventions") { isTransitive = false }
+
+            dependencies {
+                conventions("com.davils.fixture:conventions:1.0.0")
+            }
+
+            tasks.register("printResolved") {
+                val files = conventions.incoming.files
+                val resolved = conventions.incoming.resolutionResult.rootComponent.map { root ->
+                    root.dependencies
+                        .filterIsInstance<org.gradle.api.artifacts.result.ResolvedDependencyResult>()
+                        .map { it.selected.moduleVersion?.toString() }
+                }
+                doLast {
+                    resolved.get().forEach { println("RESOLVED ${'$'}it") }
+                    files.forEach { println("FILE ${'$'}{it.name}") }
+                }
+            }
+            """.trimIndent()
+        )
+        return fixture
+    }
+
     context("com.davils.kreate.settings in an included build") {
+        test("reaches build-logic through exclusiveContent, with project repositories rejected and verification on") {
+            val conventions = producer()
+            val build = conventions.file("build.gradle.kts")
+            build.writeText(build.readText().replace("group = \"com.example\"", "group = \"com.davils.fixture\""))
+            conventions.build("kreateLocalPublish")
+
+            val app = davilsConsumerWithBuildLogic(conventions)
+            val result = app.build(":build-logic:printResolved")
+
+            result.output shouldContain "RESOLVED com.davils.fixture:conventions:1.0.0-local-SNAPSHOT"
+            result.output shouldContain "FILE conventions-1.0.0-local-SNAPSHOT"
+        }
+
         test("substitutes into build-logic, which never applies the project plugin") {
             val conventions = producer()
             conventions.build("kreateLocalPublish")
@@ -129,7 +214,7 @@ class BuildLogicLocalFunctionalTest : FunSpec({
             val app = consumerWithBuildLogic(conventions)
             val result = app.build("-p", "build-logic", "printResolved")
 
-            result.output shouldContain "RESOLVED com.example:conventions:1.0.0-SNAPSHOT"
+            result.output shouldContain "RESOLVED com.example:conventions:1.0.0-local-SNAPSHOT"
         }
 
         test("deactivates locking that the included build's own script switched on") {
@@ -147,7 +232,7 @@ class BuildLogicLocalFunctionalTest : FunSpec({
             conventions.build("kreateLocalPublish")
             val result = app.build("-p", "build-logic", "printResolved")
 
-            result.output shouldContain "RESOLVED com.example:conventions:1.0.0-SNAPSHOT"
+            result.output shouldContain "RESOLVED com.example:conventions:1.0.0-local-SNAPSHOT"
             committedLockFile.readText() shouldBe pinned
         }
     }

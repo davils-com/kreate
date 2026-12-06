@@ -23,10 +23,21 @@ import com.davils.kreate.settings.local.isActive
 import com.davils.kreate.settings.local.resolveLocalMode
 import com.davils.kreate.settings.local.workspace
 import org.gradle.api.Project
+import org.gradle.api.publish.ivy.IvyPublication
+import org.gradle.api.publish.ivy.tasks.PublishToIvyRepository
+import org.gradle.api.publish.maven.MavenPublication
 import org.gradle.api.publish.maven.tasks.PublishToMavenRepository
 import org.gradle.kotlin.dsl.withType
 
+private const val PUBLISH_PLUGINS_TASK: String = "publishPlugins"
+
+private const val PLUGIN_PORTAL: String = "Gradle Plugin Portal"
+
 internal fun Project.initializePublish(extension: KreateExtension) {
+    refuseLocalVersionUploads()
+    refuseLocalIvyUploads()
+    refuseLocalPluginPortalUploads()
+
     val publishConfig = extension.project.publish
     if (!publishConfig.enabled.get()) return
 
@@ -37,6 +48,39 @@ internal fun Project.initializePublish(extension: KreateExtension) {
     registerReleaseGuard(extension)
     guardRemotePublishing(extension)
 }
+
+private fun Project.refuseLocalVersionUploads() {
+    tasks.withType<PublishToMavenRepository>()
+        .configureEach {
+            val upload = this
+            val coordinate = providers.provider { upload.publication.coordinateOf() }
+            val target = providers.provider { upload.repository.name }
+            doFirst(LocalVersionUploadRefusal(coordinate, target))
+        }
+}
+
+private fun Project.refuseLocalIvyUploads() {
+    tasks.withType<PublishToIvyRepository>()
+        .configureEach {
+            val upload = this
+            val coordinate = providers.provider { upload.publication.coordinateOf() }
+            val target = providers.provider { upload.repository.name }
+            doFirst(LocalVersionUploadRefusal(coordinate, target))
+        }
+}
+
+private fun Project.refuseLocalPluginPortalUploads() {
+    val published = "$group:$name:$version"
+    val coordinate = providers.provider { published }
+    val target = providers.provider { PLUGIN_PORTAL }
+    tasks.matching { task -> task.name == PUBLISH_PLUGINS_TASK }.configureEach {
+        doFirst(LocalVersionUploadRefusal(coordinate, target))
+    }
+}
+
+private fun MavenPublication.coordinateOf(): String = "$groupId:$artifactId:$version"
+
+private fun IvyPublication.coordinateOf(): String = "$organisation:$module:$revision"
 
 private fun Project.guardRemotePublishing(extension: KreateExtension) {
     val mode = resolveLocalMode(

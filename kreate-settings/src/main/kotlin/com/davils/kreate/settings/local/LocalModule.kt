@@ -61,11 +61,25 @@ public data class LocalModule(
     public companion object {
         private const val serialVersionUID: Long = 1L
 
+        private const val CURRENT_DIRECTORY: String = "."
+
+        private const val PARENT_DIRECTORY: String = ".."
+
+        private val SAFE_SEGMENT: Regex = Regex("[A-Za-z0-9_.-]+")
+
+        private fun isSafeSegment(segment: String): Boolean {
+            val isTraversal = segment == CURRENT_DIRECTORY || PARENT_DIRECTORY in segment
+            return !isTraversal && SAFE_SEGMENT.matches(segment)
+        }
+
         /**
          * Parses a `group:name` coordinate.
          *
+         * Both parts become directories of the local Maven repository, so each has to consist of
+         * letters, digits, `_`, `.` and `-` only, and neither may be `.` or contain `..`.
+         *
          * @param value The coordinate to parse.
-         * @return The parsed module, or `null` if the value is not a `group:name` pair.
+         * @return The parsed module, or `null` if the value is not a safe `group:name` pair.
          * @since 3.2.0
          */
         public fun parse(value: String): LocalModule? {
@@ -74,7 +88,7 @@ public data class LocalModule(
             val name = trimmed.substringAfter(COORDINATE_SEPARATOR, missingDelimiterValue = "").trim()
 
             val separators = trimmed.count { it == COORDINATE_SEPARATOR }
-            val isWellFormed = separators == SEPARATORS_IN_COORDINATE && group.isNotEmpty() && name.isNotEmpty()
+            val isWellFormed = separators == SEPARATORS_IN_COORDINATE && isSafeSegment(group) && isSafeSegment(name)
             if (!isWellFormed) return null
 
             return LocalModule(group, name)

@@ -37,6 +37,20 @@ class LocalModuleTest : FunSpec({
                 LocalModule.parse("com.example:") shouldBe null
             }
 
+            test("rejects parts that would leave their directory") {
+                LocalModule.parse(".:library") shouldBe null
+                LocalModule.parse("com.example:..") shouldBe null
+                LocalModule.parse("com..example:library") shouldBe null
+                LocalModule.parse("com/example:library") shouldBe null
+                LocalModule.parse("com.example:lib\\rary") shouldBe null
+                LocalModule.parse("com.example:lib rary") shouldBe null
+            }
+
+            test("accepts letters, digits, dots, underscores and dashes") {
+                LocalModule.parse("com.example_1:library-core.jvm") shouldBe
+                    LocalModule("com.example_1", "library-core.jvm")
+            }
+
             test("renders back to the form it was parsed from") {
                 LocalModule("com.example", "library-core").coordinate shouldBe "com.example:library-core"
             }

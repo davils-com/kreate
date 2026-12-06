@@ -30,8 +30,10 @@ private const val RELEASE_TAG_VARIABLE: String = "CI_COMMIT_TAG"
 
 private const val TAG_PREFIX: String = "v"
 
-public fun publishedVersion(providers: ProviderFactory, settingsDirectory: Directory): String {
+public fun publishedVersion(providers: ProviderFactory, settingsDirectory: Directory, local: Boolean): String {
     val declared = compositeVersion(providers, settingsDirectory)
+    if (local) return localOf(declared)
+
     val tag = releaseTag(providers) ?: return snapshotOf(declared)
 
     val released = tag.removePrefix(TAG_PREFIX)
@@ -56,6 +58,11 @@ public fun compositeVersion(providers: ProviderFactory, settingsDirectory: Direc
 private fun releaseTag(providers: ProviderFactory): String? {
     val tag = providers.environmentVariable(RELEASE_TAG_VARIABLE).orNull
     return tag?.takeIf { it.isNotBlank() }
+}
+
+private fun localOf(declared: String): String {
+    val release = declared.removeSuffix(SNAPSHOT_SUFFIX)
+    return "$release$LOCAL_VERSION_SUFFIX"
 }
 
 private fun snapshotOf(declared: String): String {

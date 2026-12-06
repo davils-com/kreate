@@ -60,12 +60,6 @@ class LocalResolutionFunctionalTest : FunSpec({
                 id("com.davils.kreate.settings")
             }
 
-            dependencyResolutionManagement {
-                repositories {
-                    mavenCentral()
-                }
-            }
-
             rootProject.name = "consumer"
             """.trimIndent()
         )
@@ -116,7 +110,7 @@ class LocalResolutionFunctionalTest : FunSpec({
                 val app = consumer(library, """library("com.example:library:1.1.0")""")
                 val result = app.build("printResolved")
 
-                result.output shouldContain "RESOLVED com.example:library:1.1.0-SNAPSHOT"
+                result.output shouldContain "RESOLVED com.example:library:1.1.0-local-SNAPSHOT"
             }
 
             test("survives a BOM that constrains the released version") {
@@ -160,7 +154,7 @@ class LocalResolutionFunctionalTest : FunSpec({
 
                 val result = app.build("printResolved")
 
-                result.output shouldContain "RESOLVED com.example:library:1.1.0-SNAPSHOT"
+                result.output shouldContain "RESOLVED com.example:library:1.1.0-local-SNAPSHOT"
             }
 
             test("leaves a sibling in the same group that was never published locally alone") {
@@ -202,7 +196,7 @@ class LocalResolutionFunctionalTest : FunSpec({
 
                 val result = app.build("printResolved")
 
-                result.output shouldContain "RESOLVED com.example:library:1.1.0-SNAPSHOT"
+                result.output shouldContain "RESOLVED com.example:library:1.1.0-local-SNAPSHOT"
                 result.output shouldContain "RESOLVED com.example:sibling:2.5.0"
             }
         }
@@ -223,7 +217,7 @@ class LocalResolutionFunctionalTest : FunSpec({
                 val result = app.build("printResolved", "-Pkreate.local=false")
 
                 result.output shouldContain "RESOLVED com.example:library:1.1.0"
-                result.output shouldNotContain "1.1.0-SNAPSHOT"
+                result.output shouldNotContain "1.1.0-local-SNAPSHOT"
             }
 
             test("does nothing at all in CI") {
@@ -250,7 +244,7 @@ class LocalResolutionFunctionalTest : FunSpec({
 
                 result.output shouldContain "Kreate local mode is ON"
                 result.output shouldContain "library"
-                result.output shouldContain "1.1.0-SNAPSHOT"
+                result.output shouldContain "1.1.0-local-SNAPSHOT"
                 result.output shouldContain "Dependency locking is off"
             }
 
@@ -261,7 +255,7 @@ class LocalResolutionFunctionalTest : FunSpec({
                 val result = app.build("printResolved")
 
                 result.output shouldNotContain "Kreate local mode is ON"
-                result.output shouldNotContain "1.1.0-SNAPSHOT"
+                result.output shouldNotContain "1.1.0-local-SNAPSHOT"
             }
         }
     }

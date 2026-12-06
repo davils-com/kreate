@@ -20,8 +20,10 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.collections.shouldContainExactly
+import io.kotest.matchers.collections.shouldNotContain
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.shouldNotBe
+import io.kotest.matchers.string.shouldContain
 import java.io.File
 
 class LocalWorkspaceStateTest : FunSpec({
@@ -30,7 +32,7 @@ class LocalWorkspaceStateTest : FunSpec({
 
     fun library(
         name: String = "library",
-        version: String = "1.1.0-SNAPSHOT",
+        version: String = "1.1.0-local-SNAPSHOT",
         repository: File = File("/workspace/library"),
         modules: List<LocalModule> = listOf(
             LocalModule("com.example", "library-bom"),
@@ -91,10 +93,10 @@ class LocalWorkspaceStateTest : FunSpec({
 
             test("replaces the previous record of the same library") {
                 val stateDirectory = workspace.freshDirectory()
-                writeLocalLibrary(stateDirectory, library(version = "1.1.0-SNAPSHOT"))
-                writeLocalLibrary(stateDirectory, library(version = "1.2.0-SNAPSHOT"))
+                writeLocalLibrary(stateDirectory, library(version = "1.1.0-local-SNAPSHOT"))
+                writeLocalLibrary(stateDirectory, library(version = "1.2.0-local-SNAPSHOT"))
 
-                readLocalWorkspace(stateDirectory).libraries.single().version shouldBe "1.2.0-SNAPSHOT"
+                readLocalWorkspace(stateDirectory).libraries.single().version shouldBe "1.2.0-local-SNAPSHOT"
             }
 
             test("records the time of writing when no publication time is given") {
@@ -126,6 +128,46 @@ class LocalWorkspaceStateTest : FunSpec({
                     writeLocalLibrary(stateDirectory, library(version = "1.1.0"))
                 }
             }
+
+            test("a plain snapshot, which a remote snapshot repository could serve as well") {
+                val stateDirectory = workspace.freshDirectory()
+
+                val failure = shouldThrow<IllegalArgumentException> {
+                    writeLocalLibrary(stateDirectory, library(version = "1.1.0-SNAPSHOT"))
+                }
+
+                failure.message.orEmpty() shouldContain "-local-SNAPSHOT"
+            }
+        }
+
+        context("reading a record of an older Kreate") {
+
+            test("returns a plain snapshot as stale and never as a library to resolve") {
+                val stateDirectory = workspace.freshDirectory()
+                writeLocalLibrary(stateDirectory, library(name = "current"))
+                File(stateDirectory, "com.example.old$STATE_EXTENSION")
+                    .writeText("library=old\ngroup=com.example\nversion=1.0.0-SNAPSHOT\nmodules=com.example:old\n")
+
+                val read = readLocalWorkspace(stateDirectory)
+
+                read.libraries.map { it.library } shouldBe listOf("current")
+                read.stale.map { it.library } shouldBe listOf("old")
+                read.substitutions.keys shouldNotContain "com.example:old"
+                read.hasRecords shouldBe true
+            }
+
+            test("counts a workspace holding only stale records as having records but nothing to resolve") {
+                val stateDirectory = workspace.freshDirectory()
+                File(stateDirectory, "com.example.old$STATE_EXTENSION")
+                    .writeText("library=old\ngroup=com.example\nversion=1.0.0-SNAPSHOT\nmodules=com.example:old\n")
+
+                val read = readLocalWorkspace(stateDirectory)
+
+                read.isEmpty shouldBe true
+                read.hasRecords shouldBe true
+                read.restrictedTo(setOf("old")).stale.map { it.library } shouldBe listOf("old")
+                read.restrictedTo(setOf("other")).hasRecords shouldBe false
+            }
         }
 
         context("reading a directory that is not intact") {
@@ -155,13 +197,13 @@ class LocalWorkspaceStateTest : FunSpec({
                         .writeText("library=hostile\ngroup=com.example\nversion=$version\nmodules=com.example:a\n")
                 }
 
-                readLocalWorkspace(stateDirectory).isEmpty shouldBe true
+                readLocalWorkspace(stateDirectory).hasRecords shouldBe false
             }
 
             test("skips a record naming no modules, which would substitute nothing") {
                 val stateDirectory = workspace.freshDirectory()
                 File(stateDirectory, "com.example.empty$STATE_EXTENSION")
-                    .writeText("library=empty\ngroup=com.example\nversion=1.0.0-SNAPSHOT\nmodules=\n")
+                    .writeText("library=empty\ngroup=com.example\nversion=1.0.0-local-SNAPSHOT\nmodules=\n")
 
                 readLocalWorkspace(stateDirectory).isEmpty shouldBe true
             }
@@ -180,7 +222,7 @@ class LocalWorkspaceStateTest : FunSpec({
                 val complete = mapOf(
                     "library" to "partial",
                     "group" to "com.example",
-                    "version" to "1.0.0-SNAPSHOT",
+                    "version" to "1.0.0-local-SNAPSHOT",
                     "modules" to "com.example:partial"
                 )
                 listOf("library", "group", "version").forEach { missing ->
@@ -202,7 +244,7 @@ class LocalWorkspaceStateTest : FunSpec({
             test("reads a minimal record without repository and Kreate version") {
                 val stateDirectory = workspace.freshDirectory()
                 File(stateDirectory, "com.example.minimal$STATE_EXTENSION").writeText(
-                    "library=minimal\ngroup=com.example\nversion=1.0.0-SNAPSHOT\nmodules=com.example:minimal\n"
+                    "library=minimal\ngroup=com.example\nversion=1.0.0-local-SNAPSHOT\nmodules=com.example:minimal\n"
                 )
 
                 val read = readLocalWorkspace(stateDirectory).libraries.single()
@@ -227,9 +269,9 @@ class LocalWorkspaceStateTest : FunSpec({
                 val localWorkspace = LocalWorkspace(listOf(library()))
 
                 localWorkspace.substitutions shouldBe mapOf(
-                    "com.example:library-bom" to "1.1.0-SNAPSHOT",
-                    "com.example:library-core" to "1.1.0-SNAPSHOT",
-                    "com.example:library-core-jvm" to "1.1.0-SNAPSHOT"
+                    "com.example:library-bom" to "1.1.0-local-SNAPSHOT",
+                    "com.example:library-core" to "1.1.0-local-SNAPSHOT",
+                    "com.example:library-core-jvm" to "1.1.0-local-SNAPSHOT"
                 )
             }
 
