@@ -30,6 +30,7 @@ import com.davils.kreate.settings.local.stateDirectoryOf
 import org.gradle.api.Action
 import org.gradle.api.GradleException
 import org.gradle.api.artifacts.ArtifactView
+import org.gradle.api.artifacts.Configuration
 import org.gradle.api.artifacts.DependencyResolutionListener
 import org.gradle.api.artifacts.ResolvableDependencies
 import org.gradle.api.artifacts.component.ComponentIdentifier
@@ -59,7 +60,10 @@ internal fun Settings.checkLocalOrigins(ciVariable: () -> String?) {
 
 internal fun Settings.checkSettingsClasspath(ciVariable: () -> String?) {
     val classpath = buildscript.configurations.findByName(SETTINGS_CLASSPATH) ?: return
-    localOriginCheckOf(ciVariable).afterResolve(classpath.incoming)
+    val check = localOriginCheckOf(ciVariable)
+    if (classpath.state != Configuration.State.UNRESOLVED) return check.afterResolve(classpath.incoming)
+
+    gradle.settingsEvaluated(Action<Settings> { check.afterResolve(classpath.incoming) })
 }
 
 private fun Settings.localOriginCheckOf(ciVariable: () -> String?): LocalOriginCheck {

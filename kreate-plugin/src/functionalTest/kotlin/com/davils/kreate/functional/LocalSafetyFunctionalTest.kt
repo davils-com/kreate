@@ -41,12 +41,16 @@ group = "com.davils.fixture"
 version = "1.1.0-local-SNAPSHOT"
 """
 
-private fun appliedFromPluginClasspath(name: String): String {
+private fun pluginClasspathFiles(): String {
     val metadata = java.util.Properties()
     val resource = KreateBuildFixture::class.java.getResourceAsStream("/plugin-under-test-metadata.properties")
     requireNotNull(resource) { "The plugin under test metadata is missing." }.use(metadata::load)
     val classpath = metadata.getProperty("implementation-classpath").split(File.pathSeparator)
-    val files = classpath.joinToString { "\"${File(it).invariantSeparatorsPath}\"" }
+    return classpath.joinToString { "\"${File(it).invariantSeparatorsPath}\"" }
+}
+
+private fun appliedFromPluginClasspath(name: String): String {
+    val files = pluginClasspathFiles()
     return """
         |buildscript { dependencies { classpath(files($files)) } }
         |apply(plugin = "com.davils.kreate.settings")
@@ -281,6 +285,50 @@ class LocalSafetyFunctionalTest : FunSpec({
             app.write("build.gradle.kts", "")
 
             app.build("help")
+        }
+    }
+
+    context("the settings plugin an init script applies before the settings script runs") {
+
+        fun applyingInitScript(app: KreateBuildFixture): File = app.write(
+            "init.gradle.kts",
+            """
+            initscript { dependencies { classpath(files(${pluginClasspathFiles()})) } }
+            beforeSettings { apply(mapOf("plugin" to com.davils.kreate.settings.KreateSettingsPlugin::class.java)) }
+            """.trimIndent()
+        )
+
+        fun settingsResolving(remote: File, version: String): String =
+            PLUGIN_REPOSITORIES + """
+            buildscript {
+                repositories { maven("${remote.toURI()}") }
+                dependencies { classpath("$LIBRARY:$version") }
+            }
+            rootProject.name = "app"
+            """.trimIndent()
+
+        test("lets the settings script add to its classpath after the plugin applied") {
+            val app = KreateBuildFixture.createIn(workspace)
+            app.admitLocalBuilds()
+            app.write("settings.gradle.kts", settingsResolving(fakeRemote("1.0.0"), "1.0.0"))
+            app.write("build.gradle.kts", "")
+
+            val initScript = applyingInitScript(app).absolutePath
+            val result = app.build("help", "--init-script", initScript, "--dependency-verification=off")
+
+            result.output shouldNotContain "Cannot mutate"
+        }
+
+        test("keeps a local version from a remote off the classpath of the settings script") {
+            val app = KreateBuildFixture.createIn(workspace)
+            app.admitLocalBuilds()
+            val remote = fakeRemote("1.1.0-local-SNAPSHOT")
+            app.write("settings.gradle.kts", settingsResolving(remote, "1.1.0-local-SNAPSHOT"))
+            app.write("build.gradle.kts", "")
+
+            val result = app.buildAndFail("help", "--init-script", applyingInitScript(app).absolutePath)
+
+            result.output shouldContain "Could not find $LIBRARY:1.1.0-local-SNAPSHOT"
         }
     }
 

@@ -76,8 +76,12 @@ internal fun resolvedDependencies(
     return dependencies
 }
 
-internal fun FakeSettings.resolvesClasspath(dependencies: ResolvableDependencies) {
+internal fun FakeSettings.resolvesClasspath(
+    dependencies: ResolvableDependencies,
+    state: Configuration.State = Configuration.State.RESOLVED
+) {
     val classpath = mockk<Configuration>()
+    every { classpath.state } returns state
     every { classpath.incoming } returns dependencies
     every { buildscriptConfigurations.findByName("classpath") } returns classpath
 }

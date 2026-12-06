@@ -79,7 +79,7 @@ internal class FakeSettings(
 
     val listeners: MutableList<Any> = mutableListOf()
 
-    private val evaluated = slot<Action<in Settings>>()
+    private val evaluated: MutableList<Action<in Settings>> = mutableListOf()
 
     val settings: Settings = mockk()
 
@@ -89,7 +89,7 @@ internal class FakeSettings(
         every { startParameter.writeDependencyVerifications } returns writtenVerifications
         every { startParameter.dependencyVerificationMode } returns verificationMode
 
-        every { gradle.settingsEvaluated(capture(evaluated)) } returns Unit
+        every { gradle.settingsEvaluated(any<Action<in Settings>>()) } answers { evaluated.add(firstArg()) }
         every { gradle.addListener(any()) } answers { listeners.add(firstArg()) }
         every { gradle.extensions } returns fakeExtensions()
         every { gradle.gradleUserHomeDir } returns gradleUserHome
@@ -136,7 +136,7 @@ internal class FakeSettings(
     }
 
     fun evaluate() {
-        evaluated.captured.execute(settings)
+        evaluated.toList().forEach { action -> action.execute(settings) }
     }
 
     private fun descriptorOf(path: String, vararg children: ProjectDescriptor): ProjectDescriptor {

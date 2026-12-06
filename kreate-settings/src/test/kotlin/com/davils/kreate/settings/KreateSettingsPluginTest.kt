@@ -51,6 +51,7 @@ import org.gradle.api.Action
 import org.gradle.api.GradleException
 import org.gradle.api.IsolatedAction
 import org.gradle.api.Project
+import org.gradle.api.artifacts.Configuration
 import org.gradle.api.artifacts.ResolvableDependencies
 import org.gradle.api.artifacts.dsl.RepositoryHandler
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository
@@ -103,7 +104,8 @@ class KreateSettingsPluginTest : FunSpec({
         writtenVerifications: List<String> = emptyList(),
         verificationMode: DependencyVerificationMode = DependencyVerificationMode.STRICT,
         parent: GradleInternal? = null,
-        classpath: ResolvableDependencies? = null
+        classpath: ResolvableDependencies? = null,
+        classpathState: Configuration.State = Configuration.State.RESOLVED
     ): FakeSettings {
         val fake = FakeSettings(
             providers = providers,
@@ -117,7 +119,7 @@ class KreateSettingsPluginTest : FunSpec({
         )
         every { fake.extensions.create("kreateSettings", KreateSettingsExtension::class.java, *anyVararg()) } returns
             extension
-        classpath?.let(fake::resolvesClasspath)
+        classpath?.let { dependencies -> fake.resolvesClasspath(dependencies, classpathState) }
         KreateSettingsPlugin().apply(fake.settings)
         return fake
     }
@@ -193,6 +195,23 @@ class KreateSettingsPluginTest : FunSpec({
 
             val failure = shouldThrow<GradleException> { applied(extension(), fakeProviders(), classpath = classpath) }
 
+            failure.message.orEmpty() shouldContain "com.davils:victim:1.1.0-local-SNAPSHOT"
+        }
+
+        test("checks a settings classpath still unresolved at apply once the settings script was evaluated") {
+            val local = moduleOf("com.davils", "victim", "1.1.0-local-SNAPSHOT")
+            val jar = File(workspace.freshDirectory("cache"), "victim-1.1.0-local-SNAPSHOT.jar")
+            val classpath = resolvedDependencies(listOf(local), mapOf(local to listOf(jar)))
+
+            val fake = applied(
+                extension(),
+                fakeProviders(),
+                classpath = classpath,
+                classpathState = Configuration.State.UNRESOLVED
+            )
+
+            verify(exactly = 0) { classpath.resolutionResult }
+            val failure = shouldThrow<GradleException> { fake.evaluate() }
             failure.message.orEmpty() shouldContain "com.davils:victim:1.1.0-local-SNAPSHOT"
         }
 
