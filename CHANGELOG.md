@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 5.7.1 - 2026-12-06
+
+The first use of local mode across repositories showed four faults. Every repository that resolves a local build should
+move to 5.7.1.
+
+### Fixed
+
+- **A local build replaces a module only where the build requests it, and is no longer forced.** Local mode forced
+  every recorded module onto every configuration, so a build that never requests one still reported a
+  `DEPENDENCY_OVERRIDE` per module and blocked. A dependency rule now picks the local version of a requested module and
+  gives the reason `resolved from a local build`. The new rule `LOCAL_BUILD` reports such a module as a notice that
+  never blocks; a `force` the build declares itself still reports `DEPENDENCY_OVERRIDE`.
+- **Dependency locking stays on in local mode.** It was switched off for every configuration, which reported
+  `LENIENT_LOCKING` and hid the lock state of everything else. Only a configuration that declares or constrains a
+  recorded module, or whose lock state lists one, is unlocked now; every other one stays locked, strictly. Local mode
+  changes neither the severity nor the blocking of any finding: one that is only reported still never blocks.
+- **`--write-locks` and `--write-verification-metadata` are refused only once a resolution reaches a local build**,
+  with the same message, which now names only the modules it reached. They were refused in any build while local mode
+  was on, naming every recorded module, even in a repository that uses none. `kreateResolveAndLockAll` now fails on a
+  module of a locked classpath it cannot resolve, which Gradle leaves out of the lock file, instead of reporting
+  success.
+- **A multiplatform consumer resolves the metadata variant of a local build.** Gradle hands that artifact out from a
+  copy in its own cache, under the name the Gradle module metadata gives it, and Kreate refused it as served by
+  another repository. A copy outside the local Maven repository now counts when its SHA-256 equals that of a file of
+  the same module and version there, and Kreate's local state records the module; content found nowhere in the local
+  Maven repository is still refused.
+
 ## 5.7.0 - 2026-12-06
 
 Every repository that takes part in local development needs 5.7.0 or later, the one that publishes and every one that
