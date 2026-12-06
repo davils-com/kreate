@@ -326,8 +326,8 @@ second check over what the settings scripts of the root and of the plugin builds
 configured resolved, their `buildscript { }` and `plugins { }` blocks included. A local version
 another repository served to them fails the build there, though only after Gradle has loaded it.
 When an init script applies the settings plugin before the settings script runs, the classpath of
-that script is not resolved yet; the plugin checks it once the settings script has been evaluated,
-and leaves it to the script to add to it until then.
+that script holds nothing yet; the plugin leaves it to the script to add to it, and checks it once
+the settings script has been evaluated.
 
 To protect such a build
 anyway, the root can apply the settings plugin before Gradle resolves any plugin build, through the

@@ -51,7 +51,6 @@ import org.gradle.api.Action
 import org.gradle.api.GradleException
 import org.gradle.api.IsolatedAction
 import org.gradle.api.Project
-import org.gradle.api.artifacts.Configuration
 import org.gradle.api.artifacts.ResolvableDependencies
 import org.gradle.api.artifacts.dsl.RepositoryHandler
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository
@@ -105,7 +104,7 @@ class KreateSettingsPluginTest : FunSpec({
         verificationMode: DependencyVerificationMode = DependencyVerificationMode.STRICT,
         parent: GradleInternal? = null,
         classpath: ResolvableDependencies? = null,
-        classpathState: Configuration.State = Configuration.State.RESOLVED
+        isClasspathDeclared: Boolean = true
     ): FakeSettings {
         val fake = FakeSettings(
             providers = providers,
@@ -119,7 +118,7 @@ class KreateSettingsPluginTest : FunSpec({
         )
         every { fake.extensions.create("kreateSettings", KreateSettingsExtension::class.java, *anyVararg()) } returns
             extension
-        classpath?.let { dependencies -> fake.resolvesClasspath(dependencies, classpathState) }
+        classpath?.let { dependencies -> fake.resolvesClasspath(dependencies, isClasspathDeclared) }
         KreateSettingsPlugin().apply(fake.settings)
         return fake
     }
@@ -198,7 +197,7 @@ class KreateSettingsPluginTest : FunSpec({
             failure.message.orEmpty() shouldContain "com.davils:victim:1.1.0-local-SNAPSHOT"
         }
 
-        test("checks a settings classpath still unresolved at apply once the settings script was evaluated") {
+        test("checks a settings classpath still empty at apply once the settings script was evaluated") {
             val local = moduleOf("com.davils", "victim", "1.1.0-local-SNAPSHOT")
             val jar = File(workspace.freshDirectory("cache"), "victim-1.1.0-local-SNAPSHOT.jar")
             val classpath = resolvedDependencies(listOf(local), mapOf(local to listOf(jar)))
@@ -207,7 +206,7 @@ class KreateSettingsPluginTest : FunSpec({
                 extension(),
                 fakeProviders(),
                 classpath = classpath,
-                classpathState = Configuration.State.UNRESOLVED
+                isClasspathDeclared = false
             )
 
             verify(exactly = 0) { classpath.resolutionResult }

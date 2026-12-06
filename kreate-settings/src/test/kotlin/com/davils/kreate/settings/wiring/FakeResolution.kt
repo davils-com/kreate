@@ -22,6 +22,7 @@ import io.mockk.mockk
 import org.gradle.api.artifacts.ArtifactCollection
 import org.gradle.api.artifacts.ArtifactView
 import org.gradle.api.artifacts.Configuration
+import org.gradle.api.artifacts.DependencySet
 import org.gradle.api.artifacts.ModuleVersionIdentifier
 import org.gradle.api.artifacts.ResolvableDependencies
 import org.gradle.api.artifacts.component.BuildIdentifier
@@ -78,10 +79,12 @@ internal fun resolvedDependencies(
 
 internal fun FakeSettings.resolvesClasspath(
     dependencies: ResolvableDependencies,
-    state: Configuration.State = Configuration.State.RESOLVED
+    isDeclared: Boolean = true
 ) {
+    val declared = mockk<DependencySet>()
+    every { declared.isEmpty() } returns !isDeclared
     val classpath = mockk<Configuration>()
-    every { classpath.state } returns state
+    every { classpath.dependencies } returns declared
     every { classpath.incoming } returns dependencies
     every { buildscriptConfigurations.findByName("classpath") } returns classpath
 }
