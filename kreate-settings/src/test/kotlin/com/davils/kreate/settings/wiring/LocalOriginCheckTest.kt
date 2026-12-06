@@ -122,6 +122,43 @@ class LocalOriginCheckTest : FunSpec({
         failure.message.orEmpty() shouldContain ":classpath"
     }
 
+    test("passes a copy Gradle cached under another name when its content is in the local repository") {
+        val repository = workspace.freshDirectory("m2")
+        installed(repository).writeText("metadata variant")
+        val local = module(LOCAL)
+        val cached = File(workspace.freshDirectory("cache"), "victim-metadata-$LOCAL.jar")
+        cached.writeText("metadata variant")
+
+        shouldNotThrowAny {
+            check(repository).afterResolve(dependencies(listOf(local), mapOf(local to listOf(cached))))
+        }
+    }
+
+    test("refuses a cached copy whose content appears nowhere in the local repository") {
+        val repository = workspace.freshDirectory("m2")
+        installed(repository).writeText("metadata variant")
+        val local = module(LOCAL)
+        val cached = File(workspace.freshDirectory("cache"), "victim-metadata-$LOCAL.jar")
+        cached.writeText("metadata VARIANT")
+
+        shouldThrow<GradleException> {
+            check(repository).afterResolve(dependencies(listOf(local), mapOf(local to listOf(cached))))
+        }
+    }
+
+    test("refuses a cached copy of a module Kreate did not record, whatever its content") {
+        val repository = workspace.freshDirectory("m2")
+        installed(repository).writeText("metadata variant")
+        val local = module(LOCAL)
+        val cached = File(workspace.freshDirectory("cache"), "victim-metadata-$LOCAL.jar")
+        cached.writeText("metadata variant")
+
+        shouldThrow<GradleException> {
+            check(repository, state = recorded(module = "other"))
+                .afterResolve(dependencies(listOf(local), mapOf(local to listOf(cached))))
+        }
+    }
+
     test("refuses a local version in the local repository that Kreate did not record") {
         val repository = workspace.freshDirectory("m2")
         val local = module(LOCAL)
