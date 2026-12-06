@@ -84,11 +84,16 @@ private fun placeholderOf(providers: ProviderFactory, name: String): String? {
 /**
  * Resolves the local Maven repository.
  *
- * Follows the same order as Gradle's own `mavenLocal()`, so that a build never publishes to one
- * directory and resolves from another: the `maven.repo.local` system property, then
- * `<localRepository>` in `~/.m2/settings.xml`, then `~/.m2/repository`. Like Gradle, it replaces
- * each `${'$'}{name}` in `<localRepository>` with the value [placeholders] gives for it, so that
- * `${'$'}{user.home}` names the same directory for both. A placeholder without a value stays as it is.
+ * Reads the `maven.repo.local` system property, then `<localRepository>` in `~/.m2/settings.xml`,
+ * then falls back to `~/.m2/repository`, so that `kreateLocalPublish` and the builds resolving its
+ * output use one directory. Like Gradle, it replaces each `${'$'}{name}` in `<localRepository>` with
+ * the value [placeholders] gives for it, so that `${'$'}{user.home}` names the same directory for both.
+ *
+ * It does not follow Gradle's own `mavenLocal()` in every case yet: it does not read the global
+ * `${'$'}M2_HOME/conf/settings.xml`, it keeps a placeholder without a value as written where Gradle
+ * fails, and it expands a leading `~/` that Gradle keeps. In each case Kreate checks and declares a
+ * directory other than the one Gradle would use, so a local build from the latter is refused, never
+ * admitted. Aligning the two is planned for 5.7.1.
  *
  * @param systemProperties The system properties to read, injectable so tests do not have to
  * mutate the JVM's.

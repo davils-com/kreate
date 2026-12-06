@@ -277,10 +277,15 @@ check refuses every local version, recorded or not.
 
 The check also covers a resolution that fails, for example under `failOnVersionConflict()`,
 `failOnNonReproducibleResolution()` or `failOnChangingVersions()`, which every local version
-triggers because it is a changing version. Gradle then hides the resolved components from the
-result, yet a lenient artifact view or a lenient configuration still hands out their files; the
-check asks for those files itself. When it refuses, it fails the resolution, so the request that
-started it receives no file. The artifacts it inspected may already sit in Gradle's cache by then.
+triggers because it is a changing version. Gradle then hides the components it selected from the
+result, yet a lenient artifact view or a lenient configuration still hands out their files, from
+whichever variant a view reselects. The check therefore reads the components Gradle selected from
+Gradle's internal record of the graph, and fails the build when this Gradle version no longer keeps
+that record where %product% expects it. Every local version of `com.davils` among them is held to the
+rules above; for one whose files the check cannot see, it can only confirm that the local Maven
+repository holds the version Kreate recorded, as for a component without artifacts. When it
+refuses, it fails the resolution, so the request that started it receives no file. The artifacts
+Gradle fetched for it may already sit in Gradle's cache by then.
 
 When the root build's metadata carries the rule, the settings plugin protects the other builds of
 the composite itself, whether they apply it or not: an included build, a build an included build
@@ -310,14 +315,19 @@ root's settings plugin applies, after its build script has been resolved. A plug
 name counts only when it is this very plugin, or carries version 5.7.0 or later in its manifest.
 When it is a local build of the plugin, the jar it was loaded from also has to match, byte for
 byte, one of the local versions of `com.davils` that the settings script of that build resolved,
-which the second check then vouches for; a local build of the plugin that reached the build another way, through an init script for
-example, fails it with a message saying so. Gradle loads such a jar from a copy in its own cache,
-so the location of the class alone says nothing about where it came from.
+which the second check then vouches for; any other local build of the plugin in that build, one
+loaded from a file on its settings classpath for example, fails it with a message saying so. Gradle
+loads such a jar from a copy in its own cache, so the location of the class alone says nothing about
+where it came from. A local build of the plugin that an init script applies is not checked at all,
+since it is the very plugin that runs the checks; see the init scripts below.
 
 When the settings plugin applies, and when it starts protecting a composite, it also runs the
 second check over what the settings scripts of the root and of the plugin builds Gradle has already
 configured resolved, their `buildscript { }` and `plugins { }` blocks included. A local version
 another repository served to them fails the build there, though only after Gradle has loaded it.
+When an init script applies the settings plugin before the settings script runs, the classpath of
+that script is not resolved yet; the plugin checks it once the settings script has been evaluated,
+and leaves it to the script to add to it until then.
 
 To protect such a build
 anyway, the root can apply the settings plugin before Gradle resolves any plugin build, through the
@@ -391,7 +401,9 @@ block.
 - **Init scripts.** An init script in `~/.gradle/init.d` or passed with `--init-script` runs
   before any settings plugin, and Gradle resolves the classpath of its `initscript { }` block from
   repositories %product% never sees. It belongs to the machine rather than the repository; keep
-  `com.davils` local versions out of it.
+  `com.davils` local versions out of it. An init script may apply the settings plugin itself, in
+  `beforeSettings { }`, which protects the build as the settings script would; a local build of
+  %product% applied that way runs unchecked, recorded or not, since it is the plugin that checks.
 - **Local versions without artifacts.** For a component without artifacts, such as a platform, the
   second check can only confirm that the local Maven repository holds the same version, not that it
   served it. The exclusion still keeps every remote from serving one.
