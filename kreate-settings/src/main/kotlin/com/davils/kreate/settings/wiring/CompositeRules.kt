@@ -21,6 +21,7 @@ internal class CompositeRules(private val ciVariable: () -> String?) {
     fun protect(settings: Settings) {
         settings.buildscript.repositories.configureEach(RemoteRepositoryExclusion())
         settings.excludeLocalVersions()
+        settings.checkLocalOrigins(ciVariable)
 
         val variable = ciVariable() ?: return
         settings.gradle.lifecycle.beforeProject(LocalCiGuardAction(variable))
@@ -28,6 +29,10 @@ internal class CompositeRules(private val ciVariable: () -> String?) {
 
     fun check(settings: Settings) {
         if (settings.pluginManagement.repositories.isEmpty()) throw missingRepositoriesFailure(settings.settingsDir)
+    }
+
+    fun checkRoot(settings: Settings) {
+        if (!settings.appliesProtectingPlugin()) throw unprotectedRootFailure(settings.settingsDir)
     }
 
     fun checkConfigured(settings: Settings) {

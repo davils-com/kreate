@@ -26,6 +26,7 @@ import com.davils.kreate.settings.local.fakeProviders
 import com.davils.kreate.settings.local.freshDirectory
 import com.davils.kreate.settings.wiring.DeactivateLockingAction
 import com.davils.kreate.settings.wiring.LocalCiGuardAction
+import com.davils.kreate.settings.wiring.LocalOriginCheck
 import com.davils.kreate.settings.wiring.LocalResolutionAction
 import com.davils.kreate.settings.wiring.LocalRouteAction
 import com.davils.kreate.settings.wiring.ProjectRepositoryExclusionAction
@@ -171,6 +172,12 @@ class KreateSettingsPluginTest : FunSpec({
 
             fake.resolutionExclusion.captured.shouldBeInstanceOf<RemoteRepositoryExclusion>()
             fake.pluginExclusion.captured.shouldBeInstanceOf<RemoteRepositoryExclusion>()
+        }
+
+        test("checks where every local version the build resolves came from") {
+            val fake = applied(extension(), fakeProviders())
+
+            fake.listeners.filterIsInstance<LocalOriginCheck>().size shouldBe 1
         }
 
         test("defers everything else until the settings script was evaluated") {

@@ -20,13 +20,17 @@ import com.davils.kreate.settings.local.LocalTrustRuleState
 import com.davils.kreate.settings.local.SETTINGS_PLUGIN_ID
 import com.davils.kreate.settings.local.VERIFICATION_METADATA_PATH
 import com.davils.kreate.settings.local.escapedForMessage
+import com.davils.kreate.settings.local.isLocalVersion
 import com.davils.kreate.settings.local.localTrustRuleStateOf
+import com.davils.kreate.settings.local.mavenLocalOf
 import org.gradle.api.GradleException
 import org.gradle.api.initialization.Settings
 import org.gradle.api.internal.GradleInternal
 import org.gradle.api.invocation.Gradle
 import org.gradle.internal.build.RootBuildState
 import java.io.File
+import java.io.IOException
+import java.net.URISyntaxException
 
 private const val LIST_SEPARATOR: String = "\n    "
 
@@ -35,6 +39,10 @@ private const val VERSION_SEPARATOR: Char = '.'
 private val PROTECTING_VERSION: List<Int> = listOf(5, 7, 0)
 
 private val LEADING_DIGITS: Regex = Regex("^[0-9]+")
+
+private val LOCAL_SEGMENT: Regex = Regex(".*-local-(SNAPSHOT|[0-9]{8}[.][0-9]{6}-[0-9]+).*")
+
+private const val PATH_SEPARATOR: Char = '/'
 
 private val UNGOVERNED_STATES: Set<LocalTrustRuleState> =
     setOf(LocalTrustRuleState.NO_METADATA, LocalTrustRuleState.MISSING)
@@ -72,12 +80,38 @@ internal fun Gradle.isBuildTreeRoot(): Boolean {
 
 internal fun Settings.appliesProtectingPlugin(): Boolean {
     val plugin = plugins.findPlugin(SETTINGS_PLUGIN_ID) ?: return false
-    val type = plugin.javaClass
+    val providers = providers
+    return isProtectingPluginClass(plugin.javaClass) { mavenLocalOf(providers) }
+}
+
+internal fun isProtectingPluginClass(type: Class<*>, localRepository: () -> File): Boolean {
     if (type == KreateSettingsPlugin::class.java) return true
     if (type.name != KreateSettingsPlugin::class.java.name) return false
 
     val version = type.`package`?.implementationVersion ?: return false
-    return isProtectingVersion(version)
+    if (!isProtectingVersion(version)) return false
+
+    val location = codeSourceOf(type) ?: return false
+    val segments = location.invariantSeparatorsPath.split(PATH_SEPARATOR)
+    val isLocal = isLocalVersion(version) || segments.any { segment -> LOCAL_SEGMENT.matches(segment) }
+    return !isLocal || canonicalOf(location).startsWith(canonicalOf(localRepository()))
+}
+
+private fun codeSourceOf(type: Class<*>): File? {
+    val location = type.protectionDomain?.codeSource?.location ?: return null
+    return try {
+        File(location.toURI())
+    } catch (ignored: URISyntaxException) {
+        null
+    } catch (ignored: IllegalArgumentException) {
+        null
+    }
+}
+
+internal fun canonicalOf(file: File): File = try {
+    file.canonicalFile
+} catch (ignored: IOException) {
+    file.absoluteFile
 }
 
 internal fun isProtectingVersion(version: String): Boolean {
@@ -114,6 +148,19 @@ internal fun unprotectedBuildFailure(build: File): GradleException = GradleExcep
         |Gradle configures such a build while it resolves the settings plugins of the root, so its
         |repositories could have served a version ending in -local-SNAPSHOT. Add to its settings
         |script, creating it if it is missing:
+        |
+        |    plugins {
+        |        id("$SETTINGS_PLUGIN_ID")
+        |    }
+    """.trimMargin()
+)
+
+internal fun unprotectedRootFailure(root: File): GradleException = GradleException(
+    """
+        |${escapedForMessage(root.path)} carries the trust rule for local builds in
+        |$VERIFICATION_METADATA_PATH, but its settings script does not apply the Kreate settings
+        |plugin 5.7.0 or later. Another build of the composite applies it, and that cannot protect the
+        |projects of the root build. Add to the settings script of the root build:
         |
         |    plugins {
         |        id("$SETTINGS_PLUGIN_ID")

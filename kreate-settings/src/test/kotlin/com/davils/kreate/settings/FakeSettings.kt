@@ -74,6 +74,8 @@ internal class FakeSettings(
 
     val appliedPlugins: MutableMap<String, Plugin<*>> = mutableMapOf()
 
+    val listeners: MutableList<Any> = mutableListOf()
+
     private val evaluated = slot<Action<in Settings>>()
 
     val settings: Settings = mockk()
@@ -85,6 +87,7 @@ internal class FakeSettings(
         every { startParameter.dependencyVerificationMode } returns verificationMode
 
         every { gradle.settingsEvaluated(capture(evaluated)) } returns Unit
+        every { gradle.addListener(any()) } answers { listeners.add(firstArg()) }
         every { gradle.extensions } returns fakeExtensions()
         every { gradle.gradleUserHomeDir } returns gradleUserHome
         every { gradle.lifecycle } returns lifecycle

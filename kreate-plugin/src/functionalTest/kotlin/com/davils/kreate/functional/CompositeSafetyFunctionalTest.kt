@@ -19,14 +19,6 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
 import java.io.File
-import java.util.zip.ZipEntry
-import java.util.zip.ZipOutputStream
-
-private const val VICTIM_MARKER: String = "VICTIM-LOADED-IN"
-
-private const val VICTIM_NOT_FOUND: String = "Could not find com.davils:victim:1.1.0-local-SNAPSHOT"
-
-private const val VICTIM_PATH: String = "com/davils/victim/1.1.0-local-SNAPSHOT"
 
 private const val INCLUDED_TASK: String = "dependsOn(gradle.includedBuild(\"included\").task(\":y\"))"
 
@@ -65,27 +57,7 @@ class CompositeSafetyFunctionalTest : FunSpec({
 
     val workspace = kreateWorkspace()
 
-    val victimRepository: File by lazy {
-        val repository = File(workspace, "victim-repository")
-        val directory = File(repository, VICTIM_PATH)
-        directory.mkdirs()
-        File(directory, "victim-1.1.0-local-SNAPSHOT.pom").writeText(
-            """
-            <project xmlns="http://maven.apache.org/POM/4.0.0">
-              <modelVersion>4.0.0</modelVersion>
-              <groupId>com.davils</groupId>
-              <artifactId>victim</artifactId>
-              <version>1.1.0-local-SNAPSHOT</version>
-            </project>
-            """.trimIndent()
-        )
-        ZipOutputStream(File(directory, "victim-1.1.0-local-SNAPSHOT.jar").outputStream()).use { jar ->
-            jar.putNextEntry(ZipEntry("victim.txt"))
-            jar.write("loaded from a remote that posed as a local build".toByteArray())
-            jar.closeEntry()
-        }
-        repository
-    }
+    val victimRepository: File by lazy { writeVictimRepository(File(workspace, "victim-repository")) }
 
     fun victimScript(name: String): String =
         """

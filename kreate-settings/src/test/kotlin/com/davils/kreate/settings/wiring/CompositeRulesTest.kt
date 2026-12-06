@@ -66,6 +66,14 @@ class CompositeRulesTest : FunSpec({
             beforeProjectActions(build).filterIsInstance<ProjectRepositoryExclusionAction>().size shouldBe 1
         }
 
+        test("checks where every local version it resolves came from, its script plugins included") {
+            val build = child()
+
+            CompositeRules { null }.protect(build.settings)
+
+            build.listeners.filterIsInstance<LocalOriginCheck>().size shouldBe 1
+        }
+
         test("guards its projects against local versions in CI") {
             val build = child()
 
@@ -132,6 +140,25 @@ class CompositeRulesTest : FunSpec({
             val failure = shouldThrow<GradleException> { CompositeRules { null }.checkConfigured(build.settings) }
 
             failure.message.orEmpty() shouldContain "declares no plugin repositories"
+        }
+    }
+
+    context("checking the root build of a composite another build protects") {
+
+        test("passes when the root build applies the settings plugin itself") {
+            val root = child()
+            root.appliedPlugins[SETTINGS_PLUGIN_ID] = KreateSettingsPlugin()
+
+            shouldNotThrowAny { CompositeRules { null }.checkRoot(root.settings) }
+        }
+
+        test("fails when the root build carries the rule without the settings plugin") {
+            val root = child()
+
+            val failure = shouldThrow<GradleException> { CompositeRules { null }.checkRoot(root.settings) }
+
+            failure.message.orEmpty() shouldContain "does not apply the Kreate settings"
+            failure.message.orEmpty() shouldContain root.settings.settingsDir.path
         }
     }
 })

@@ -85,6 +85,8 @@ class BuildTreeWatchTest : FunSpec({
         every { missed.buildRootDir } returns File("missed-build")
         val rootModel = mockk<GradleInternal>()
         every { rootModel.extensions } returns FakeSettings.fakeExtensions()
+        val rootSettings = mockk<SettingsInternal>()
+        every { rootModel.settings } throws IllegalStateException("The settings are not yet available.")
         val projectsLoaded = slot<Action<Gradle>>()
         every { rootModel.projectsLoaded(capture(projectsLoaded)) } returns Unit
         val root = mockk<RootBuildState>()
@@ -148,8 +150,22 @@ class BuildTreeWatchTest : FunSpec({
             verify(exactly = 1) { listeners.addListener(any()) }
         }
 
+        test("leaves the root build to be checked once its settings are available") {
+            verify(exactly = 0) { rules.checkRoot(any()) }
+        }
+
         test("passes its self-test while it has seen every build") {
+            every { rootModel.settings } returns rootSettings
+
             shouldNotThrowAny { projectsLoaded.captured.execute(rootModel) }
+        }
+
+        test("checks once the root build has loaded its projects that it protects itself") {
+            every { rootModel.settings } returns rootSettings
+
+            projectsLoaded.captured.execute(rootModel)
+
+            verify { rules.checkRoot(rootSettings) }
         }
 
         test("fails its self-test when Gradle added a build it was not told about") {
@@ -158,6 +174,27 @@ class BuildTreeWatchTest : FunSpec({
             val failure = shouldThrow<GradleException> { watch.requireComplete() }
 
             failure.message.orEmpty() shouldContain "missed-build"
+        }
+    }
+
+    context("watching a composite whose root build has evaluated its settings") {
+
+        test("checks at once that the root build protects itself") {
+            val rootSettings = mockk<SettingsInternal>()
+            val rootModel = mockk<GradleInternal>(relaxed = true)
+            every { rootModel.extensions } returns FakeSettings.fakeExtensions()
+            every { rootModel.settings } returns rootSettings
+            val root = mockk<RootBuildState>()
+            every { root.mutableModel } returns rootModel
+            val registry = mockk<BuildStateRegistry>(relaxed = true)
+            every { registry.rootBuild } returns root
+            val rules = mockk<CompositeRules>(relaxed = true)
+            every { rules.checkRoot(rootSettings) } throws GradleException("unprotected root")
+
+            val failure = shouldThrow<GradleException> { BuildTreeWatch(registry, mockk(relaxed = true)).start(rules) }
+
+            failure.message shouldBe "unprotected root"
+            verify(exactly = 0) { registry.visitBuilds(any()) }
         }
     }
 

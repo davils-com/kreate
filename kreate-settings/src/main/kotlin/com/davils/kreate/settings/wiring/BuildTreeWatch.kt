@@ -55,9 +55,15 @@ internal class BuildTreeWatch(
             extras.set(WATCHED_PROPERTY, true)
         }
 
+        settingsOf(root)?.let(rules::checkRoot)
         registry.visitBuilds { build -> watch(build, rules) }
         treeListeners.addListener(BuildAddedListener { build -> watch(build, rules) })
-        root.projectsLoaded(Action<Gradle> { requireComplete() })
+        root.projectsLoaded(
+            Action<Gradle> {
+                rules.checkRoot(root.settings)
+                requireComplete()
+            }
+        )
     }
 
     fun requireComplete() {
@@ -77,6 +83,12 @@ internal class BuildTreeWatch(
         if (build.isProjectsLoaded) return rules.checkConfigured(model.settings)
         model.beforeSettings(Action<Settings> { rules.protect(this) })
         model.settingsEvaluated(Action<Settings> { rules.check(this) })
+    }
+
+    private fun settingsOf(build: GradleInternal): Settings? = try {
+        build.settings
+    } catch (ignored: IllegalStateException) {
+        null
     }
 
     companion object {

@@ -28,6 +28,7 @@ import com.davils.kreate.settings.wiring.LocalModeState
 import com.davils.kreate.settings.wiring.LocalResolutionAction
 import com.davils.kreate.settings.wiring.LocalRouteAction
 import com.davils.kreate.settings.wiring.announceLocalMode
+import com.davils.kreate.settings.wiring.checkLocalOrigins
 import com.davils.kreate.settings.wiring.excludeLocalVersions
 import com.davils.kreate.settings.wiring.governComposite
 import com.davils.kreate.settings.wiring.governsLocalBuilds
@@ -95,13 +96,18 @@ private const val EXTENSION_NAME: String = "kreateSettings"
  * place of the local build. A build that rejects project repositories declares the local
  * repository itself, through [KreateSettingsExtension.localRepository].
  *
+ * Behind that exclusion, every dependency graph the build resolves once this plugin has applied is
+ * checked, script plugins with a build script of their own included: each local version in it has
+ * to come from the local Maven repository, and in CI none may appear at all.
+ *
  * ### A composite is governed by its root
  *
  * When the verification metadata of the root build admits local builds, this plugin protects every
  * other build of the composite itself, whether that build applies it or not: before Gradle runs the
  * settings script of a build, it excludes local versions from the repositories of that script, of
- * its plugins, of its dependency resolution and of its projects, and in CI it refuses any local
- * version those projects resolve. Each build then has to declare its plugin repositories.
+ * its plugins, of its dependency resolution and of its projects, and checks every dependency graph
+ * that build resolves as above. Each build then has to declare its plugin repositories, and the root
+ * build has to apply this plugin itself.
  *
  * @since 3.2.0
  */
@@ -123,6 +129,7 @@ public class KreateSettingsPlugin : Plugin<Settings> {
         val state = LocalModeState(settings, extension)
         extension.state = state
         settings.excludeLocalVersions()
+        settings.checkLocalOrigins { state.inputs.ciVariable }
         settings.governComposite(CompositeRules { state.inputs.ciVariable })
 
         settings.gradle.settingsEvaluated {
