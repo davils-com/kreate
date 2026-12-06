@@ -22,7 +22,6 @@ import com.davils.kreate.settings.local.VERIFICATION_METADATA_PATH
 import com.davils.kreate.settings.local.escapedForMessage
 import com.davils.kreate.settings.local.isLocalVersion
 import com.davils.kreate.settings.local.localTrustRuleStateOf
-import com.davils.kreate.settings.local.mavenLocalOf
 import org.gradle.api.GradleException
 import org.gradle.api.initialization.Settings
 import org.gradle.api.internal.GradleInternal
@@ -31,6 +30,7 @@ import org.gradle.internal.build.RootBuildState
 import java.io.File
 import java.io.IOException
 import java.net.URISyntaxException
+import java.nio.file.Files
 
 private const val LIST_SEPARATOR: String = "\n    "
 
@@ -43,6 +43,8 @@ private val LEADING_DIGITS: Regex = Regex("^[0-9]+")
 private val LOCAL_SEGMENT: Regex = Regex(".*-local-(SNAPSHOT|[0-9]{8}[.][0-9]{6}-[0-9]+).*")
 
 private const val PATH_SEPARATOR: Char = '/'
+
+private const val NO_MISMATCH: Long = -1L
 
 private val UNGOVERNED_STATES: Set<LocalTrustRuleState> =
     setOf(LocalTrustRuleState.NO_METADATA, LocalTrustRuleState.MISSING)
@@ -80,11 +82,10 @@ internal fun Gradle.isBuildTreeRoot(): Boolean {
 
 internal fun Settings.appliesProtectingPlugin(): Boolean {
     val plugin = plugins.findPlugin(SETTINGS_PLUGIN_ID) ?: return false
-    val providers = providers
-    return isProtectingPluginClass(plugin.javaClass) { mavenLocalOf(providers) }
+    return isProtectingPluginClass(plugin.javaClass) { localJarsOf(this) }
 }
 
-internal fun isProtectingPluginClass(type: Class<*>, localRepository: () -> File): Boolean {
+internal fun isProtectingPluginClass(type: Class<*>, localJars: () -> List<File>): Boolean {
     if (type == KreateSettingsPlugin::class.java) return true
     if (type.name != KreateSettingsPlugin::class.java.name) return false
 
@@ -94,7 +95,22 @@ internal fun isProtectingPluginClass(type: Class<*>, localRepository: () -> File
     val location = codeSourceOf(type) ?: return false
     val segments = location.invariantSeparatorsPath.split(PATH_SEPARATOR)
     val isLocal = isLocalVersion(version) || segments.any { segment -> LOCAL_SEGMENT.matches(segment) }
-    return !isLocal || canonicalOf(location).startsWith(canonicalOf(localRepository()))
+    val isTraced = !isLocal || localJars().any { jar -> hasSameContent(jar, location) }
+    if (!isTraced) throw untraceableLocalCopyFailure(location.name)
+    return true
+}
+
+private fun localJarsOf(settings: Settings): List<File> {
+    val classpath = settings.buildscript.configurations.findByName(SETTINGS_CLASSPATH) ?: return emptyList()
+    val artifacts = classpath.incoming.artifacts.artifacts
+    val local = artifacts.filter { artifact -> isGuardedLocal(artifact.id.componentIdentifier) }
+    return local.map { artifact -> artifact.file }
+}
+
+private fun hasSameContent(jar: File, location: File): Boolean = try {
+    jar.isFile && location.isFile && Files.mismatch(jar.toPath(), location.toPath()) == NO_MISMATCH
+} catch (ignored: IOException) {
+    false
 }
 
 private fun codeSourceOf(type: Class<*>): File? {
@@ -152,6 +168,19 @@ internal fun unprotectedBuildFailure(build: File): GradleException = GradleExcep
         |    plugins {
         |        id("$SETTINGS_PLUGIN_ID")
         |    }
+    """.trimMargin()
+)
+
+internal fun untraceableLocalCopyFailure(jar: String): GradleException = GradleException(
+    """
+        |A build of this composite applies a local build of the Kreate settings plugin,
+        |${escapedForMessage(jar)}, that Kreate cannot trace to the settings classpath of that build.
+        |
+        |Kreate checks where a local build of Kreate came from through the artifacts Gradle resolved
+        |for the settings script that applies it: the jar the class was loaded from has to match one
+        |of them byte for byte. A copy that arrived another way, through an init script for example,
+        |has nothing that vouches for it. Apply the local build through the
+        |plugins block of the settings script, from the local repository, or apply a release.
     """.trimMargin()
 )
 

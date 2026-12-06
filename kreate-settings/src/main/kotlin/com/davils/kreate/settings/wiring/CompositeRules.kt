@@ -32,10 +32,12 @@ internal class CompositeRules(private val ciVariable: () -> String?) {
     }
 
     fun checkRoot(settings: Settings) {
+        settings.checkSettingsClasspath(ciVariable)
         if (!settings.appliesProtectingPlugin()) throw unprotectedRootFailure(settings.settingsDir)
     }
 
     fun checkConfigured(settings: Settings) {
+        settings.checkSettingsClasspath(ciVariable)
         if (!settings.appliesProtectingPlugin()) throw unprotectedBuildFailure(settings.settingsDir)
         check(settings)
     }

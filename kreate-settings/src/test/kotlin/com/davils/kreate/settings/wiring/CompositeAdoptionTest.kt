@@ -25,6 +25,7 @@ import com.davils.kreate.settings.local.fakeProviders
 import com.davils.kreate.settings.local.freshDirectory
 import com.davils.kreate.settings.packagedCopyOf
 import com.davils.kreate.settings.secondCopyOf
+import com.davils.kreate.settings.sourcelessCopyOf
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
@@ -36,6 +37,7 @@ import io.mockk.mockk
 import io.mockk.verify
 import org.gradle.api.GradleException
 import org.gradle.api.Plugin
+import org.gradle.api.artifacts.component.ProjectComponentIdentifier
 import org.gradle.api.initialization.Settings
 import org.gradle.api.internal.GradleInternal
 import org.gradle.api.invocation.Gradle
@@ -192,51 +194,106 @@ class CompositeAdoptionTest : FunSpec({
             library.settings.appliesProtectingPlugin() shouldBe false
         }
 
-        val localRepository = workspace.freshDirectory("m2")
-
         fun fromCache(version: String, published: String? = version): Class<*> {
             val cache = workspace.freshDirectory("cache")
             val jar = File(cache, "kreate-settings/$version/0a1b/kreate-settings-$version.jar")
             return packagedCopyOf(KreateSettingsPlugin::class.java, jar, published)
         }
 
+        val none = { emptyList<File>() }
+
+        fun jarOf(type: Class<*>): File = File(type.protectionDomain.codeSource.location.toURI())
+
         test("accepts this very class") {
-            isProtectingPluginClass(KreateSettingsPlugin::class.java) { localRepository } shouldBe true
+            isProtectingPluginClass(KreateSettingsPlugin::class.java, none) shouldBe true
         }
 
         test("accepts a copy of 5.7.0 or later loaded by another class loader") {
-            isProtectingPluginClass(fromCache("5.7.0")) { localRepository } shouldBe true
+            isProtectingPluginClass(fromCache("5.7.0"), none) shouldBe true
         }
 
         test("refuses a copy of 5.6.3 loaded by another class loader") {
-            isProtectingPluginClass(fromCache("5.6.3")) { localRepository } shouldBe false
+            isProtectingPluginClass(fromCache("5.6.3"), none) shouldBe false
         }
 
         test("refuses a copy that names no version") {
-            isProtectingPluginClass(secondCopyOf(KreateSettingsPlugin::class.java)) { localRepository } shouldBe false
-            isProtectingPluginClass(fromCache("5.7.0", published = null)) { localRepository } shouldBe false
+            isProtectingPluginClass(secondCopyOf(KreateSettingsPlugin::class.java), none) shouldBe false
+            isProtectingPluginClass(fromCache("5.7.0", published = null), none) shouldBe false
+        }
+
+        test("refuses a copy that does not say where it was loaded from") {
+            isProtectingPluginClass(sourcelessCopyOf(KreateSettingsPlugin::class.java, "5.7.0"), none) shouldBe false
         }
 
         test("refuses another class that carries a version of 5.7.0 or later") {
             val jar = File(workspace.freshDirectory("cache"), "kreate-settings-5.7.0.jar")
             val other = packagedCopyOf(KreateSettingsExtension::class.java, jar, "5.7.0")
 
-            isProtectingPluginClass(other) { localRepository } shouldBe false
+            isProtectingPluginClass(other, none) shouldBe false
         }
 
-        test("refuses a local build of the plugin that the local repository did not serve") {
-            isProtectingPluginClass(fromCache("9.0.0-local-SNAPSHOT", "9.0.0")) { localRepository } shouldBe false
-            val timestamped = fromCache("9.0.0-local-20261206.123456-1", "9.0.0")
-            isProtectingPluginClass(timestamped) { localRepository } shouldBe false
-            isProtectingPluginClass(fromCache("9.0.0", "9.0.0-local-SNAPSHOT")) { localRepository } shouldBe false
+        test("refuses a local build of the plugin that the settings classpath did not resolve") {
+            val copies = listOf(
+                fromCache("9.0.0-local-SNAPSHOT", "9.0.0"),
+                fromCache("9.0.0-local-20261206.123456-1", "9.0.0"),
+                fromCache("9.0.0", "9.0.0-local-SNAPSHOT")
+            )
+
+            val unrelated = File(workspace.freshDirectory("m2"), "kreate-settings-9.0.0-local-SNAPSHOT.jar")
+            unrelated.writeText("another build")
+            copies.forEach { copy ->
+                val failure = shouldThrow<GradleException> {
+                    isProtectingPluginClass(copy) { listOf(unrelated, File("missing.jar")) }
+                }
+                failure.message.orEmpty() shouldContain "cannot trace to the settings classpath"
+            }
         }
 
-        test("accepts a local build of the plugin from the local repository") {
+        test("accepts a local build of the plugin that the settings classpath resolved") {
             val version = "9.0.0-local-SNAPSHOT"
-            val jar = File(localRepository, "com/davils/kreate-settings/$version/kreate-settings-$version.jar")
-            val local = packagedCopyOf(KreateSettingsPlugin::class.java, jar, version)
+            val local = fromCache(version)
 
-            isProtectingPluginClass(local) { localRepository } shouldBe true
+            val resolved = File(workspace.freshDirectory("m2"), "kreate-settings-$version.jar")
+            jarOf(local).copyTo(resolved)
+
+            isProtectingPluginClass(local) { listOf(resolved) } shouldBe true
+        }
+
+        fun applying(copy: Class<*>): FakeSettings {
+            val library = build("library", parent = mockk())
+            library.appliedPlugins[SETTINGS_PLUGIN_ID] = copy.getDeclaredConstructor().newInstance() as Plugin<*>
+            return library
+        }
+
+        test("applies a local build of the plugin that its settings classpath resolved") {
+            val version = "9.0.0-local-SNAPSHOT"
+            val copy = fromCache(version)
+            val library = applying(copy)
+            val module = moduleOf("com.davils", "kreate-settings", version)
+            val jar = File(workspace.freshDirectory("m2"), "kreate-settings-$version.jar")
+            jarOf(copy).copyTo(jar)
+            library.resolvesClasspath(resolvedDependencies(listOf(module), mapOf(module to listOf(jar))))
+
+            library.settings.appliesProtectingPlugin() shouldBe true
+        }
+
+        test("cannot trace a local build of the plugin to a classpath file that is no local build of com.davils") {
+            val version = "9.0.0-local-SNAPSHOT"
+            val copy = fromCache(version)
+            val library = applying(copy)
+            val jar = jarOf(copy)
+            val foreign = moduleOf("org.example", "kreate-settings", version)
+            val project = mockk<ProjectComponentIdentifier>()
+            val artifacts = mapOf(foreign to listOf(jar), project to listOf(jar))
+            library.resolvesClasspath(resolvedDependencies(emptyList(), artifacts))
+
+            shouldThrow<GradleException> { library.settings.appliesProtectingPlugin() }
+        }
+
+        test("cannot trace a local build of the plugin without a settings classpath") {
+            val library = applying(fromCache("9.0.0-local-SNAPSHOT"))
+
+            shouldThrow<GradleException> { library.settings.appliesProtectingPlugin() }
         }
 
         test("needs Kreate 5.7.0 or later") {

@@ -32,6 +32,9 @@ import com.davils.kreate.settings.wiring.LocalRouteAction
 import com.davils.kreate.settings.wiring.ProjectRepositoryExclusionAction
 import com.davils.kreate.settings.wiring.RemoteRepositoryExclusion
 import com.davils.kreate.settings.wiring.WorkspaceMembersAction
+import com.davils.kreate.settings.wiring.moduleOf
+import com.davils.kreate.settings.wiring.resolvedDependencies
+import com.davils.kreate.settings.wiring.resolvesClasspath
 import io.kotest.assertions.throwables.shouldNotThrowAny
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
@@ -48,6 +51,7 @@ import org.gradle.api.Action
 import org.gradle.api.GradleException
 import org.gradle.api.IsolatedAction
 import org.gradle.api.Project
+import org.gradle.api.artifacts.ResolvableDependencies
 import org.gradle.api.artifacts.dsl.RepositoryHandler
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 import org.gradle.api.artifacts.verification.DependencyVerificationMode
@@ -98,7 +102,8 @@ class KreateSettingsPluginTest : FunSpec({
         writesLocks: Boolean = false,
         writtenVerifications: List<String> = emptyList(),
         verificationMode: DependencyVerificationMode = DependencyVerificationMode.STRICT,
-        parent: GradleInternal? = null
+        parent: GradleInternal? = null,
+        classpath: ResolvableDependencies? = null
     ): FakeSettings {
         val fake = FakeSettings(
             providers = providers,
@@ -112,6 +117,7 @@ class KreateSettingsPluginTest : FunSpec({
         )
         every { fake.extensions.create("kreateSettings", KreateSettingsExtension::class.java, *anyVararg()) } returns
             extension
+        classpath?.let(fake::resolvesClasspath)
         KreateSettingsPlugin().apply(fake.settings)
         return fake
     }
@@ -178,6 +184,16 @@ class KreateSettingsPluginTest : FunSpec({
             val fake = applied(extension(), fakeProviders())
 
             fake.listeners.filterIsInstance<LocalOriginCheck>().size shouldBe 1
+        }
+
+        test("checks where every local version its own settings script resolved came from") {
+            val local = moduleOf("com.davils", "victim", "1.1.0-local-SNAPSHOT")
+            val jar = File(workspace.freshDirectory("cache"), "victim-1.1.0-local-SNAPSHOT.jar")
+            val classpath = resolvedDependencies(listOf(local), mapOf(local to listOf(jar)))
+
+            val failure = shouldThrow<GradleException> { applied(extension(), fakeProviders(), classpath = classpath) }
+
+            failure.message.orEmpty() shouldContain "com.davils:victim:1.1.0-local-SNAPSHOT"
         }
 
         test("defers everything else until the settings script was evaluated") {

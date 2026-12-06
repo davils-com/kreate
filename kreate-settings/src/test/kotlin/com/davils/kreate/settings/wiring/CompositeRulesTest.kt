@@ -34,6 +34,7 @@ import io.mockk.verify
 import org.gradle.api.GradleException
 import org.gradle.api.IsolatedAction
 import org.gradle.api.Project
+import java.io.File
 
 class CompositeRulesTest : FunSpec({
 
@@ -159,6 +160,47 @@ class CompositeRulesTest : FunSpec({
 
             failure.message.orEmpty() shouldContain "does not apply the Kreate settings"
             failure.message.orEmpty() shouldContain root.settings.settingsDir.path
+        }
+    }
+
+    context("checking what a build's settings script already resolved") {
+
+        fun foreignLocal(build: FakeSettings) {
+            val local = moduleOf("com.davils", "victim", "1.1.0-local-SNAPSHOT")
+            val cache = workspace.freshDirectory("cache")
+            val jar = File(cache, "victim-1.1.0-local-SNAPSHOT.jar")
+            build.resolvesClasspath(resolvedDependencies(listOf(local), mapOf(local to listOf(jar))))
+        }
+
+        test("refuses a local version another repository served to a build configured before the watch began") {
+            val build = child()
+            build.appliedPlugins[SETTINGS_PLUGIN_ID] = KreateSettingsPlugin()
+            every { build.pluginRepositories.isEmpty() } returns false
+            foreignLocal(build)
+
+            val failure = shouldThrow<GradleException> { CompositeRules { null }.checkConfigured(build.settings) }
+
+            failure.message.orEmpty() shouldContain "com.davils:victim:1.1.0-local-SNAPSHOT"
+        }
+
+        test("refuses a local version another repository served to the root build") {
+            val root = child()
+            root.appliedPlugins[SETTINGS_PLUGIN_ID] = KreateSettingsPlugin()
+            foreignLocal(root)
+
+            val failure = shouldThrow<GradleException> { CompositeRules { null }.checkRoot(root.settings) }
+
+            failure.message.orEmpty() shouldContain "did not install into the local repository"
+        }
+
+        test("refuses any local version in CI") {
+            val root = child()
+            root.appliedPlugins[SETTINGS_PLUGIN_ID] = KreateSettingsPlugin()
+            foreignLocal(root)
+
+            val failure = shouldThrow<GradleException> { CompositeRules { "CI" }.checkRoot(root.settings) }
+
+            failure.message.orEmpty() shouldContain "refuses to resolve a local build in CI"
         }
     }
 })

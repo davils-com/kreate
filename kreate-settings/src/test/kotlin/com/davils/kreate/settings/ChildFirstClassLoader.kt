@@ -56,3 +56,16 @@ internal fun packagedCopyOf(type: Class<*>, jar: File, version: String?): Class<
     }
     return ChildFirstClassLoader(arrayOf(jar.toURI().toURL())).loadClass(type.name)
 }
+
+internal fun sourcelessCopyOf(type: Class<*>, version: String): Class<*> {
+    val entry = type.name.replace('.', '/') + ".class"
+    val bytes = requireNotNull(type.classLoader.getResourceAsStream(entry)).use { it.readBytes() }
+    val loader = object : ClassLoader(type.classLoader) {
+        fun define(): Class<*> {
+            val name = type.`package`.name
+            definePackage(name, null, null, null, null, version, null, null)
+            return defineClass(type.name, bytes, 0, bytes.size)
+        }
+    }
+    return loader.define()
+}

@@ -29,6 +29,7 @@ import com.davils.kreate.settings.wiring.LocalResolutionAction
 import com.davils.kreate.settings.wiring.LocalRouteAction
 import com.davils.kreate.settings.wiring.announceLocalMode
 import com.davils.kreate.settings.wiring.checkLocalOrigins
+import com.davils.kreate.settings.wiring.checkSettingsClasspath
 import com.davils.kreate.settings.wiring.excludeLocalVersions
 import com.davils.kreate.settings.wiring.governComposite
 import com.davils.kreate.settings.wiring.governsLocalBuilds
@@ -130,6 +131,7 @@ public class KreateSettingsPlugin : Plugin<Settings> {
         extension.state = state
         settings.excludeLocalVersions()
         settings.checkLocalOrigins { state.inputs.ciVariable }
+        settings.checkSettingsClasspath { state.inputs.ciVariable }
         settings.governComposite(CompositeRules { state.inputs.ciVariable })
 
         settings.gradle.settingsEvaluated {
