@@ -155,7 +155,7 @@ class LocalStatusTest : FunSpec({
             val status = statusOf(state, repository, null)
 
             status shouldContain "1 record(s) were written by a Kreate older than 5.7.0 and are not resolved:"
-            status shouldContain "republish: cd /work/old && ./gradlew kreateLocalPublish"
+            status shouldContain "republish: cd ${File("/work/old").path} && ./gradlew kreateLocalPublish"
             status shouldContain "Nothing is published locally."
         }
     }
