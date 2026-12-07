@@ -37,6 +37,6 @@ private fun digestOf(file: File): ByteArray? = try {
     val digest = MessageDigest.getInstance(DIGEST_ALGORITHM)
     DigestInputStream(file.inputStream(), digest).use { stream -> stream.copyTo(OutputStream.nullOutputStream()) }
     digest.digest()
-} catch (ignored: IOException) {
+} catch (_: IOException) {
     null
 }

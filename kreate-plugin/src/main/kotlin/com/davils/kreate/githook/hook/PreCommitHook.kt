@@ -26,7 +26,7 @@ internal object PreCommitHook {
         |# Runs ./gradlew kreateGitHookRun before each commit. Bypass once with: git commit --no-verify
         |# Remove with: ./gradlew kreateGitHookUninstall
         |set -eu
-        |cd "${'$'}(git rev-parse --show-toplevel)"
+        |cd "$(git rev-parse --show-toplevel)"
         |exec ./gradlew --quiet kreateGitHookRun
         |
     """.trimMargin()

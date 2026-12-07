@@ -79,8 +79,7 @@ internal class W3cErrata(private val context: ProviderContext) {
         val errata = mutableMapOf<String, ErratumState>()
         for (page in 1..MAX_PAGES) {
             val path = "search/issues?q=$query&per_page=$PAGE_SIZE&page=$page"
-            val answer = requests.jsonAt(path, MAX_SEARCH_BYTES)
-            val listed = when (answer) {
+            val listed = when (val answer = requests.jsonAt(path, MAX_SEARCH_BYTES)) {
                 is Outcome.Success -> answer.value
                 is Outcome.Failure -> return Outcome.Failure(answer.failure)
             }

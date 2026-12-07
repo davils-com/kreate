@@ -35,7 +35,11 @@ internal class DependencyAdder(
         val declared = DeclaredDependency("implementation", module.group, module.name, module.version, module.version)
         val typosquatted = typosquat.findingsOf(listOf(module))
         val denied = policy.deniedOf(listOf(module))
-        val local = typosquatted + denied + policy.notAllowedOf(listOf(declared))
+        val local = buildList {
+            addAll(typosquatted)
+            addAll(denied)
+            addAll(policy.notAllowedOf(listOf(declared)))
+        }
         val documents = listOf(advisories(module), trust(module))
         val findings = local + documents.flatMap { document -> document.findings }
         val incomplete = documents.firstOrNull { document -> document.status == DocumentStatus.INCOMPLETE }

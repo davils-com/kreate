@@ -27,7 +27,11 @@ internal class TrustAssessor(private val thresholds: TrustThresholds, private va
         val history = evidence.history ?: return listOf(unavailable(evidence, "deps.dev does not know the module."))
         val published = history.publishedAt(evidence.module.version)
             ?: return ageOf(evidence, history) + unavailable(evidence, "deps.dev does not know when it was published.")
-        return ageOf(evidence, history) + releaseOf(evidence, published) + scorecardOf(evidence)
+        return buildList {
+            addAll(ageOf(evidence, history))
+            addAll(releaseOf(evidence, published))
+            addAll(scorecardOf(evidence))
+        }
     }
 
     private fun ageOf(evidence: TrustEvidence, history: PackageHistory): List<Finding> {

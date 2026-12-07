@@ -81,7 +81,7 @@ public fun RepositoryHandler.gitlabPackageRegistry(
 
     val repositoryAction = Action<MavenArtifactRepository> {
         name = spec.name
-        setUrl(URI(endpoint))
+        url = URI(endpoint)
 
         credentials(HttpHeaderCredentials::class) {
             name = headerName

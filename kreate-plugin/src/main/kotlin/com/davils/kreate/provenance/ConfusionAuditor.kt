@@ -42,7 +42,11 @@ internal class ConfusionAuditor(
     fun audit(graphs: List<ResolvedGraph>, pluginMarkers: List<PluginMarker>, offline: Boolean): FindingDocument {
         val modules = graphs.flatMap { graph -> graph.modules }.distinct()
         val unresolved = graphs.flatMap { graph -> graph.unresolved }.distinct()
-        val local = typosquat.findingsOf(modules) + inflatedOf(modules) + markers.findingsOf(pluginMarkers)
+        val local = buildList {
+            addAll(typosquat.findingsOf(modules))
+            addAll(inflatedOf(modules))
+            addAll(markers.findingsOf(pluginMarkers))
+        }
         val lookup = publicRepository ?: return documentOf(local, unresolvedReason(unresolved))
         if (offline) return documentOf(local, "The public repository cannot be read in offline mode.")
 

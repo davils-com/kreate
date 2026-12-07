@@ -41,9 +41,11 @@ internal fun Project.initializeDependencyLocking(extension: KreateExtension) {
         dependencyLocking.lockMode.set(LockMode.STRICT)
     }
 
-    val lockedClasspaths = lockingExtension.lockedClasspaths.get() +
-        multiplatformClasspaths() +
-        testSuiteClasspaths(extension)
+    val lockedClasspaths = buildSet {
+        addAll(lockingExtension.lockedClasspaths.get())
+        addAll(multiplatformClasspaths())
+        addAll(testSuiteClasspaths(extension))
+    }
 
     if (lockingExtension.lockAllConfigurations.get()) {
         lockEveryConfiguration()

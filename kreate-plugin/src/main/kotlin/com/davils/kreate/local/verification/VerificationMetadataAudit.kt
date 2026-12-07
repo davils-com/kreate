@@ -93,7 +93,11 @@ private fun ruleTextProblemsOf(
     val stripping = ruleStrippingProblemOf(bytes, document)
     val notStrippable = listOfNotNull(stripping?.let { problem -> TrustProblem.RuleNotStrippable(problem) })
 
-    val explained = variantProblems + componentProblems + notStrippable
+    val explained: List<TrustProblem> = buildList {
+        addAll(variantProblems)
+        addAll(componentProblems)
+        addAll(notStrippable)
+    }
     val remaining = String(bytes, Charsets.UTF_8).replace(TRUST_RULE_XML, "")
     val isStray = LOCAL_VERSION_SUFFIX in remaining && explained.isEmpty()
     return explained + listOfNotNull(TrustProblem.StrayLocalText.takeIf { isStray })
@@ -103,13 +107,22 @@ private fun policyProblemsOf(document: VerificationMetadataDocument, context: Tr
     val exceptions = document.trustEntries.mapNotNull(::exceptionOf)
     val switches = switchProblemsOf(document)
     val components = document.components.mapNotNull(::davilsComponentOf)
-    val general = exceptions + switches + components + modeProblemsOf(context)
+    val general: List<TrustProblem> = buildList {
+        addAll(exceptions)
+        addAll(switches)
+        addAll(components)
+        addAll(modeProblemsOf(context))
+    }
 
     val fingerprint = context.davilsKeyFingerprint
     if (!isFingerprint(fingerprint)) return general + TrustProblem.InvalidFingerprint(escapedForMessage(fingerprint))
 
     val keys = document.trustedKeys.mapNotNull { key -> foreignKeyOf(key, fingerprint) }
-    return general + keys + ignoredSigningKeysOf(document, fingerprint)
+    return buildList {
+        addAll(general)
+        addAll(keys)
+        addAll(ignoredSigningKeysOf(document, fingerprint))
+    }
 }
 
 private fun isFingerprint(value: String): Boolean = FINGERPRINT.matches(value)

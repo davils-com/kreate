@@ -50,19 +50,18 @@ internal object GitHookFeature : KreateFeature {
         if (!hooks.enabled.get()) return
         hooks.tasks.convention(DEFAULT_TASKS)
 
-        val owner = project
         project.tasks.register(GitHookTaskNames.RUN) {
             group = KreateTaskGroup.KREATE.label
             description = "Runs the tasks of the pre-commit hook."
-            dependsOn(hooks.tasks.map { names -> names.filter { name -> name in owner.tasks.names } })
+            dependsOn(hooks.tasks.map { names -> names.filter { name -> name in project.tasks.names } })
         }
         if (project.path != ROOT_PATH) return
 
         project.tasks.register<GitHookInstall>(GitHookTaskNames.INSTALL) {
-            projectDirectory.set(owner.layout.projectDirectory)
+            projectDirectory.set(project.layout.projectDirectory)
         }
         project.tasks.register<GitHookUninstall>(GitHookTaskNames.UNINSTALL) {
-            projectDirectory.set(owner.layout.projectDirectory)
+            projectDirectory.set(project.layout.projectDirectory)
         }
     }
 }

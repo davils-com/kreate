@@ -52,7 +52,7 @@ internal object ResolutionExclusion {
     private fun excludeNow(repository: ArtifactRepository): Boolean = try {
         repository.content(LOCAL_VERSIONS_EXCLUDED)
         true
-    } catch (ignored: IllegalStateException) {
+    } catch (_: IllegalStateException) {
         false
     }
 

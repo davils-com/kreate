@@ -48,8 +48,7 @@ internal class ErrataIndex(private val byDocument: Map<String, Map<String, Errat
     companion object {
         fun load(context: ProviderContext): Outcome<ErrataIndex, LookupFailure> {
             val uri = context.endpoints.resolve(context.endpoints.rfcEditor, "api/v1/errata.json")
-            val fetched = context.fetch(FetchRequest(uri, MAX_ERRATA_BYTES, isBulk = true))
-            return when (fetched) {
+            return when (val fetched = context.fetch(FetchRequest(uri, MAX_ERRATA_BYTES, isBulk = true))) {
                 is Outcome.Success -> indexOf(fetched.value)
                 is Outcome.Failure -> Outcome.Failure(LookupFailure.Unavailable(fetched.failure.reason))
             }

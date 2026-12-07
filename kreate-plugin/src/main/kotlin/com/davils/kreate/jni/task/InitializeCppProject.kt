@@ -73,7 +73,7 @@ internal abstract class InitializeCppProject : KreateTask(
         if (referencesIncludeDirectories) return
 
         logger.warn(
-            "${cMakeFile.absolutePath} does not reference \${$JNI_INCLUDE_DIRS_VARIABLE}. " +
+            $$"$${cMakeFile.absolutePath} does not reference ${$$JNI_INCLUDE_DIRS_VARIABLE}. " +
                 "Add it to target_include_directories(...) so that generated JNI headers and " +
                 "the configured libraryIncludePaths are visible to the compiler."
         )
@@ -88,9 +88,9 @@ internal abstract class InitializeCppProject : KreateTask(
 
     private fun defaultCMakeContent(projectName: String): String {
         val sourcesVariable = "${projectName.uppercase()}_SOURCES"
-        return """
+        return $$"""
             cmake_minimum_required(VERSION 3.20)
-            project($projectName CXX)
+            project($$projectName CXX)
             set(CMAKE_CXX_STANDARD 17)
             set(CMAKE_CXX_STANDARD_REQUIRED ON)
             set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -99,15 +99,15 @@ internal abstract class InitializeCppProject : KreateTask(
 
             # CONFIGURE_DEPENDS re-evaluates the glob on every build system invocation, so a
             # newly added source file is picked up without a manual reconfigure.
-            file(GLOB $sourcesVariable CONFIGURE_DEPENDS "src/*.cpp" "src/*.cc")
+            file(GLOB $$sourcesVariable CONFIGURE_DEPENDS "src/*.cpp" "src/*.cc")
 
-            add_library($projectName SHARED ${'$'}{$sourcesVariable})
-            target_include_directories($projectName PRIVATE
-                ${'$'}{JNI_INCLUDE_DIRS}
+            add_library($$projectName SHARED ${$$sourcesVariable})
+            target_include_directories($$projectName PRIVATE
+                ${JNI_INCLUDE_DIRS}
                 include
-                ${'$'}{$JNI_INCLUDE_DIRS_VARIABLE}
+                ${$$JNI_INCLUDE_DIRS_VARIABLE}
             )
-            target_link_libraries($projectName PRIVATE ${'$'}{JNI_LIBRARIES})
+            target_link_libraries($$projectName PRIVATE ${JNI_LIBRARIES})
         """.trimIndent()
     }
 

@@ -32,7 +32,13 @@ internal object Doctor {
     fun checks(facts: DoctorFacts): List<DoctorCheck> {
         val runtime = listOf(javaOf(facts), gradleOf(facts), gitOf(facts))
         val trivy = listOfNotNull(trivyOf(facts.trivy))
-        return runtime + trivy + proxyOf(facts.proxy) + networkOf(facts) + cacheOf(facts)
+        return buildList {
+            addAll(runtime)
+            addAll(trivy)
+            addAll(proxyOf(facts.proxy))
+            addAll(networkOf(facts))
+            add(cacheOf(facts))
+        }
     }
 
     private fun javaOf(facts: DoctorFacts): DoctorCheck {

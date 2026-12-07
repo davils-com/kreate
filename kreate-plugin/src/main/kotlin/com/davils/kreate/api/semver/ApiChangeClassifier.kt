@@ -31,7 +31,11 @@ internal object ApiChangeClassifier {
         val added = (after.keys - before.keys).sorted().map { name -> additive("$name was added") }
         val kept = before.keys.intersect(after.keys).sorted()
         val changed = kept.flatMap { name -> changesOf(before.getValue(name), after.getValue(name)) }
-        return removed + changed + added
+        return buildList {
+            addAll(removed)
+            addAll(changed)
+            addAll(added)
+        }
     }
 
     private fun changesOf(old: DumpClass, new: DumpClass): List<ApiChange> =
@@ -62,7 +66,11 @@ internal object ApiChangeClassifier {
         val modified = kept.mapNotNull { identity ->
             modifierChange(old, old.members.getValue(identity), new.members.getValue(identity))
         }
-        return removed + modified + added
+        return buildList {
+            addAll(removed)
+            addAll(modified)
+            addAll(added)
+        }
     }
 
     private fun addedMemberChange(owner: DumpClass, member: DumpMember): ApiChange {

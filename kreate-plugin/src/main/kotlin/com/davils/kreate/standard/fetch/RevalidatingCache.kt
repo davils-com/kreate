@@ -52,7 +52,7 @@ internal class RevalidatingCache(
         get() = oldest
 
     fun fetch(request: FetchRequest, transport: HttpTransport): Outcome<FetchedDocument, LookupFailure> {
-        val body = fileOf(request.uri, ".body")
+        val body = fileOf(request.uri)
         val written = modifiedAt(body)
         if (written != null && isFresh(written)) return answered(body, written)
         val fetched = try {
@@ -155,7 +155,10 @@ internal class RevalidatingCache(
 
     private fun metaOf(body: Path): Path = body.resolveSibling(body.fileName.toString().replace(".body", ".meta"))
 
-    private fun fileOf(uri: URI, suffix: String): Path = directory.resolve(Sha256.hexOf(uri.toString()) + suffix)
+    private fun fileOf(uri: URI): Path {
+        val hash = Sha256.hexOf(uri.toString())
+        return directory.resolve("$hash.body")
+    }
 
     private fun shown(uri: URI): String = SafeText.text(uri.toString())
 }

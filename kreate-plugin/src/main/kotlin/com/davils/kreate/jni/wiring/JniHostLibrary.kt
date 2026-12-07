@@ -80,7 +80,7 @@ private fun Project.jvmRuntimeClasspathNames(): List<String> {
     val multiplatform = extensions.findByType(KotlinMultiplatformExtension::class.java)
     val jvmTargets = multiplatform?.targets?.withType(KotlinJvmTarget::class.java).orEmpty()
     val compilationClasspaths = jvmTargets.flatMap { target ->
-        target.compilations.mapNotNull { compilation -> compilation.runtimeDependencyConfigurationName }
+        target.compilations.map { compilation -> compilation.runtimeDependencyConfigurationName }
     }
 
     return (sourceSetClasspaths + compilationClasspaths).distinct()

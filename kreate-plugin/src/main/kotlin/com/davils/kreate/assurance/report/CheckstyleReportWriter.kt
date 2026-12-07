@@ -24,14 +24,24 @@ internal object CheckstyleReportWriter {
     fun render(evaluation: AssuranceEvaluation): String {
         val byFile = evaluation.outcome.kept.groupBy(ReportFacts::filePathOf).toSortedMap()
         val files = byFile.map { (path, findings) -> fileOf(path, findings) }
-        val lines = listOf(XML_DECLARATION, """<checkstyle version="4.3">""") + files + "</checkstyle>"
+        val lines = buildList {
+            add(XML_DECLARATION)
+            add("""<checkstyle version="4.3">""")
+            addAll(files)
+            add("</checkstyle>")
+        }
         return lines.joinToString("\n", postfix = "\n")
     }
 
     private fun fileOf(path: String, findings: List<Finding>): String {
         val errors = ReportFacts.ordered(findings).map(::errorOf)
         val header = """  <file name="${ReportEscaping.xml(path)}">"""
-        return (listOf(header) + errors + "  </file>").joinToString("\n")
+        val lines = buildList {
+            add(header)
+            addAll(errors)
+            add("  </file>")
+        }
+        return lines.joinToString("\n")
     }
 
     private fun errorOf(finding: Finding): String {

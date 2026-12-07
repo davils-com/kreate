@@ -22,7 +22,6 @@ import com.davils.kreate.settings.local.ciVariablesWith
 import com.davils.kreate.settings.local.isContinuousIntegrationValue
 import org.gradle.api.Action
 import org.gradle.api.Project
-import org.gradle.api.artifacts.Configuration
 
 internal fun Project.excludeLocalVersions() {
     repositories.configureEach(ProjectRepositoryExclusion())
@@ -41,5 +40,5 @@ private fun Project.isEnvironmentVariableSet(variable: String): Boolean {
 
 private fun Project.guardAgainstLocalVersionsInCi(ciVariable: String) {
     val guard = LocalVersionGuard(ciVariable)
-    configurations.configureEach(Action<Configuration> { incoming.afterResolve(guard) })
+    configurations.configureEach(Action { incoming.afterResolve(guard) })
 }

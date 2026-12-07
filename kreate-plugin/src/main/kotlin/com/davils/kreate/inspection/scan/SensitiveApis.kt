@@ -36,7 +36,7 @@ private val SENSITIVE_CALLS: Map<String, Map<String, String>> = mapOf(
     ),
     "java/lang/System" to mapOf("load" to NATIVE_LIBRARY_LOAD, "loadLibrary" to NATIVE_LIBRARY_LOAD),
     "java/lang/ClassLoader" to mapOf("defineClass" to DYNAMIC_CLASS_DEFINITION),
-    "java/lang/invoke/MethodHandles\$Lookup" to mapOf("defineClass" to DYNAMIC_CLASS_DEFINITION),
+    $$"java/lang/invoke/MethodHandles$Lookup" to mapOf("defineClass" to DYNAMIC_CLASS_DEFINITION),
     "java/net/URLClassLoader" to mapOf(CONSTRUCTOR to DYNAMIC_CLASS_DEFINITION),
     "javax/script/ScriptEngine" to mapOf("eval" to "SCRIPT_EVALUATION"),
     "javax/naming/Context" to mapOf("lookup" to JNDI_LOOKUP),

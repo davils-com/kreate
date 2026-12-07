@@ -141,11 +141,14 @@ internal abstract class LocalPublishAll @Inject constructor(
 
         logger.lifecycle("> ${library.name} (${index + 1}/${selected.size}) — ${directory.absolutePath}")
 
+        val command = buildList {
+            add(wrapper.absolutePath)
+            addAll(library.tasks)
+            add("-P$LOCAL_PUBLISH_PROPERTY=true")
+        }
         val result = execOperations.exec {
             workingDir = directory
-            commandLine(
-                listOf(wrapper.absolutePath) + library.tasks + "-P$LOCAL_PUBLISH_PROPERTY=true"
-            )
+            commandLine(command)
             isIgnoreExitValue = true
         }
 

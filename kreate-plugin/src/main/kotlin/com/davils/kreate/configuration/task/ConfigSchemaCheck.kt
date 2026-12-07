@@ -94,7 +94,12 @@ internal abstract class ConfigSchemaCheck : KreateTask(
             "    ./gradlew ${dumpTaskPath.get()}"
         )
 
-        return (opening + breaking + remedy).joinToString("\n")
+        val lines = buildList {
+            addAll(opening)
+            addAll(breaking)
+            addAll(remedy)
+        }
+        return lines.joinToString("\n")
     }
 
     private fun requireExport(directory: File, declared: DeclaredSchema): File {

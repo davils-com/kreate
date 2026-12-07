@@ -22,7 +22,6 @@ import com.davils.kreate.platform.WebEnvironment
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.getByType
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.targets.js.dsl.KotlinJsTargetDsl
 
@@ -59,7 +58,6 @@ internal fun Project.rejectTargets(targets: MultiplatformTargetsExtension) {
     )
 }
 
-@OptIn(ExperimentalWasmDsl::class)
 private fun KotlinMultiplatformExtension.declareWasmJs(environments: Set<WebEnvironment>) {
     wasmJs { inEnvironments(environments) }
 }

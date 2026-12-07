@@ -37,7 +37,7 @@ private val GITHUB_RELEASE_HOSTS: Set<String> = setOf(
 
 internal class TrivyInstaller(
     private val transport: HttpTransport,
-    private val downloadBaseUrl: String,
+    downloadBaseUrl: String,
     private val warn: (String) -> Unit
 ) {
     private val baseUri: URI = URI(downloadBaseUrl.trimEnd('/'))

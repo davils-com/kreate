@@ -65,7 +65,7 @@ internal class KotlinDeclarationFilter private constructor(
     }
 
     internal companion object {
-        private const val DEFAULT_BRIDGE_SUFFIX = "\$default"
+        private const val DEFAULT_BRIDGE_SUFFIX = $$"$default"
         private const val OBJECT_DESCRIPTOR = "Ljava/lang/Object;"
         private const val INT_DESCRIPTOR = "I"
         private const val DEFAULT_BRIDGE_EXTRA_PARAMETERS = 2

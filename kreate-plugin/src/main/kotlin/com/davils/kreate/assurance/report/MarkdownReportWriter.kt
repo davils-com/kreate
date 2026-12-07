@@ -34,7 +34,10 @@ internal object MarkdownReportWriter {
         val summary = counts.entries.joinToString(" · ") { (severity, count) -> "$count ${severity.name}" }
         if (counts.isNotEmpty()) lines += summary
         verdict.incompleteSources.forEach { source -> lines += "- Incomplete: ${ReportEscaping.markdown(source)}" }
-        if (kept.isEmpty()) return (lines + "" + "No findings.").joinToString("\n", postfix = "\n")
+        if (kept.isEmpty()) {
+            lines += listOf("", "No findings.")
+            return lines.joinToString("\n", postfix = "\n")
+        }
         lines += listOf("", "| Severity | Rule | Where | Finding |", "|---|---|---|---|")
         lines += kept.take(MAX_ROWS).map(::rowOf)
         if (kept.size > MAX_ROWS) lines += listOf("", "${kept.size - MAX_ROWS} more finding(s) are in the JSON report.")

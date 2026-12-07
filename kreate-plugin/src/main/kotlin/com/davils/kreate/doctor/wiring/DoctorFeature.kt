@@ -52,23 +52,22 @@ internal object DoctorFeature : KreateFeature {
     override fun apply(project: Project, extension: KreateExtension) {
         if (project.path != ROOT_PATH) return
         val trivy = extension.trivy
-        val owner = project
         val assurance = extension.assurance
         val isCheckingStandards = assurance.enabled.get() && assurance.standards.enabled.get()
 
         project.tasks.register<DoctorTask>(DoctorTaskNames.DOCTOR) {
-            gradleVersion.set(owner.gradle.gradleVersion)
-            projectDirectory.set(owner.layout.projectDirectory)
+            gradleVersion.set(project.gradle.gradleVersion)
+            projectDirectory.set(project.layout.projectDirectory)
             trivyEnabled.set(trivy.enabled)
             trivyVersion.set(trivy.version)
             trivyUseInstalled.set(trivy.useInstalled)
-            cacheDirectory.set(owner.gradle.gradleUserHomeDir.resolve(CACHE_DIRECTORY))
-            httpsProxy.set(owner.providers.environmentVariable("HTTPS_PROXY"))
-            noProxy.set(owner.providers.environmentVariable("NO_PROXY"))
-            proxyHost.set(owner.providers.systemProperty("https.proxyHost"))
-            proxyPort.set(owner.providers.systemProperty("https.proxyPort"))
-            offline.set(owner.gradle.startParameter.isOffline)
-            endpoints.set(owner.provider { owner.endpoints(isCheckingStandards) })
+            cacheDirectory.set(project.gradle.gradleUserHomeDir.resolve(CACHE_DIRECTORY))
+            httpsProxy.set(project.providers.environmentVariable("HTTPS_PROXY"))
+            noProxy.set(project.providers.environmentVariable("NO_PROXY"))
+            proxyHost.set(project.providers.systemProperty("https.proxyHost"))
+            proxyPort.set(project.providers.systemProperty("https.proxyPort"))
+            offline.set(project.gradle.startParameter.isOffline)
+            endpoints.set(project.provider { project.endpoints(isCheckingStandards) })
         }
     }
 

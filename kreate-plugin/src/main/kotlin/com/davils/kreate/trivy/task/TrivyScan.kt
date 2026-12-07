@@ -113,7 +113,12 @@ internal abstract class TrivyScan(
             "--format", TRIVY_OUTPUT_FORMAT,
             "--output", report.absolutePath
         )
-        return scanArguments + scannerArguments() + reportArguments + target.absolutePath
+        return buildList {
+            addAll(scanArguments)
+            addAll(scannerArguments())
+            addAll(reportArguments)
+            add(target.absolutePath)
+        }
     }
 
     private fun outcomeOf(result: ToolResult, target: TrivyTarget, report: File): TrivyRun {

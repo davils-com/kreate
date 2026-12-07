@@ -54,7 +54,12 @@ internal object GraphRenderer {
 
     private fun dotOf(models: List<DependencyGraphModel>): String {
         val lines = edgesOf(models).map { edge -> "$INDENT${quoted(edge.from)} -> ${quoted(edge.to)};" }
-        return (listOf("digraph dependencies {") + lines + "}").joinToString("\n", postfix = "\n")
+        val document = buildList {
+            add("digraph dependencies {")
+            addAll(lines)
+            add("}")
+        }
+        return document.joinToString("\n", postfix = "\n")
     }
 
     private fun mermaidOf(models: List<DependencyGraphModel>): String {
@@ -63,7 +68,12 @@ internal object GraphRenderer {
         val ids = nodes.withIndex().associate { (index, node) -> node to "n$index" }
         val declarations = nodes.map { node -> "$INDENT${ids[node]}[\"${node.replace("\"", "'")}\"]" }
         val links = edgesOf(models).map { edge -> "$INDENT${ids[edge.from]} --> ${ids[edge.to]}" }
-        return (listOf("graph LR") + declarations + links).joinToString("\n", postfix = "\n")
+        val document = buildList {
+            add("graph LR")
+            addAll(declarations)
+            addAll(links)
+        }
+        return document.joinToString("\n", postfix = "\n")
     }
 
     private fun edgesOf(models: List<DependencyGraphModel>): List<GraphEdge> {

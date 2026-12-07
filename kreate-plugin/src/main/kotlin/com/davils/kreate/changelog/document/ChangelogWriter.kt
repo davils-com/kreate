@@ -31,6 +31,13 @@ internal object ChangelogWriter {
         if (anchor == null) return text.trimEnd() + "\n\n" + section
         val before = lines.subList(0, anchor - 1)
         val after = lines.subList(anchor - 1, lines.size)
-        return (before + section.trimEnd().split('\n') + "" + after).joinToString("\n")
+        val inserted = section.trimEnd().split('\n')
+        val merged = buildList {
+            addAll(before)
+            addAll(inserted)
+            add("")
+            addAll(after)
+        }
+        return merged.joinToString("\n")
     }
 }

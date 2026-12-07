@@ -106,16 +106,16 @@ internal abstract class InitializeNativeProject : KreateTask(
                 "Rust C-interop projects are scaffolded by InitializeRustProject, not by this task."
             )
         }
-        return """
+        return $$"""
             cmake_minimum_required(VERSION 3.20)
-            project($name $langId)
-            $standardBlock
+            project($$name $$langId)
+            $$standardBlock
             set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-            file(GLOB ${name.uppercase()}_SOURCES $glob)
+            file(GLOB $${name.uppercase()}_SOURCES $$glob)
 
-            add_library($name STATIC ${'$'}{${name.uppercase()}_SOURCES})
-            target_include_directories($name PUBLIC include)
+            add_library($$name STATIC ${$${name.uppercase()}_SOURCES})
+            target_include_directories($$name PUBLIC include)
         """.trimIndent()
     }
 

@@ -29,7 +29,11 @@ internal object DeclarationValidator {
             ?.takeIf { seconds -> seconds <= 0 }
             ?.let { "standards { reviewEvery } must be a positive duration." }
         val each = declarations.flatMap { declaration -> problemsOf(declaration, defaultReviewEverySeconds) }
-        return duplicates + listOfNotNull(defaultProblem) + each
+        return buildList {
+            addAll(duplicates)
+            if (defaultProblem != null) add(defaultProblem)
+            addAll(each)
+        }
     }
 
     private fun problemsOf(declaration: StandardDeclaration, defaultReviewEverySeconds: Long?): List<String> {

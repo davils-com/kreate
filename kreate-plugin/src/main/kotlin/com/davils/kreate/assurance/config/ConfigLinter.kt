@@ -42,7 +42,13 @@ internal object ConfigLinter {
         val values = input.values
         val gate = gateOf(values)
         val ignores = input.ignoreRules.mapNotNull { rule -> ignoreFindingOf(rule, input.today) }
-        return gate + ignores + urlsOf(input.urls) + coverageOf(values) + baselineOf(values, input.baselineExists)
+        return buildList {
+            addAll(gate)
+            addAll(ignores)
+            addAll(urlsOf(input.urls))
+            addAll(coverageOf(values))
+            addAll(baselineOf(values, input.baselineExists))
+        }
     }
 
     private fun gateOf(values: Map<String, String>): List<Finding> {

@@ -33,7 +33,12 @@ internal class PolicyChecker(private val policy: AssurancePolicy) {
         val required = policy.require.mapNotNull { (key, expected) -> requiredOf(key, expected, values[key]) }
         val minimums = policy.minimum.mapNotNull { (key, limit) -> minimumOf(key, limit, values[key]) }
         val ignores = input.ignoreRules.flatMap { rule -> ignoreFindingsOf(rule, input.today) }
-        return required + minimums + ignores + deniedOf(input.modules)
+        return buildList {
+            addAll(required)
+            addAll(minimums)
+            addAll(ignores)
+            addAll(deniedOf(input.modules))
+        }
     }
 
     private fun validate(values: Map<String, String>) {

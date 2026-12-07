@@ -75,7 +75,11 @@ internal abstract class QualityIngest : FindingCollectTask(
         val lines = coverage?.let { file -> CoverageIngest.lineCoverageOf(file.readBytes()) }
         val covered = CoverageIngest.findingsOf(lines, minLineCoverage.orNull)
         val api = apiFindings(root)
-        val findings = detekt + covered + api
+        val findings = buildList {
+            addAll(detekt)
+            addAll(covered)
+            addAll(api)
+        }
         val read = sarif.isNotEmpty() || coverage != null || existing(expectedDump).isNotEmpty()
         val status = statusOf(read)
         writeDocument(FindingDocument(FindingSource.QUALITY, status, Instant.now(), findings))

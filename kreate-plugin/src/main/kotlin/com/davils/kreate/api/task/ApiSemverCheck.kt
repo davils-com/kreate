@@ -122,7 +122,12 @@ internal abstract class ApiSemverCheck @Inject constructor(private val exec: Exe
             "they need a ${result.requiredBump.name.lowercase()} release, the version is ${result.version}."
         val file = reportFile.get().asFile
         file.parentFile.mkdirs()
-        file.writeText((listOf(summary) + lines + result.problems).joinToString("\n", postfix = "\n"))
+        val content = buildList {
+            add(summary)
+            addAll(lines)
+            addAll(result.problems)
+        }
+        file.writeText(content.joinToString("\n", postfix = "\n"))
         logger.lifecycle(summary)
         lines.take(MAX_LOGGED_CHANGES).forEach { line -> logger.lifecycle("  $line") }
     }
