@@ -16,7 +16,10 @@
 package com.davils.kreate.workspace.wiring
 
 import com.davils.kreate.assurance.AssuranceWorkspaceExtension
+import com.davils.kreate.assurance.wiring.WORKSPACE_COLLECTION
 import com.davils.kreate.assurance.wiring.buildMembers
+import com.davils.kreate.assurance.wiring.collectedFiles
+import com.davils.kreate.assurance.wiring.offeredTo
 import com.davils.kreate.dependency.graph.DependencyGraphModel
 import com.davils.kreate.dependency.wiring.dependencyGraphOf
 import com.davils.kreate.trivy.wiring.productionConfigurations
@@ -26,18 +29,12 @@ import com.davils.kreate.workspace.task.WorkspaceAffected
 import com.davils.kreate.workspace.task.WorkspaceCheck
 import com.davils.kreate.workspace.task.WorkspaceDescriptor
 import org.gradle.api.Project
-import org.gradle.api.artifacts.Configuration
-import org.gradle.api.artifacts.Dependency
-import org.gradle.api.attributes.Usage
-import org.gradle.api.file.FileCollection
 import org.gradle.api.provider.ListProperty
 import org.gradle.kotlin.dsl.register
 
 private const val DESCRIPTOR_TASK: String = "kreateWorkspaceDescriptor"
 
 private const val ELEMENTS: String = "kreateWorkspaceElements"
-
-private const val COLLECTED: String = "kreateWorkspace"
 
 private const val USAGE: String = "kreate-workspace"
 
@@ -60,7 +57,7 @@ internal fun Project.registerWorkspaceMember(workspace: AssuranceWorkspaceExtens
     }
 
     configurations.consumable(ELEMENTS) {
-        attributes.attribute(Usage.USAGE_ATTRIBUTE, member.objects.named(Usage::class.java, USAGE))
+        offeredTo(member, USAGE)
         outgoing.artifact(descriptor.flatMap { task -> task.outputFile })
     }
 
@@ -75,13 +72,7 @@ internal fun Project.registerWorkspaceMember(workspace: AssuranceWorkspaceExtens
 internal fun Project.registerWorkspaceRoot(workspace: AssuranceWorkspaceExtension) {
     workspace.members.convention(buildMembers())
     val owner = this
-    val collected = configurations.resolvable(COLLECTED) {
-        attributes.attribute(Usage.USAGE_ATTRIBUTE, owner.objects.named(Usage::class.java, USAGE))
-    }
-    val others = workspace.members.map { paths -> paths.filter { path -> path != owner.path } }
-    val projectDependencies = others.map { paths -> paths.map { path -> owner.projectDependency(path) } }
-    collected.configure { dependencies.addAllLater(projectDependencies) }
-    val view = collected.map { configuration -> configuration.lenientFiles() }
+    val view = collectedFiles(WORKSPACE_COLLECTION, USAGE, workspace.members)
     val descriptorTask = tasks.named(DESCRIPTOR_TASK, WorkspaceDescriptor::class.java)
     val ownDescriptor = descriptorTask.flatMap { task -> task.outputFile }
 
@@ -107,13 +98,6 @@ internal fun Project.registerWorkspaceRoot(workspace: AssuranceWorkspaceExtensio
         fileName.set("workspace")
         outputDirectory.set(owner.layout.buildDirectory.dir("kreate/workspace"))
     }
-}
-
-private fun Project.projectDependency(path: String): Dependency = dependencies.project(mapOf("path" to path))
-
-private fun Configuration.lenientFiles(): FileCollection {
-    val view = incoming.artifactView { lenient(true) }
-    return view.files
 }
 
 private fun Project.graphsOf(names: Set<String>): ListProperty<DependencyGraphModel> {

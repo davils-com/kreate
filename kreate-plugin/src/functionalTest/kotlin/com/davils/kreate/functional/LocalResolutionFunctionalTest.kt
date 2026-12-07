@@ -157,6 +157,81 @@ class LocalResolutionFunctionalTest : FunSpec({
                 result.output shouldContain "RESOLVED com.example:library:1.1.0-local-SNAPSHOT"
             }
 
+            test("keeps the platform and the test fixtures a dependency asks for") {
+                val library = producer(version = "1.1.0")
+                library.writeBuild(
+                    kreateBlock = """
+                        project {
+                            name = "library"
+                            version { property = "library.version" }
+                            publish {
+                                enabled = true
+                                repositories { gitlab { enabled = true } }
+                            }
+                        }
+                        ${KreateBuildFixture.platformBlock}
+                    """.trimIndent(),
+                    extraPlugins = listOf("`java-test-fixtures`")
+                )
+                library.write(
+                    "src/testFixtures/java/com/example/Fixture.java",
+                    "package com.example; public class Fixture {}"
+                )
+                library.write(
+                    "library-bom/build.gradle.kts",
+                    """
+                    plugins {
+                        `java-platform`
+                        id("com.davils.kreate")
+                    }
+
+                    group = "com.example"
+
+                    dependencies {
+                        constraints {
+                            api(project(":"))
+                        }
+                    }
+
+                    kreate {
+                        project {
+                            name = "library-bom"
+                            version { property = "library.version" }
+                            publish {
+                                enabled = true
+                                repositories { gitlab { enabled = true } }
+                            }
+                        }
+                    }
+                    """.trimIndent()
+                )
+                library.includeInSettings("library-bom")
+                library.build("kreateLocalPublish")
+
+                val app = consumer(
+                    library,
+                    """
+                    library(platform("com.example:library-bom:1.1.0"))
+                    library(testFixtures("com.example:library:1.1.0"))
+                    """.trimIndent()
+                )
+                app.write(
+                    "build.gradle.kts",
+                    app.file("build.gradle.kts").readText() + "\n" + """
+                    tasks.register("printFiles") {
+                        val files = library.incoming.files
+                        doLast { files.forEach { println("FILE ${'$'}{it.name}") } }
+                    }
+                    """.trimIndent()
+                )
+
+                val result = app.build("printResolved", "printFiles")
+
+                result.output shouldContain "RESOLVED com.example:library-bom:1.1.0-local-SNAPSHOT"
+                result.output shouldContain "RESOLVED com.example:library:1.1.0-local-SNAPSHOT"
+                result.output shouldContain "FILE library-1.1.0-local-SNAPSHOT-test-fixtures.jar"
+            }
+
             test("leaves a sibling in the same group that was never published locally alone") {
                 val library = producer(version = "1.1.0")
                 library.build("kreateLocalPublish")

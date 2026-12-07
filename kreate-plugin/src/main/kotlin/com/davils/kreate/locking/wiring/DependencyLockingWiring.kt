@@ -17,6 +17,8 @@
 package com.davils.kreate.locking.wiring
 
 import com.davils.kreate.KreateExtension
+import com.davils.kreate.assurance.wiring.ASSURANCE_COLLECTION
+import com.davils.kreate.assurance.wiring.MEMBER_COLLECTIONS
 import com.davils.kreate.locking.DependencyLockingTaskNames
 import com.davils.kreate.task.KreateTaskGroup
 import com.davils.kreate.testing.suite.enabledSuites
@@ -24,7 +26,6 @@ import com.davils.kreate.testing.suite.lowerCamelCaseName
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
-import org.gradle.api.artifacts.component.ModuleComponentSelector
 import org.gradle.api.artifacts.dsl.LockMode
 import org.gradle.api.artifacts.result.UnresolvedDependencyResult
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
@@ -54,7 +55,10 @@ internal fun Project.initializeDependencyLocking(extension: KreateExtension) {
 
 private fun Project.lockEveryConfiguration() {
     dependencyLocking.lockAllConfigurations()
-    registerResolveAndLockAll { true }
+    configurations.matching { it.name == ASSURANCE_COLLECTION }.configureEach {
+        resolutionStrategy.deactivateDependencyLocking()
+    }
+    registerResolveAndLockAll { configurationName -> configurationName !in MEMBER_COLLECTIONS }
 }
 
 private fun Project.lockClasspaths(lockedClasspaths: Set<String>) {
@@ -108,11 +112,12 @@ private fun Project.registerResolveAndLockAll(isLocked: (String) -> Boolean) {
         }
 
         doLast {
-            val locked = project.configurations.filter { configuration ->
-                configuration.isCanBeResolved && isLocked(configuration.name)
-            }
+            val resolvable = project.configurations.filter { configuration -> configuration.isCanBeResolved }
+            val locked = resolvable.filter { configuration -> isLocked(configuration.name) }
+            val collections = resolvable.filter { configuration -> configuration.name in MEMBER_COLLECTIONS }
 
             locked.forEach(::requireResolved)
+            collections.forEach(::resolveCollection)
             logger.lifecycle(
                 "Resolved ${locked.size} locked configuration(s): ${locked.joinToString { it.name }}"
             )
@@ -120,13 +125,17 @@ private fun Project.registerResolveAndLockAll(isLocked: (String) -> Boolean) {
     }
 }
 
+private fun resolveCollection(configuration: Configuration) {
+    configuration.incoming.resolutionResult.rootComponent.get()
+}
+
 private fun requireResolved(configuration: Configuration) {
     val dependencies = configuration.incoming.resolutionResult.allDependencies
     val failed = dependencies.filterIsInstance<UnresolvedDependencyResult>()
-    val unresolved = failed.firstOrNull { result -> result.requested is ModuleComponentSelector } ?: return
+    val unresolved = failed.firstOrNull() ?: return
 
     throw GradleException(
-        "Could not resolve a module of ${configuration.name}, so --write-locks records nothing for it.",
+        "Could not resolve a dependency of ${configuration.name}, so --write-locks records nothing for it.",
         unresolved.failure
     )
 }

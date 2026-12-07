@@ -21,10 +21,15 @@ While local mode is on:
 - the committed lock files never record a local version — before, during or after.
 
 A local build replaces a module only where the build requests it. %product% does not force it: a
-dependency rule picks the local version and gives the reason, `resolved from a local build`, which
-`dependencyInsight` shows. An override the build declares itself is still reported as
+dependency substitution rule picks the local version of the requested variant and gives the
+reason, `resolved from a local build`, which `dependencyInsight` shows. An override the build declares itself is still reported as
 `DEPENDENCY_OVERRIDE`; the substitution is reported as the notice `LOCAL_BUILD`, which never
 blocks.
+
+Only modules of other repositories are replaced. A dependency on a project of the running build
+stays that project, also when the repository published itself locally before, so its own modules
+are never unlocked, never reported as `LOCAL_BUILD` and never block `--write-locks`. A project
+dependency never unlocks a configuration either, even when its name matches a recorded module.
 
 ## Why deactivate rather than relax
 

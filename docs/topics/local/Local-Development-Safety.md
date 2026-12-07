@@ -387,6 +387,21 @@ the local repository is filtered with `includeModule` to the same set, and to ve
 same group that was not published locally resolves exactly as it always did, and no request for an
 unrelated artifact is ever sent to the local repository.
 
+A build never resolves a local build of itself. The rule looks at what a dependency asks for: a
+dependency on a project of the running build stays that project and is never touched. A recorded
+library is left out as a whole, every module of it, when its record was published from the root
+directory of the running build or of a build included in it, when it carries the name of the root
+project, or when one of its modules carries the name of a project of the running build. A record
+without a known origin is left out as well. A repository that ran `kreateLocalPublish` before
+therefore keeps compiling, testing and publishing its modules against each other, never against the
+copies it installed, also from a second checkout of it; only other repositories get those copies. A
+library whose module is named like a project of the build is left alone even when another
+repository published it, because the settings plugin cannot tell the group of a project before the
+projects are configured, and leaving it alone resolves the release as without local mode.
+
+The substituted module keeps the variant the dependency asked for: a `platform(...)` stays a
+platform, and `testFixtures(...)` still resolves the test fixtures of the local build.
+
 ## A missing artifact is named
 
 If a recorded coordinate is not actually installed — most often because a `kreateLocalClean` ran in

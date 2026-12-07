@@ -26,6 +26,7 @@ import org.gradle.api.artifacts.DependencyConstraint
 import org.gradle.api.artifacts.DependencyConstraintSet
 import org.gradle.api.artifacts.DependencySet
 import org.gradle.api.artifacts.ModuleIdentifier
+import org.gradle.api.artifacts.ProjectDependency
 
 private const val USED: String = "com.example:used"
 
@@ -109,6 +110,17 @@ class LocalLockReleaseTest : FunSpec({
             val configuration = configuration(dependencies = listOf(dependency("com.example", "unused")))
 
             release(configuration, LOCK_FILE)
+
+            verify(exactly = 0) { configuration.resolutionStrategy.deactivateDependencyLocking() }
+        }
+
+        test("stays locked when only a project of the build carries the module's name") {
+            val project = mockk<ProjectDependency>()
+            every { project.group } returns "com.example"
+            every { project.name } returns "used"
+            val configuration = configuration(dependencies = listOf(project))
+
+            release(configuration)
 
             verify(exactly = 0) { configuration.resolutionStrategy.deactivateDependencyLocking() }
         }

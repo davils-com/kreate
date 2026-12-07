@@ -33,23 +33,25 @@ internal class LocalResolutionAction(
     private val repositoryUri: String,
     private val repositoryPath: String,
     private val declaresProjectRepository: Boolean,
+    private val ownership: LocalOwnership,
     private val stateWrite: LocalStateWrite? = null
 ) : IsolatedAction<Project> {
     override fun execute(target: Project) {
+        val foreign = ownership.foreignOf(substitutions, buildRootsOf(target))
         if (declaresProjectRepository) {
-            val coordinates = substitutions.keys.sorted()
+            val coordinates = foreign.keys.sorted()
             target.repositories.maven(LocalRepositoryDeclaration(repositoryName, repositoryUri, coordinates))
         }
-        target.configurations.configureEach(resolutionAction(lockFileOf(target)))
+        target.configurations.configureEach(resolutionAction(foreign, lockFileOf(target)))
     }
 
-    private fun resolutionAction(lockFile: () -> String?): Action<Configuration> {
-        val reachability = LocalReachabilityCheck(substitutions, repositoryPath)
-        val substitution = LocalSubstitution(substitutions, stateWrite)
-        val modules = substitutions.keys.toSet()
+    private fun resolutionAction(foreign: HashMap<String, String>, lockFile: () -> String?): Action<Configuration> {
+        val reachability = LocalReachabilityCheck(foreign, repositoryPath)
+        val modules = foreign.keys.toSet()
 
         val strategy = Action<ResolutionStrategy> {
-            eachDependency(substitution)
+            val rules = dependencySubstitution
+            rules.all(LocalSubstitution(foreign, stateWrite, rules))
             cacheChangingModulesFor(LOCAL_SNAPSHOT_CACHE_SECONDS, TimeUnit.SECONDS)
         }
 

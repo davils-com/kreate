@@ -22,15 +22,11 @@ import com.davils.kreate.assurance.aggregate.AGGREGATE_FORMATS
 import com.davils.kreate.assurance.task.AssuranceAggregateTask
 import com.davils.kreate.assurance.task.AssuranceSummaryTask
 import org.gradle.api.Project
-import org.gradle.api.artifacts.Dependency
-import org.gradle.api.attributes.Usage
 import org.gradle.kotlin.dsl.register
 
 private const val SUMMARY_TASK: String = "kreateAssuranceSummary"
 
 private const val ELEMENTS: String = "kreateAssuranceElements"
-
-private const val COLLECTED: String = "kreateAssuranceProjects"
 
 private const val USAGE: String = "kreate-assurance"
 
@@ -53,19 +49,14 @@ internal fun Project.registerAggregation(
         summaryFile.set(owner.layout.buildDirectory.file(SUMMARY_FILE))
     }
     configurations.consumable(ELEMENTS) {
-        attributes.attribute(Usage.USAGE_ATTRIBUTE, owner.objects.named(Usage::class.java, USAGE))
+        offeredTo(owner, USAGE)
         outgoing.artifact(summary.flatMap { task -> task.summaryFile })
     }
     if (path != ROOT_PATH) return
 
     aggregate.members.convention(buildMembers())
-    val collected = configurations.resolvable(COLLECTED) {
-        attributes.attribute(Usage.USAGE_ATTRIBUTE, owner.objects.named(Usage::class.java, USAGE))
-    }
-    val others = aggregate.members.map { paths -> paths.filter { member -> member != owner.path } }
-    val projectDependencies = others.map { paths -> paths.map { member -> owner.projectDependency(member) } }
-    collected.configure { dependencies.addAllLater(projectDependencies) }
-    val files = collected.map { configuration -> configuration.incoming.artifactView { lenient(true) }.files }
+    val files = collectedFiles(ASSURANCE_COLLECTION, USAGE, aggregate.members)
+    configurations.named(ASSURANCE_COLLECTION) { resolutionStrategy.deactivateDependencyLocking() }
 
     tasks.register<AssuranceAggregateTask>(AssuranceTaskNames.AGGREGATE) {
         summaries.from(files, summary.flatMap { task -> task.summaryFile })
@@ -74,8 +65,6 @@ internal fun Project.registerAggregation(
         outputDirectory.set(owner.layout.buildDirectory.dir(AGGREGATE_DIRECTORY))
     }
 }
-
-private fun Project.projectDependency(member: String): Dependency = dependencies.project(mapOf("path" to member))
 
 private fun aggregateFormatsOf(selected: Set<ReportFormat>): Set<ReportFormat> {
     val supported = selected.filter { format -> format in AGGREGATE_FORMATS }

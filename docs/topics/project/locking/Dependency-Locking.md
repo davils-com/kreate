@@ -68,6 +68,19 @@ the same build is the common case, because the Android library plugin publishes 
 artifact variants under one set of attributes. The versions are never in question there,
 and the task no longer pretends they are.
 
+Every locked configuration has to resolve completely, a project dependency included; a dependency
+the graph cannot resolve fails the task instead of leaving the configuration out of the lock file.
+The two configurations through which the root collects its members are the exception, because they
+hold nothing but projects of the build, which a lock file never records, and a member that does not
+share its result is expected to stay unresolved there. The task resolves them without requiring
+that:
+
+- `kreateAssuranceProjects`, which collects the summaries of the assurance aggregate, is never
+  locked. A lock file written by an earlier %product% may still list it as `empty`; that entry does
+  no harm and disappears the next time the locks are written.
+- `kreateWorkspace`, which collects the descriptors of the workspace check, stays locked. Its lock
+  state is written when every member shares its descriptor and kept as it is otherwise.
+
 The task refuses to run without `--write-locks`, because resolving classpaths for no reason
 is the only thing it would otherwise do:
 
