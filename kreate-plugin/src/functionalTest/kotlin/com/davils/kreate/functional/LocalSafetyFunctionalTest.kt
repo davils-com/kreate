@@ -200,6 +200,32 @@ class LocalSafetyFunctionalTest : FunSpec({
             result.output shouldContain "Could not find $LIBRARY:1.1.0-local-SNAPSHOT"
         }
 
+        test("a detached configuration cannot resolve a timestamped local version from a remote") {
+            val remote = fakeRemote("1.1.0-local-SNAPSHOT")
+            val timestamped = "1.1.0-local-20261206.123456-1"
+            val directory = File(remote, "$GROUP_PATH/1.1.0-local-SNAPSHOT")
+            listOf("jar", "pom").forEach { extension ->
+                val published = File(directory, "library-1.1.0-local-SNAPSHOT.$extension")
+                published.copyTo(File(directory, "library-$timestamped.$extension"))
+            }
+            val app = KreateBuildFixture.createIn(workspace)
+            app.write("settings.gradle.kts", settingsNamed("app"))
+            app.write(
+                "build.gradle.kts",
+                """
+                repositories { maven("${remote.toURI()}") }
+                val detached = configurations.detachedConfiguration(dependencies.create("$LIBRARY:$timestamped"))
+                ${printTask("detached")}
+                """.trimIndent()
+            )
+            app.withEnvironment("GITHUB_ACTIONS", "true")
+
+            val result = app.buildAndFail("printResolved")
+
+            result.output shouldNotContain "FILE library-$timestamped.jar"
+            result.output shouldContain "Could not find $LIBRARY:$timestamped"
+        }
+
         test("a configured list of CI variables cannot switch the defaults off in the settings plugin") {
             val library = producer()
             library.build("kreateLocalPublish")
@@ -329,6 +355,31 @@ class LocalSafetyFunctionalTest : FunSpec({
             val result = app.buildAndFail("help", "--init-script", applyingInitScript(app).absolutePath)
 
             result.output shouldContain "Could not find $LIBRARY:1.1.0-local-SNAPSHOT"
+        }
+    }
+
+    context("a recorded module served from outside the local repository") {
+
+        test("is refused when its content is nowhere in the local repository") {
+            val library = producer()
+            library.build("kreateLocalPublish")
+            val remote = fakeRemote("1.1.0-local-SNAPSHOT")
+            val app = KreateBuildFixture.createIn(workspace)
+            app.resolvingFrom(library)
+            app.admitLocalBuilds()
+            val usedBeforeKreate = """
+                buildscript {
+                    repositories { maven("${remote.toURI()}") }
+                    dependencies { classpath("$LIBRARY:1.1.0-local-SNAPSHOT") }
+                }
+            """.trimIndent()
+            app.write("settings.gradle.kts", PLUGIN_REPOSITORIES + usedBeforeKreate + "\n" + settingsNamed("app"))
+            app.write("build.gradle.kts", "")
+
+            val result = app.buildAndFail("help", "--dependency-verification=off")
+
+            result.output shouldContain NOT_SERVED_LOCALLY
+            result.output shouldContain "$LIBRARY:1.1.0-local-SNAPSHOT"
         }
     }
 
