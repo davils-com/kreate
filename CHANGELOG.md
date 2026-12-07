@@ -5,6 +5,36 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 5.7.2 - 2026-12-07
+
+Two faults of 5.7.1 showed up in real use: a multi-module repository resolved its own modules from its earlier local
+build, and `kreateResolveAndLockAll --write-locks` failed in every repository whose root alone enables the assurance
+aggregate. Every repository on 5.7.1 should move to 5.7.2.
+
+### Fixed
+
+- **A build never resolves a local build of itself.** The dependency rule of 5.7.1 also matched a dependency on a
+  project of the running build and turned it into the module its earlier `kreateLocalPublish` had installed, so from
+  the second publish on a multi-module repository compiled, tested and published its modules against stale copies of
+  each other, and the gate reported `LOCAL_BUILD` for its own modules. The rule is now a dependency substitution that
+  looks at what a dependency asks for: a dependency on a project always stays the project. A recorded library is left
+  out as a whole when its record was published from the root directory of the running build or of a build included
+  in it, when it carries the name of the root project, or when one of its modules carries the name of a project of
+  the build. A consumer in another repository still gets the local build, with the variant it asked for, so a
+  `platform(...)` stays a platform and `testFixtures(...)` still resolves the test fixtures. A project dependency no
+  longer unlocks a configuration whose lock state lists a module of the same name.
+- **The root collects only the assurance summaries of its members.** `kreateAssuranceProjects` was transitive, and a
+  member without the assurance variant answered with a variant of its own without a usage, `mainSourceElements` of
+  the java plugin for a plain JVM module. Its dependencies were then resolved for the assurance gate and failed, so
+  `kreateResolveAndLockAll --write-locks` failed in the root of every repository with `aggregate { enabled = isRoot }`.
+  The configuration is now non-transitive, asks for a category of its own besides the usage, so no other variant can
+  match, and takes only files of the assurance variant. A member without the variant contributes nothing and is
+  listed as not checked, as before. The configuration holds only projects of the build and is no longer locked, and
+  an `empty=` entry an earlier version wrote for it disappears when the locks are next written. `kreateWorkspace`
+  selects the variant of its members the same way and stays locked. `kreateResolveAndLockAll` resolves both without
+  requiring every member; every other locked configuration now has to resolve completely, a project dependency
+  included.
+
 ## 5.7.1 - 2026-12-06
 
 The first use of local mode across repositories showed four faults. Every repository that resolves a local build should
