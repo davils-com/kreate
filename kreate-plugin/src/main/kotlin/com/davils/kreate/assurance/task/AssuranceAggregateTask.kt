@@ -44,19 +44,19 @@ internal abstract class AssuranceAggregateTask : KreateTask(
 ) {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
-    public abstract val summaries: ConfigurableFileCollection
+    abstract val summaries: ConfigurableFileCollection
 
     @get:Input
-    public abstract val members: SetProperty<String>
+    abstract val members: SetProperty<String>
 
     @get:Input
-    public abstract val formats: SetProperty<ReportFormat>
+    abstract val formats: SetProperty<ReportFormat>
 
     @get:OutputDirectory
-    public abstract val outputDirectory: DirectoryProperty
+    abstract val outputDirectory: DirectoryProperty
 
     @TaskAction
-    public fun aggregate() {
+    fun aggregate() {
         val files = summaries.filter { file -> file.isFile }
         val projects = files.mapNotNull { file -> ProjectSummaryJson.parse(file.readText(), file.name) }
         val sorted = projects.distinctBy { summary -> summary.project }.sortedBy { summary -> summary.project }

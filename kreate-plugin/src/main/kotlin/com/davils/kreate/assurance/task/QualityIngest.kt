@@ -45,29 +45,29 @@ internal abstract class QualityIngest : FindingCollectTask(
 ) {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val sarifReports: ConfigurableFileCollection
+    abstract val sarifReports: ConfigurableFileCollection
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
-    public abstract val coverageReport: ConfigurableFileCollection
+    abstract val coverageReport: ConfigurableFileCollection
 
     @get:Input
     @get:Optional
-    public abstract val minLineCoverage: Property<Int>
+    abstract val minLineCoverage: Property<Int>
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
-    public abstract val expectedDump: ConfigurableFileCollection
+    abstract val expectedDump: ConfigurableFileCollection
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
-    public abstract val actualDump: ConfigurableFileCollection
+    abstract val actualDump: ConfigurableFileCollection
 
     @get:Internal
-    public abstract val projectDirectory: DirectoryProperty
+    abstract val projectDirectory: DirectoryProperty
 
     @TaskAction
-    public fun ingest() {
+    fun ingest() {
         val root = projectDirectory.get().asFile
         val sarif = existing(sarifReports)
         val coverage = existing(coverageReport).firstOrNull()

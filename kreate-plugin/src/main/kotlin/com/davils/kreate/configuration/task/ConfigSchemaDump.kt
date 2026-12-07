@@ -41,16 +41,16 @@ internal abstract class ConfigSchemaDump : KreateTask(
 ) {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val runtimeClasspath: ConfigurableFileCollection
+    abstract val runtimeClasspath: ConfigurableFileCollection
 
     @get:Input
-    public abstract val schemas: ListProperty<DeclaredSchema>
+    abstract val schemas: ListProperty<DeclaredSchema>
 
     @get:OutputDirectory
-    public abstract val schemaDirectory: DirectoryProperty
+    abstract val schemaDirectory: DirectoryProperty
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val directory = schemaDirectory.get().asFile
         directory.mkdirs()
 

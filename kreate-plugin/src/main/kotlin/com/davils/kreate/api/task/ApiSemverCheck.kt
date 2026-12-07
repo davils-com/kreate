@@ -47,28 +47,28 @@ internal abstract class ApiSemverCheck @Inject constructor(private val exec: Exe
     KreateTaskGroup.KREATE
 ) {
     @get:Internal
-    public abstract val dumpFile: RegularFileProperty
+    abstract val dumpFile: RegularFileProperty
 
     @get:Internal
-    public abstract val projectDirectory: DirectoryProperty
+    abstract val projectDirectory: DirectoryProperty
 
     @get:Internal
-    public abstract val projectVersion: Property<String>
+    abstract val projectVersion: Property<String>
 
     @get:Internal
-    public abstract val baseline: Property<String>
+    abstract val baseline: Property<String>
 
     @get:Internal
-    public abstract val tagPrefix: Property<String>
+    abstract val tagPrefix: Property<String>
 
     @get:Internal
-    public abstract val requireBreakingCommit: Property<Boolean>
+    abstract val requireBreakingCommit: Property<Boolean>
 
     @get:Internal
-    public abstract val reportFile: RegularFileProperty
+    abstract val reportFile: RegularFileProperty
 
     @TaskAction
-    public fun check() {
+    fun check() {
         val git = GitHistory(ExecOperationsToolRunner(exec), ExecutableResolver.resolve(ExternalTool.GIT), directory())
         if (!git.isRepository()) return skip("the project is not inside a Git repository")
         val tag = baselineOf(git) ?: return skip("there is no release tag with the prefix '${tagPrefix.get()}' yet")

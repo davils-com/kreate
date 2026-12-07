@@ -46,25 +46,25 @@ internal abstract class CompileRust @Inject constructor(
     private val exec: ExecOperations
 ) : KreateTask("Compile Rust code for C interop", KreateTaskGroup.C_INTEROP) {
     @get:Internal
-    public abstract val workDir: DirectoryProperty
+    abstract val workDir: DirectoryProperty
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val nativeSources: ConfigurableFileCollection
+    abstract val nativeSources: ConfigurableFileCollection
 
     @get:Input
     @get:Optional
-    public abstract val rustTargets: ListProperty<String>
+    abstract val rustTargets: ListProperty<String>
 
     @get:Input
-    public abstract val locked: Property<Boolean>
+    abstract val locked: Property<Boolean>
 
     @get:OutputDirectory
-    public val outputDir: File
+    val outputDir: File
         get() = workDir.get().asFile.resolve(CARGO_TARGET_DIR_NAME)
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val targets = resolveRustTargets(rustTargets.getOrElse(emptyList()))
         val cargoCmd = ExecutableResolver.resolve(ExternalTool.CARGO)
 

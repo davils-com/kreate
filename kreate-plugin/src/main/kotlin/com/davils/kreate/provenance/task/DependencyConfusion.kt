@@ -43,40 +43,40 @@ import java.time.Clock
 internal abstract class DependencyConfusion :
     FindingCollectTask("Looks for typosquatting and dependency confusion.", KreateTaskGroup.ASSURANCE) {
     @get:Input
-    public abstract val graphs: ListProperty<ResolvedGraph>
+    abstract val graphs: ListProperty<ResolvedGraph>
 
     @get:Input
-    public abstract val markers: ListProperty<PluginMarker>
+    abstract val markers: ListProperty<PluginMarker>
 
     @get:Input
-    public abstract val popularModules: SetProperty<String>
+    abstract val popularModules: SetProperty<String>
 
     @get:Input
-    public abstract val allow: SetProperty<String>
+    abstract val allow: SetProperty<String>
 
     @get:Input
-    public abstract val internalGroups: SetProperty<String>
+    abstract val internalGroups: SetProperty<String>
 
     @get:Input
-    public abstract val checkPublicRepository: Property<Boolean>
+    abstract val checkPublicRepository: Property<Boolean>
 
     @get:Input
-    public abstract val publicRepository: Property<String>
+    abstract val publicRepository: Property<String>
 
     @get:Input
-    public abstract val reuseWindow: Property<Long>
+    abstract val reuseWindow: Property<Long>
 
     @get:Internal
-    public abstract val offline: Property<Boolean>
+    abstract val offline: Property<Boolean>
 
     @get:Internal
-    public abstract val httpsProxy: Property<String>
+    abstract val httpsProxy: Property<String>
 
     @get:Internal
-    public abstract val noProxy: Property<String>
+    abstract val noProxy: Property<String>
 
     @TaskAction
-    public fun check() {
+    fun check() {
         val transport = lazy(::transport)
         try {
             val document = auditor(transport).audit(graphs.get(), markers.get(), offline.get())

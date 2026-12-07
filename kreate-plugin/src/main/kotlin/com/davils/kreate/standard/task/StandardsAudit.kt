@@ -65,49 +65,49 @@ internal abstract class StandardsAudit : FindingCollectTask(
     KreateTaskGroup.ASSURANCE
 ) {
     @get:Input
-    public abstract val declarations: ListProperty<StandardDeclaration>
+    abstract val declarations: ListProperty<StandardDeclaration>
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
-    public abstract val lockFile: ConfigurableFileCollection
+    abstract val lockFile: ConfigurableFileCollection
 
     @get:Input
-    public abstract val lockPath: Property<String>
+    abstract val lockPath: Property<String>
 
     @get:Input
-    public abstract val endpoints: MapProperty<String, String>
+    abstract val endpoints: MapProperty<String, String>
 
     @get:Input
-    public abstract val reuseWindow: Property<Long>
+    abstract val reuseWindow: Property<Long>
 
     @get:Internal
-    public abstract val offline: Property<Boolean>
+    abstract val offline: Property<Boolean>
 
     @get:Internal
-    public abstract val cacheDirectory: DirectoryProperty
+    abstract val cacheDirectory: DirectoryProperty
 
     @get:Internal
-    public abstract val httpsProxy: Property<String>
+    abstract val httpsProxy: Property<String>
 
     @get:Internal
-    public abstract val noProxy: Property<String>
+    abstract val noProxy: Property<String>
 
     @get:Internal
-    public abstract val githubToken: Property<String>
+    abstract val githubToken: Property<String>
 
     @get:InputFiles
     @get:IgnoreEmptyDirectories
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val vendoredFiles: ConfigurableFileCollection
+    abstract val vendoredFiles: ConfigurableFileCollection
 
     @get:Internal
-    public abstract val projectDirectory: DirectoryProperty
+    abstract val projectDirectory: DirectoryProperty
 
     @get:OutputFile
-    public abstract val snapshotsFile: RegularFileProperty
+    abstract val snapshotsFile: RegularFileProperty
 
     @TaskAction
-    public fun audit() {
+    fun audit() {
         val lock = try {
             readLock()
         } catch (cause: AssuranceInputException) {

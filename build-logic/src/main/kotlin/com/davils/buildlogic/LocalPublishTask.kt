@@ -26,30 +26,30 @@ import org.gradle.api.tasks.TaskAction
 import org.gradle.work.DisableCachingByDefault
 
 @DisableCachingByDefault(because = "Writes a timestamped record outside the project directory.")
-public abstract class LocalPublishTask : DefaultTask() {
+abstract class LocalPublishTask : DefaultTask() {
     @get:Input
-    public abstract val coordinates: ListProperty<String>
+    abstract val coordinates: ListProperty<String>
 
     @get:Input
-    public abstract val publishedGroup: Property<String>
+    abstract val publishedGroup: Property<String>
 
     @get:Input
-    public abstract val library: Property<String>
+    abstract val library: Property<String>
 
     @get:Input
-    public abstract val publishedVersion: Property<String>
+    abstract val publishedVersion: Property<String>
 
     @get:Input
-    public abstract val runningInCi: Property<Boolean>
+    abstract val runningInCi: Property<Boolean>
 
     @get:Internal
-    public abstract val gradleUserHome: DirectoryProperty
+    abstract val gradleUserHome: DirectoryProperty
 
     @get:Internal
-    public abstract val repositoryDirectory: DirectoryProperty
+    abstract val repositoryDirectory: DirectoryProperty
 
     @TaskAction
-    public fun record() {
+    fun record() {
         val version = publishedVersion.get()
 
         check(!runningInCi.get()) {

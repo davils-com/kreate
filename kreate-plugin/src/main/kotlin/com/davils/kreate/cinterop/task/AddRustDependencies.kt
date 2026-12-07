@@ -40,18 +40,18 @@ internal abstract class AddRustDependencies @Inject constructor(
     private val exec: ExecOperations
 ) : KreateTask("Adds rust dependencies to the project.", KreateTaskGroup.C_INTEROP) {
     @get:Internal
-    public abstract val workDir: DirectoryProperty
+    abstract val workDir: DirectoryProperty
 
     @get:Input
     @get:Optional
-    public abstract val rustDependencies: MapProperty<String, String>
+    abstract val rustDependencies: MapProperty<String, String>
 
     @get:Input
     @get:Optional
-    public abstract val rustBuildDependencies: MapProperty<String, String>
+    abstract val rustBuildDependencies: MapProperty<String, String>
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val cargoToml = workDir.get().asFile.resolve(CARGO_TOML_FILE_NAME)
         if (!cargoToml.exists()) {
             throw GradleException("Cargo.toml not found in ${workDir.get().asFile.absolutePath}")

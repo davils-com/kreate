@@ -38,22 +38,22 @@ internal abstract class AssuranceConfigLint : FindingCollectTask(
     KreateTaskGroup.ASSURANCE
 ) {
     @get:Input
-    public abstract val values: MapProperty<String, String>
+    abstract val values: MapProperty<String, String>
 
     @get:Input
-    public abstract val urls: MapProperty<String, String>
+    abstract val urls: MapProperty<String, String>
 
     @get:Input
-    public abstract val ignoreRules: ListProperty<IgnoreRuleInput>
+    abstract val ignoreRules: ListProperty<IgnoreRuleInput>
 
     @get:Input
-    public abstract val today: Property<String>
+    abstract val today: Property<String>
 
     @get:Internal
-    public abstract val baselineFile: ConfigurableFileCollection
+    abstract val baselineFile: ConfigurableFileCollection
 
     @TaskAction
-    public fun lint() {
+    fun lint() {
         val input = ConfigLintInput(
             values = values.get(),
             ignoreRules = ignoreRules.get(),

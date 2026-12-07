@@ -41,31 +41,31 @@ import java.time.Clock
 internal abstract class AdvisoryAudit :
     FindingCollectTask("Audits the resolved dependencies against OSV.dev.", KreateTaskGroup.ASSURANCE) {
     @get:Input
-    public abstract val graphs: ListProperty<ResolvedGraph>
+    abstract val graphs: ListProperty<ResolvedGraph>
 
     @get:Input
-    public abstract val internalGroups: SetProperty<String>
+    abstract val internalGroups: SetProperty<String>
 
     @get:Input
-    public abstract val osvUrl: Property<String>
+    abstract val osvUrl: Property<String>
 
     @get:Input
-    public abstract val reuseWindow: Property<Long>
+    abstract val reuseWindow: Property<Long>
 
     @get:Internal
-    public abstract val offline: Property<Boolean>
+    abstract val offline: Property<Boolean>
 
     @get:Internal
-    public abstract val cacheDirectory: DirectoryProperty
+    abstract val cacheDirectory: DirectoryProperty
 
     @get:Internal
-    public abstract val httpsProxy: Property<String>
+    abstract val httpsProxy: Property<String>
 
     @get:Internal
-    public abstract val noProxy: Property<String>
+    abstract val noProxy: Property<String>
 
     @TaskAction
-    public fun audit() {
+    fun audit() {
         val transport = lazy(::transport)
         try {
             val auditor = AdvisoryAuditor({ client(transport.value) }, internalGroups.get(), Clock.systemUTC())

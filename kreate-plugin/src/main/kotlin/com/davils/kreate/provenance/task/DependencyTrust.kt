@@ -47,43 +47,43 @@ internal abstract class DependencyTrust : FindingCollectTask(
     KreateTaskGroup.ASSURANCE
 ) {
     @get:Input
-    public abstract val graphs: ListProperty<ResolvedGraph>
+    abstract val graphs: ListProperty<ResolvedGraph>
 
     @get:Input
-    public abstract val internalGroups: SetProperty<String>
+    abstract val internalGroups: SetProperty<String>
 
     @get:Input
-    public abstract val depsDevUrl: Property<String>
+    abstract val depsDevUrl: Property<String>
 
     @get:Input
-    public abstract val freshPackageDays: Property<Int>
+    abstract val freshPackageDays: Property<Int>
 
     @get:Input
-    public abstract val youngPackageDays: Property<Int>
+    abstract val youngPackageDays: Property<Int>
 
     @get:Input
-    public abstract val freshReleaseHours: Property<Int>
+    abstract val freshReleaseHours: Property<Int>
 
     @get:Input
-    public abstract val minScorecard: Property<Double>
+    abstract val minScorecard: Property<Double>
 
     @get:Input
-    public abstract val reuseWindow: Property<Long>
+    abstract val reuseWindow: Property<Long>
 
     @get:Internal
-    public abstract val offline: Property<Boolean>
+    abstract val offline: Property<Boolean>
 
     @get:Internal
-    public abstract val cacheDirectory: DirectoryProperty
+    abstract val cacheDirectory: DirectoryProperty
 
     @get:Internal
-    public abstract val httpsProxy: Property<String>
+    abstract val httpsProxy: Property<String>
 
     @get:Internal
-    public abstract val noProxy: Property<String>
+    abstract val noProxy: Property<String>
 
     @TaskAction
-    public fun assess() {
+    fun assess() {
         val transport = lazy(::transport)
         try {
             val auditor = TrustAuditor(

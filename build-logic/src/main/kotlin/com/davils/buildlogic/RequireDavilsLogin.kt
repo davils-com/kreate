@@ -20,7 +20,7 @@ import org.gradle.api.Action
 import org.gradle.api.GradleException
 import org.gradle.api.Task
 
-public class RequireDavilsLogin(private val problem: String?) : Action<Task> {
+class RequireDavilsLogin(private val problem: String?) : Action<Task> {
     override fun execute(task: Task) {
         if (problem == null) return
         throw GradleException(problem)

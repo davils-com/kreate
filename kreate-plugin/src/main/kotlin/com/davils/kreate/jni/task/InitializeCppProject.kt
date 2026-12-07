@@ -39,13 +39,13 @@ internal abstract class InitializeCppProject : KreateTask(
     KreateTaskGroup.JNI
 ) {
     @get:Input
-    public abstract val projectName: Property<String>
+    abstract val projectName: Property<String>
 
     @get:OutputDirectory
-    public abstract val projectRoot: DirectoryProperty
+    abstract val projectRoot: DirectoryProperty
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val name = requireNativeName(projectName.get())
         val root = projectRoot.get().asFile
         val sourceDirectory = root.resolve(SRC_DIR_NAME)

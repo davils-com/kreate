@@ -68,61 +68,61 @@ internal abstract class DependencyAdd : KreateTask(
 ) {
     @get:Internal
     @get:Option(option = "module", description = "The module, as group:artifact or group:artifact:version.")
-    public abstract val module: Property<String>
+    abstract val module: Property<String>
 
     @get:Internal
     @get:Option(option = "alias", description = "The alias in the catalog. Defaults to the artifact name.")
-    public abstract val alias: Property<String>
+    abstract val alias: Property<String>
 
     @get:Internal
     @get:Option(option = "force", description = "Adds the module despite blocking findings.")
-    public abstract val force: Property<Boolean>
+    abstract val force: Property<Boolean>
 
     @get:Internal
     @get:Option(option = "dry-run", description = "Checks the module without changing the catalog.")
-    public abstract val dryRun: Property<Boolean>
+    abstract val dryRun: Property<Boolean>
 
     @get:Internal
-    public abstract val catalogFile: RegularFileProperty
+    abstract val catalogFile: RegularFileProperty
 
     @get:Internal
-    public abstract val internalGroups: SetProperty<String>
+    abstract val internalGroups: SetProperty<String>
 
     @get:Internal
-    public abstract val denied: MapProperty<String, String>
+    abstract val denied: MapProperty<String, String>
 
     @get:Internal
-    public abstract val allowed: SetProperty<String>
+    abstract val allowed: SetProperty<String>
 
     @get:Internal
-    public abstract val popularModules: SetProperty<String>
+    abstract val popularModules: SetProperty<String>
 
     @get:Internal
-    public abstract val typosquatAllow: SetProperty<String>
+    abstract val typosquatAllow: SetProperty<String>
 
     @get:Internal
-    public abstract val trustThresholds: Property<TrustThresholdsInput>
+    abstract val trustThresholds: Property<TrustThresholdsInput>
 
     @get:Internal
-    public abstract val osvUrl: Property<String>
+    abstract val osvUrl: Property<String>
 
     @get:Internal
-    public abstract val depsDevUrl: Property<String>
+    abstract val depsDevUrl: Property<String>
 
     @get:Internal
-    public abstract val offline: Property<Boolean>
+    abstract val offline: Property<Boolean>
 
     @get:Internal
-    public abstract val cacheDirectory: DirectoryProperty
+    abstract val cacheDirectory: DirectoryProperty
 
     @get:Internal
-    public abstract val httpsProxy: Property<String>
+    abstract val httpsProxy: Property<String>
 
     @get:Internal
-    public abstract val noProxy: Property<String>
+    abstract val noProxy: Property<String>
 
     @TaskAction
-    public fun add() {
+    fun add() {
         val request = requestOf(module.orNull ?: throw InvalidUserDataException("Name the module with --module."))
         val transport = lazy(::transport)
         try {

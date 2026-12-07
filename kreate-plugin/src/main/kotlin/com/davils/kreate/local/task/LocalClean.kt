@@ -39,19 +39,19 @@ internal abstract class LocalClean : KreateTask(
     KreateTaskGroup.LOCAL
 ) {
     @get:Internal
-    public abstract val stateDirectory: DirectoryProperty
+    abstract val stateDirectory: DirectoryProperty
 
     @get:Internal
-    public abstract val mavenLocal: DirectoryProperty
+    abstract val mavenLocal: DirectoryProperty
 
     @get:Internal
-    public abstract val sweepAll: Property<Boolean>
+    abstract val sweepAll: Property<Boolean>
 
     @get:Internal
-    public abstract val continuousIntegration: Property<Boolean>
+    abstract val continuousIntegration: Property<Boolean>
 
     @TaskAction
-    public fun clean() {
+    fun clean() {
         check(!continuousIntegration.get()) {
             "${LocalWorkflowTaskNames.CLEAN} deletes from the machine's Maven repository and must " +
                 "not run in CI."

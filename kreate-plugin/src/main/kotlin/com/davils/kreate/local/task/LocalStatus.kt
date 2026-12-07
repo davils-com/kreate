@@ -49,43 +49,43 @@ internal abstract class LocalStatus : KreateTask(
     KreateTaskGroup.LOCAL
 ) {
     @get:Internal
-    public abstract val stateDirectory: DirectoryProperty
+    abstract val stateDirectory: DirectoryProperty
 
     @get:Internal
-    public abstract val mavenLocal: DirectoryProperty
+    abstract val mavenLocal: DirectoryProperty
 
     @get:Internal
-    public abstract val inactiveReason: Property<String>
+    abstract val inactiveReason: Property<String>
 
     @get:Internal
-    public abstract val kreateVersion: Property<String>
+    abstract val kreateVersion: Property<String>
 
     @get:Internal
-    public abstract val repositoryRoute: Property<String>
+    abstract val repositoryRoute: Property<String>
 
     @get:Internal
-    public abstract val rootSettingsName: Property<String>
+    abstract val rootSettingsName: Property<String>
 
     @get:Internal
-    public abstract val buildLogicSettings: RegularFileProperty
+    abstract val buildLogicSettings: RegularFileProperty
 
     @get:Internal
-    public abstract val buildLogicGroovySettings: RegularFileProperty
+    abstract val buildLogicGroovySettings: RegularFileProperty
 
     @get:Internal
-    public abstract val signingKeyFingerprint: Property<String>
+    abstract val signingKeyFingerprint: Property<String>
 
     @get:Internal
-    public abstract val committedVerificationMode: Property<String>
+    abstract val committedVerificationMode: Property<String>
 
     @get:Internal
-    public abstract val verificationMetadata: RegularFileProperty
+    abstract val verificationMetadata: RegularFileProperty
 
     @get:Internal
-    public abstract val localSwitchedOff: Property<SwitchOffSource>
+    abstract val localSwitchedOff: Property<SwitchOffSource>
 
     @TaskAction
-    public fun report() {
+    fun report() {
         val state = stateDirectory.get().asFile
         val repository = mavenLocal.get().asFile
         val workspace = readLocalWorkspace(state)

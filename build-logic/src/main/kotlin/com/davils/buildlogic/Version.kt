@@ -30,7 +30,7 @@ private const val RELEASE_TAG_VARIABLE: String = "CI_COMMIT_TAG"
 
 private const val TAG_PREFIX: String = "v"
 
-public fun publishedVersion(providers: ProviderFactory, settingsDirectory: Directory, local: Boolean): String {
+fun publishedVersion(providers: ProviderFactory, settingsDirectory: Directory, local: Boolean): String {
     val declared = compositeVersion(providers, settingsDirectory)
     if (local) return localOf(declared)
 
@@ -42,7 +42,7 @@ public fun publishedVersion(providers: ProviderFactory, settingsDirectory: Direc
     return released
 }
 
-public fun compositeVersion(providers: ProviderFactory, settingsDirectory: Directory): String {
+fun compositeVersion(providers: ProviderFactory, settingsDirectory: Directory): String {
     val propertiesFile = settingsDirectory.file(COMPOSITE_PROPERTIES_PATH)
     val location = propertiesFile.asFile
     val fileContents = providers.fileContents(propertiesFile)

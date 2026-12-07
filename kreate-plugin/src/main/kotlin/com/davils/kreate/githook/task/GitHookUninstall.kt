@@ -31,10 +31,10 @@ internal abstract class GitHookUninstall @Inject constructor(private val exec: E
     KreateTaskGroup.KREATE
 ) {
     @get:Internal
-    public abstract val projectDirectory: DirectoryProperty
+    abstract val projectDirectory: DirectoryProperty
 
     @TaskAction
-    public fun uninstall() {
+    fun uninstall() {
         val hook = hookFile(exec, projectDirectory.get().asFile)
         if (HookInstaller.uninstall(hook)) return logger.lifecycle("Removed ${hook.path}.")
         logger.lifecycle("There is no pre-commit hook from Kreate at ${hook.path}.")

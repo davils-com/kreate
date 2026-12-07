@@ -27,7 +27,7 @@ import org.gradle.work.DisableCachingByDefault
 internal abstract class FindingCollectTask(taskDescription: String, taskGroup: KreateTaskGroup) :
     KreateTask(taskDescription, taskGroup) {
     @get:OutputFile
-    public abstract val documentFile: RegularFileProperty
+    abstract val documentFile: RegularFileProperty
 
     protected fun writeDocument(document: FindingDocument) {
         val file = documentFile.get().asFile

@@ -50,26 +50,26 @@ internal abstract class ConfigSchemaCheck : KreateTask(
 ) {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val runtimeClasspath: ConfigurableFileCollection
+    abstract val runtimeClasspath: ConfigurableFileCollection
 
     @get:Input
-    public abstract val schemas: ListProperty<DeclaredSchema>
+    abstract val schemas: ListProperty<DeclaredSchema>
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
-    public abstract val expectedExports: ConfigurableFileCollection
+    abstract val expectedExports: ConfigurableFileCollection
 
     @get:Internal
-    public abstract val schemaDirectory: DirectoryProperty
+    abstract val schemaDirectory: DirectoryProperty
 
     @get:Input
-    public abstract val dumpTaskPath: Property<String>
+    abstract val dumpTaskPath: Property<String>
 
     @get:OutputFile
-    public abstract val outcomeFile: RegularFileProperty
+    abstract val outcomeFile: RegularFileProperty
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val directory = schemaDirectory.get().asFile
         val breaking = SchemaReflection(runtimeClasspath.files).use { reflection ->
             schemas.get().flatMap { declared -> breakingChangesOf(reflection, directory, declared) }

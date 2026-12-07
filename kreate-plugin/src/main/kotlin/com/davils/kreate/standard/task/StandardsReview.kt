@@ -41,37 +41,37 @@ internal abstract class StandardsReview : KreateTask(
 ) {
     @get:Internal
     @get:Option(option = "standard", description = "A standard to record as reviewed, such as rfc:9562.")
-    public abstract val standards: ListProperty<String>
+    abstract val standards: ListProperty<String>
 
     @get:Internal
     @get:Option(option = "all", description = "Records every declared standard as reviewed.")
-    public abstract val all: Property<Boolean>
+    abstract val all: Property<Boolean>
 
     @get:Internal
     @get:Option(option = "note", description = "What the review found, recorded with every reviewed standard.")
-    public abstract val note: Property<String>
+    abstract val note: Property<String>
 
     @get:Internal
     @get:Option(option = "prune", description = "Removes the reviews of standards that are no longer declared.")
-    public abstract val prune: Property<Boolean>
+    abstract val prune: Property<Boolean>
 
     @get:Internal
-    public abstract val declarations: ListProperty<StandardDeclaration>
+    abstract val declarations: ListProperty<StandardDeclaration>
 
     @get:Internal
-    public abstract val snapshotsFile: RegularFileProperty
+    abstract val snapshotsFile: RegularFileProperty
 
     @get:Internal
-    public abstract val lockFile: RegularFileProperty
+    abstract val lockFile: RegularFileProperty
 
     @get:Internal
-    public abstract val lockPath: Property<String>
+    abstract val lockPath: Property<String>
 
     @get:Internal
-    public abstract val today: Property<String>
+    abstract val today: Property<String>
 
     @TaskAction
-    public fun review() {
+    fun review() {
         try {
             record()
         } catch (cause: ReviewException) {

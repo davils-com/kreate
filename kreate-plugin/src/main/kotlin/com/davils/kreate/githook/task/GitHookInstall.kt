@@ -39,10 +39,10 @@ internal abstract class GitHookInstall @Inject constructor(private val exec: Exe
     KreateTaskGroup.KREATE
 ) {
     @get:Internal
-    public abstract val projectDirectory: DirectoryProperty
+    abstract val projectDirectory: DirectoryProperty
 
     @TaskAction
-    public fun install() {
+    fun install() {
         val hook = hookFile(exec, projectDirectory.get().asFile)
         val outcome = try {
             HookInstaller.install(hook)

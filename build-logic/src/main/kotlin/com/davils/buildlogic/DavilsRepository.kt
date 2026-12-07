@@ -29,12 +29,12 @@ private const val BASIC_AUTHENTICATION_NAME: String = "basic"
 
 private const val MARKER_PUBLICATION: String = "PluginMarker"
 
-public fun davilsRepositoryUrl(version: String): String {
+fun davilsRepositoryUrl(version: String): String {
     if (version.endsWith(SNAPSHOT_SUFFIX)) return Project.Repository.SNAPSHOTS_URL
     return Project.Repository.RELEASES_URL
 }
 
-public fun davilsLoginProblem(username: String?, password: String?): String? {
+fun davilsLoginProblem(username: String?, password: String?): String? {
     val missing = missingLoginVariables(username, password)
     if (missing.isEmpty()) return null
 
@@ -44,7 +44,7 @@ public fun davilsLoginProblem(username: String?, password: String?): String? {
         "and ${Project.Repository.PASSWORD_VARIABLE}, its secret."
 }
 
-public fun registerDavilsRepository(project: GradleProject, version: String) {
+fun registerDavilsRepository(project: GradleProject, version: String) {
     val username = environmentValue(project.providers, Project.Repository.USERNAME_VARIABLE)
     val password = environmentValue(project.providers, Project.Repository.PASSWORD_VARIABLE)
 

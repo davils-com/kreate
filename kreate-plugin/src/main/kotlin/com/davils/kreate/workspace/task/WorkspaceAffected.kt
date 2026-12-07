@@ -42,19 +42,19 @@ internal abstract class WorkspaceAffected @Inject constructor(private val exec: 
 ) {
     @get:Internal
     @get:Option(option = "base", description = "The revision to compare with.")
-    public abstract val base: Property<String>
+    abstract val base: Property<String>
 
     @get:Internal
-    public abstract val descriptors: ConfigurableFileCollection
+    abstract val descriptors: ConfigurableFileCollection
 
     @get:Internal
-    public abstract val rootDirectory: DirectoryProperty
+    abstract val rootDirectory: DirectoryProperty
 
     @get:Internal
-    public abstract val outputFile: RegularFileProperty
+    abstract val outputFile: RegularFileProperty
 
     @TaskAction
-    public fun affected() {
+    fun affected() {
         val root = rootDirectory.get().asFile
         val git = GitHistory(ExecOperationsToolRunner(exec), ExecutableResolver.resolve(ExternalTool.GIT), root)
         val revision = base.get()

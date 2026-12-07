@@ -43,23 +43,23 @@ internal abstract class DependencyGraphTask : KreateTask(
 ) {
     @get:Input
     @get:Option(option = "format", description = "text, dot or mermaid. Defaults to text.")
-    public abstract val format: Property<String>
+    abstract val format: Property<String>
 
     @get:Input
-    public abstract val graphs: ListProperty<DependencyGraphModel>
+    abstract val graphs: ListProperty<DependencyGraphModel>
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
-    public abstract val descriptors: ConfigurableFileCollection
+    abstract val descriptors: ConfigurableFileCollection
 
     @get:Input
-    public abstract val fileName: Property<String>
+    abstract val fileName: Property<String>
 
     @get:OutputDirectory
-    public abstract val outputDirectory: DirectoryProperty
+    abstract val outputDirectory: DirectoryProperty
 
     @TaskAction
-    public fun draw() {
+    fun draw() {
         val requested = format.get()
         val graphFormat = GraphFormat.parse(requested)
             ?: throw InvalidUserDataException("'$requested' is no graph format; use text, dot or mermaid.")

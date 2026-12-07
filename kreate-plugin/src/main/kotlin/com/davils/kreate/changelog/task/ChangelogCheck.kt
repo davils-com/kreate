@@ -40,16 +40,16 @@ internal abstract class ChangelogCheck : KreateTask(
 ) {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NAME_ONLY)
-    public abstract val changelog: ConfigurableFileCollection
+    abstract val changelog: ConfigurableFileCollection
 
     @get:Input
-    public abstract val projectVersion: Property<String>
+    abstract val projectVersion: Property<String>
 
     @get:OutputFile
-    public abstract val reportFile: RegularFileProperty
+    abstract val reportFile: RegularFileProperty
 
     @TaskAction
-    public fun check() {
+    fun check() {
         val file = changelog.singleOrNull { candidate -> candidate.isFile }
         val version = releaseVersionOf(projectVersion.get())?.toString()
         val problems = file?.let { existing ->

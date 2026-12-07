@@ -37,16 +37,16 @@ internal abstract class BenchmarkBaseline : KreateTask(
 ) {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
-    public abstract val normalizedReports: ConfigurableFileCollection
+    abstract val normalizedReports: ConfigurableFileCollection
 
     @get:Input
-    public abstract val profile: Property<String>
+    abstract val profile: Property<String>
 
     @get:OutputFile
-    public abstract val baselineFile: RegularFileProperty
+    abstract val baselineFile: RegularFileProperty
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val report = normalizedReports.firstNormalizedReport(profile.get())
         val results = BenchmarkReport.parse(report.readText())
         val baselineWithoutMachineDetails = BenchmarkReport.render(results)

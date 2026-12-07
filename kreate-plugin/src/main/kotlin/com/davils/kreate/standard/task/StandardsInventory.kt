@@ -51,35 +51,35 @@ internal abstract class StandardsInventory : FindingCollectTask(
     KreateTaskGroup.ASSURANCE
 ) {
     @get:Input
-    public abstract val declarations: ListProperty<StandardDeclaration>
+    abstract val declarations: ListProperty<StandardDeclaration>
 
     @get:Input
     @get:Optional
-    public abstract val defaultReviewEverySeconds: Property<Long>
+    abstract val defaultReviewEverySeconds: Property<Long>
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
-    public abstract val lockFile: ConfigurableFileCollection
+    abstract val lockFile: ConfigurableFileCollection
 
     @get:Input
-    public abstract val lockPath: Property<String>
+    abstract val lockPath: Property<String>
 
     @get:Input
-    public abstract val today: Property<String>
+    abstract val today: Property<String>
 
     @get:Input
-    public abstract val scanEnabled: Property<Boolean>
+    abstract val scanEnabled: Property<Boolean>
 
     @get:InputFiles
     @get:IgnoreEmptyDirectories
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val sources: ConfigurableFileCollection
+    abstract val sources: ConfigurableFileCollection
 
     @get:Internal
-    public abstract val baseDirectory: DirectoryProperty
+    abstract val baseDirectory: DirectoryProperty
 
     @TaskAction
-    public fun inventory() {
+    fun inventory() {
         val lock = try {
             readLock()
         } catch (cause: AssuranceInputException) {

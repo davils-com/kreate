@@ -28,17 +28,17 @@ import java.nio.file.StandardCopyOption
 import java.time.Instant
 import java.util.Properties
 
-public const val SNAPSHOT_SUFFIX: String = "-SNAPSHOT"
+const val SNAPSHOT_SUFFIX: String = "-SNAPSHOT"
 
-public const val LOCAL_VERSION_SUFFIX: String = "-local$SNAPSHOT_SUFFIX"
+const val LOCAL_VERSION_SUFFIX: String = "-local$SNAPSHOT_SUFFIX"
 
 private const val LOCAL_PUBLISH_PROPERTY: String = "kreate.local.publish"
 
 private const val TASK_PATH_SEPARATOR: Char = ':'
 
-public const val LOCAL_PUBLISH_TASK: String = "kreateLocalPublish"
+const val LOCAL_PUBLISH_TASK: String = "kreateLocalPublish"
 
-public const val LOCAL_TASK_GROUP: String = "kreate local"
+const val LOCAL_TASK_GROUP: String = "kreate local"
 
 private const val STATE_DIRECTORY: String = "kreate/local"
 
@@ -47,7 +47,7 @@ private val CI_VARIABLES: List<String> =
 
 private val NOT_CI_VALUES: Set<String> = setOf("", "false", "0")
 
-public fun requestsLocalPublish(gradle: Gradle, providers: ProviderFactory): Boolean {
+fun requestsLocalPublish(gradle: Gradle, providers: ProviderFactory): Boolean {
     val requested = providers.gradleProperty(LOCAL_PUBLISH_PROPERTY)
     val isRequestedByProperty = requested.map { value -> value.equals("true", ignoreCase = true) }.getOrElse(false)
     if (isRequestedByProperty) return true
@@ -58,10 +58,10 @@ public fun requestsLocalPublish(gradle: Gradle, providers: ProviderFactory): Boo
     }
 }
 
-public fun isContinuousIntegration(providers: ProviderFactory): Boolean =
+fun isContinuousIntegration(providers: ProviderFactory): Boolean =
     CI_VARIABLES.any { variable -> isSet(providers, variable) }
 
-public fun publishedPluginCoordinates(project: Project, primary: String): List<String> {
+fun publishedPluginCoordinates(project: Project, primary: String): List<String> {
     val development = project.extensions.findByType(GradlePluginDevelopmentExtension::class.java)
     val declaredPlugins = development?.plugins.orEmpty()
     val markers = declaredPlugins.map { declared -> "${declared.id}:${declared.id}.gradle.plugin" }
@@ -69,7 +69,7 @@ public fun publishedPluginCoordinates(project: Project, primary: String): List<S
 }
 
 @Suppress("LongParameterList")
-public fun writeLocalState(
+fun writeLocalState(
     gradleUserHome: File,
     group: String,
     library: String,

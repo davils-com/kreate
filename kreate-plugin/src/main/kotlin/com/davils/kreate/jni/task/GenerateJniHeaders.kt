@@ -46,16 +46,16 @@ internal abstract class GenerateJniHeaders : KreateTask(
     @get:InputFiles
     @get:SkipWhenEmpty
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val classDirectories: ConfigurableFileCollection
+    abstract val classDirectories: ConfigurableFileCollection
 
     @get:Input
-    public abstract val headerFileName: Property<String>
+    abstract val headerFileName: Property<String>
 
     @get:OutputDirectory
-    public abstract val outputDirectory: DirectoryProperty
+    abstract val outputDirectory: DirectoryProperty
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val classFiles = classDirectories.asFileTree.matching { include(CLASS_FILE_PATTERN) }.files
         val methods = classFiles.sortedBy { it.absolutePath }
             .flatMap { classFile -> readNativeMethods(classFile.readBytes()) }

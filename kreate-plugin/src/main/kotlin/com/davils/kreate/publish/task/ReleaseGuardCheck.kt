@@ -44,31 +44,31 @@ internal abstract class ReleaseGuardCheck @Inject constructor(private val exec: 
     KreateTaskGroup.KREATE
 ) {
     @get:Internal
-    public abstract val declaredVersion: Property<String>
+    abstract val declaredVersion: Property<String>
 
     @get:Internal
-    public abstract val resolvedVersion: Property<String>
+    abstract val resolvedVersion: Property<String>
 
     @get:Internal
-    public abstract val tag: Property<String>
+    abstract val tag: Property<String>
 
     @get:Internal
-    public abstract val tagPrefix: Property<String>
+    abstract val tagPrefix: Property<String>
 
     @get:Internal
-    public abstract val releaseBranch: Property<String>
+    abstract val releaseBranch: Property<String>
 
     @get:Internal
-    public abstract val remote: Property<String>
+    abstract val remote: Property<String>
 
     @get:Internal
-    public abstract val tools: MapProperty<String, String>
+    abstract val tools: MapProperty<String, String>
 
     @get:Internal
-    public abstract val projectDirectory: DirectoryProperty
+    abstract val projectDirectory: DirectoryProperty
 
     @TaskAction
-    public fun verify() {
+    fun verify() {
         val candidate = ReleaseCandidate(
             declaredVersion = declaredVersion.orNull,
             resolvedVersion = resolvedVersion.get(),

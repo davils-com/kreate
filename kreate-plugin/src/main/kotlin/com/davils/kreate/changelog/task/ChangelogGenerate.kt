@@ -52,36 +52,36 @@ internal abstract class ChangelogGenerate @Inject constructor(private val exec: 
 ) {
     @get:Internal
     @get:Option(option = "release", description = "The version to release. Defaults to the suggested one.")
-    public abstract val release: Property<String>
+    abstract val release: Property<String>
 
     @get:Internal
     @get:Option(option = "from", description = "The revision to start from. Defaults to the last release tag.")
-    public abstract val from: Property<String>
+    abstract val from: Property<String>
 
     @get:Internal
     @get:Option(option = "write", description = "Inserts the section into the changelog.")
-    public abstract val write: Property<Boolean>
+    abstract val write: Property<Boolean>
 
     @get:Internal
-    public abstract val changelog: RegularFileProperty
+    abstract val changelog: RegularFileProperty
 
     @get:Internal
-    public abstract val projectDirectory: DirectoryProperty
+    abstract val projectDirectory: DirectoryProperty
 
     @get:Internal
-    public abstract val projectVersion: Property<String>
+    abstract val projectVersion: Property<String>
 
     @get:Internal
-    public abstract val tagPrefix: Property<String>
+    abstract val tagPrefix: Property<String>
 
     @get:Internal
-    public abstract val includeDates: Property<Boolean>
+    abstract val includeDates: Property<Boolean>
 
     @get:Internal
-    public abstract val outputFile: RegularFileProperty
+    abstract val outputFile: RegularFileProperty
 
     @TaskAction
-    public fun generate() {
+    fun generate() {
         val directory = projectDirectory.get().asFile
         val git = GitHistory(ExecOperationsToolRunner(exec), ExecutableResolver.resolve(ExternalTool.GIT), directory)
         val latest = git.latestTag(tagPrefix.get())

@@ -59,16 +59,16 @@ internal abstract class TrivyScan(
     private val runner = ExecOperationsToolRunner(exec)
 
     @get:Nested
-    public abstract val tool: TrivyToolInput
+    abstract val tool: TrivyToolInput
 
     @get:Input
-    public abstract val severity: ListProperty<String>
+    abstract val severity: ListProperty<String>
 
     @get:Input
-    public abstract val failOnFindings: Property<Boolean>
+    abstract val failOnFindings: Property<Boolean>
 
     @get:Input
-    public abstract val gated: Property<Boolean>
+    abstract val gated: Property<Boolean>
 
     protected open fun scannerArguments(): List<String> = emptyList()
 

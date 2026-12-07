@@ -51,42 +51,42 @@ internal abstract class AssuranceEvaluationTask(taskDescription: String) :
     KreateTask(taskDescription, KreateTaskGroup.ASSURANCE) {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val documents: ConfigurableFileCollection
+    abstract val documents: ConfigurableFileCollection
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val baselineFile: ConfigurableFileCollection
+    abstract val baselineFile: ConfigurableFileCollection
 
     @get:Input
-    public abstract val failOn: Property<Severity>
+    abstract val failOn: Property<Severity>
 
     @get:Input
-    public abstract val minSeverity: Property<Severity>
+    abstract val minSeverity: Property<Severity>
 
     @get:Input
-    public abstract val reportOnly: Property<Boolean>
+    abstract val reportOnly: Property<Boolean>
 
     @get:Input
-    public abstract val failOnStale: Property<Boolean>
+    abstract val failOnStale: Property<Boolean>
 
     @get:Input
-    public abstract val forbidIgnoreOf: SetProperty<Severity>
+    abstract val forbidIgnoreOf: SetProperty<Severity>
 
     @get:Input
-    public abstract val ignoreRules: ListProperty<IgnoreRuleInput>
+    abstract val ignoreRules: ListProperty<IgnoreRuleInput>
 
     @get:Input
     @get:Optional
-    public abstract val maxBaselineSeverity: Property<Severity>
+    abstract val maxBaselineSeverity: Property<Severity>
 
     @get:Input
-    public abstract val maxAdvisoryAge: Property<Duration>
+    abstract val maxAdvisoryAge: Property<Duration>
 
     @get:Input
-    public abstract val today: Property<String>
+    abstract val today: Property<String>
 
     @get:Input
-    public abstract val projectPath: Property<String>
+    abstract val projectPath: Property<String>
 
     protected fun readDocuments(): List<FindingDocument> = documents.files.map { file -> readDocument(file) }
 

@@ -35,7 +35,7 @@ private const val MAX_JAR_BYTES: Long = 256L * 1024 * 1024
 internal abstract class JarInspectionTransform : TransformAction<TransformParameters.None> {
     @get:InputArtifact
     @get:PathSensitive(PathSensitivity.NONE)
-    public abstract val inputArtifact: Provider<FileSystemLocation>
+    abstract val inputArtifact: Provider<FileSystemLocation>
 
     override fun transform(outputs: TransformOutputs) {
         val jar = inputArtifact.get().asFile

@@ -49,61 +49,61 @@ internal abstract class DependencyPolicyCheck : FindingCollectTask(
     KreateTaskGroup.ASSURANCE
 ) {
     @get:Input
-    public abstract val graphs: ListProperty<ResolvedGraph>
+    abstract val graphs: ListProperty<ResolvedGraph>
 
     @get:Input
-    public abstract val declared: ListProperty<DeclaredDependency>
+    abstract val declared: ListProperty<DeclaredDependency>
 
     @get:Input
-    public abstract val forced: ListProperty<ModuleCoordinate>
+    abstract val forced: ListProperty<ModuleCoordinate>
 
     @get:Input
-    public abstract val repositories: ListProperty<RepositoryDeclaration>
+    abstract val repositories: ListProperty<RepositoryDeclaration>
 
     @get:Input
-    public abstract val denied: MapProperty<String, String>
+    abstract val denied: MapProperty<String, String>
 
     @get:Input
-    public abstract val allowed: SetProperty<String>
+    abstract val allowed: SetProperty<String>
 
     @get:Input
-    public abstract val allowedRepositoryHosts: SetProperty<String>
+    abstract val allowedRepositoryHosts: SetProperty<String>
 
     @get:Input
-    public abstract val forbidDynamicVersions: Property<Boolean>
+    abstract val forbidDynamicVersions: Property<Boolean>
 
     @get:Input
-    public abstract val forbidChangingVersions: Property<Boolean>
+    abstract val forbidChangingVersions: Property<Boolean>
 
     @get:Input
-    public abstract val testLibraries: SetProperty<String>
+    abstract val testLibraries: SetProperty<String>
 
     @get:Input
-    public abstract val requireLocking: Property<Boolean>
+    abstract val requireLocking: Property<Boolean>
 
     @get:Input
-    public abstract val requireVerification: Property<Boolean>
+    abstract val requireVerification: Property<Boolean>
 
     @get:Input
-    public abstract val lockMode: Property<String>
+    abstract val lockMode: Property<String>
 
     @get:Input
-    public abstract val verificationMode: Property<String>
+    abstract val verificationMode: Property<String>
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NAME_ONLY)
-    public abstract val lockFile: ConfigurableFileCollection
+    abstract val lockFile: ConfigurableFileCollection
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NAME_ONLY)
-    public abstract val verificationMetadata: ConfigurableFileCollection
+    abstract val verificationMetadata: ConfigurableFileCollection
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NAME_ONLY)
-    public abstract val wrapperProperties: ConfigurableFileCollection
+    abstract val wrapperProperties: ConfigurableFileCollection
 
     @TaskAction
-    public fun check() {
+    fun check() {
         val settings = settings()
         val listed = graphs.get().flatMap { graph -> graph.modules }
         val modules = listed.distinct()

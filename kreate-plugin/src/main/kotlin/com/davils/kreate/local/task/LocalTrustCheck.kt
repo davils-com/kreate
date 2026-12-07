@@ -41,32 +41,32 @@ internal abstract class LocalTrustCheck : KreateTask(
 ) {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val verificationMetadata: ConfigurableFileCollection
+    abstract val verificationMetadata: ConfigurableFileCollection
 
     @get:Input
-    public abstract val settingsPluginApplied: Property<Boolean>
+    abstract val settingsPluginApplied: Property<Boolean>
 
     @get:Input
-    public abstract val localModeActive: Property<Boolean>
+    abstract val localModeActive: Property<Boolean>
 
     @get:Input
-    public abstract val signingKeyFingerprint: Property<String>
+    abstract val signingKeyFingerprint: Property<String>
 
     @get:Input
     @get:Optional
-    public abstract val committedVerificationMode: Property<String>
+    abstract val committedVerificationMode: Property<String>
 
     @get:Input
-    public abstract val continuousIntegration: Property<Boolean>
+    abstract val continuousIntegration: Property<Boolean>
 
     @get:Input
-    public abstract val effectiveVerificationMode: Property<String>
+    abstract val effectiveVerificationMode: Property<String>
 
     @get:OutputFile
-    public abstract val result: RegularFileProperty
+    abstract val result: RegularFileProperty
 
     @TaskAction
-    public fun check() {
+    fun check() {
         val output = result.get().asFile
         val metadata = verificationMetadata.files.firstOrNull { candidate -> candidate.isFile }
         if (metadata == null) {

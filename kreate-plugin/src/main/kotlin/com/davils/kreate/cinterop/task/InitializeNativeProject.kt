@@ -41,20 +41,20 @@ internal abstract class InitializeNativeProject : KreateTask(
     KreateTaskGroup.C_INTEROP
 ) {
     @get:Internal
-    public abstract val workDir: DirectoryProperty
+    abstract val workDir: DirectoryProperty
 
     @get:Input
-    public abstract val projectName: Property<String>
+    abstract val projectName: Property<String>
 
     @get:Input
-    public abstract val language: Property<NativeLanguage>
+    abstract val language: Property<NativeLanguage>
 
     @get:OutputDirectory
-    public val outputDir: File
+    val outputDir: File
         get() = workDir.get().asFile.resolve(projectName.get())
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val name = requireNativeName(projectName.get())
         val nativeLanguage = language.get()
         val projectRoot = workDir.get().asFile.resolve(name)

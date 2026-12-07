@@ -44,38 +44,38 @@ internal abstract class BenchmarkCheck : KreateTask(
 ) {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
-    public abstract val normalizedReports: ConfigurableFileCollection
+    abstract val normalizedReports: ConfigurableFileCollection
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
-    public abstract val baselineFile: ConfigurableFileCollection
+    abstract val baselineFile: ConfigurableFileCollection
 
     @get:Input
-    public abstract val profile: Property<String>
+    abstract val profile: Property<String>
 
     @get:Input
-    public abstract val maxRegressionPercent: Property<Double>
+    abstract val maxRegressionPercent: Property<Double>
 
     @get:Input
-    public abstract val thresholdOverrides: MapProperty<String, Double>
+    abstract val thresholdOverrides: MapProperty<String, Double>
 
     @get:Input
-    public abstract val failOnMissingBenchmark: Property<Boolean>
+    abstract val failOnMissingBenchmark: Property<Boolean>
 
     @get:Input
-    public abstract val requireSignificance: Property<Boolean>
+    abstract val requireSignificance: Property<Boolean>
 
     @get:Input
-    public abstract val projectPath: Property<String>
+    abstract val projectPath: Property<String>
 
     @get:Input
-    public abstract val baselineTaskPath: Property<String>
+    abstract val baselineTaskPath: Property<String>
 
     @get:OutputFile
-    public abstract val comparisonReportFile: RegularFileProperty
+    abstract val comparisonReportFile: RegularFileProperty
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val currentFile = normalizedReports.firstNormalizedReport(profile.get())
         val baseline = baselineFile.files.singleOrNull()?.takeIf { it.isFile }
             ?: missingBaselineFailure()

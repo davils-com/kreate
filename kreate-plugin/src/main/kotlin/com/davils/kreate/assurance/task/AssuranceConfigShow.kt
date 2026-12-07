@@ -33,16 +33,16 @@ internal abstract class AssuranceConfigShow : KreateTask(
     KreateTaskGroup.ASSURANCE
 ) {
     @get:Input
-    public abstract val values: MapProperty<String, String>
+    abstract val values: MapProperty<String, String>
 
     @get:Input
-    public abstract val defaults: MapProperty<String, String>
+    abstract val defaults: MapProperty<String, String>
 
     @get:OutputFile
-    public abstract val outputFile: RegularFileProperty
+    abstract val outputFile: RegularFileProperty
 
     @TaskAction
-    public fun show() {
+    fun show() {
         val effective = values.get()
         val text = ConfigRenderer.render(effective, defaults.get())
         val changed = ConfigRenderer.changes(effective, defaults.get())

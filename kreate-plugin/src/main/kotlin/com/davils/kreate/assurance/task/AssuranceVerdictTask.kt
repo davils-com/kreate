@@ -27,10 +27,10 @@ import org.gradle.work.DisableCachingByDefault
 @DisableCachingByDefault(because = "The verdict depends on the day it is made")
 internal abstract class AssuranceVerdictTask : AssuranceEvaluationTask("Decides whether the build passes the gate.") {
     @get:OutputFile
-    public abstract val resultFile: RegularFileProperty
+    abstract val resultFile: RegularFileProperty
 
     @TaskAction
-    public fun decide() {
+    fun decide() {
         val verdict = try {
             evaluate().verdict
         } catch (cause: AssuranceInputException) {

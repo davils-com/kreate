@@ -34,21 +34,21 @@ internal abstract class ConfigureCargo : KreateTask(
     KreateTaskGroup.C_INTEROP
 ) {
     @get:Internal
-    public abstract val workDir: DirectoryProperty
+    abstract val workDir: DirectoryProperty
 
     @get:Input
-    public val extendedCargoContent: String
+    val extendedCargoContent: String
         get() = """
             [lib]
             crate-type = ["staticlib"]
         """.trimIndent()
 
     @get:OutputFile
-    public val outputFile: File
+    val outputFile: File
         get() = workDir.get().asFile.resolve(CARGO_TOML_FILE_NAME)
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val cargoToml = workDir.get().asFile.resolve(CARGO_TOML_FILE_NAME)
         if (!isValidCargoToml(cargoToml)) {
             return

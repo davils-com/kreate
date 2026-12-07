@@ -28,10 +28,10 @@ import org.gradle.api.tasks.UntrackedTask
 internal abstract class AssuranceBaselineCreateTask :
     AssuranceEvaluationTask("Records the current findings in the baseline.") {
     @get:Internal
-    public abstract val target: RegularFileProperty
+    abstract val target: RegularFileProperty
 
     @TaskAction
-    public fun create() {
+    fun create() {
         val documents = try {
             readDocuments()
         } catch (cause: AssuranceInputException) {

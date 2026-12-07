@@ -43,19 +43,19 @@ internal abstract class WorkspaceCheck : FindingCollectTask(
 ) {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
-    public abstract val descriptors: ConfigurableFileCollection
+    abstract val descriptors: ConfigurableFileCollection
 
     @get:Input
-    public abstract val members: SetProperty<String>
+    abstract val members: SetProperty<String>
 
     @get:Input
-    public abstract val alignVersions: Property<Boolean>
+    abstract val alignVersions: Property<Boolean>
 
     @get:Input
-    public abstract val forbidden: SetProperty<String>
+    abstract val forbidden: SetProperty<String>
 
     @TaskAction
-    public fun check() {
+    fun check() {
         val described = membersOf(descriptors)
         val policy = WorkspacePolicy(WorkspaceSettings(alignVersions.get(), forbidden.get()))
         val findings = policy.check(described, members.get())

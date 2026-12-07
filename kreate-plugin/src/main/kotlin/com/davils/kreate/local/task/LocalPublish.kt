@@ -40,31 +40,31 @@ internal abstract class LocalPublish : KreateTask(
     KreateTaskGroup.LOCAL
 ) {
     @get:Input
-    public abstract val library: Property<String>
+    abstract val library: Property<String>
 
     @get:Input
-    public abstract val publishedVersion: Property<String>
+    abstract val publishedVersion: Property<String>
 
     @get:Input
-    public abstract val coordinates: ListProperty<String>
+    abstract val coordinates: ListProperty<String>
 
     @get:Input
-    public abstract val kreateVersion: Property<String>
+    abstract val kreateVersion: Property<String>
 
     @get:Input
-    public abstract val continuousIntegration: Property<Boolean>
+    abstract val continuousIntegration: Property<Boolean>
 
     @get:Internal
-    public abstract val stateDirectory: DirectoryProperty
+    abstract val stateDirectory: DirectoryProperty
 
     @get:Internal
-    public abstract val mavenLocal: DirectoryProperty
+    abstract val mavenLocal: DirectoryProperty
 
     @get:Internal
-    public abstract val repositoryDirectory: DirectoryProperty
+    abstract val repositoryDirectory: DirectoryProperty
 
     @TaskAction
-    public fun record() {
+    fun record() {
         val version = publishedVersion.get()
 
         check(!continuousIntegration.get()) {

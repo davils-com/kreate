@@ -38,19 +38,19 @@ internal abstract class AssurancePolicyTemplate : KreateTask(
     KreateTaskGroup.ASSURANCE
 ) {
     @get:Input
-    public abstract val policyName: Property<String>
+    abstract val policyName: Property<String>
 
     @get:Input
-    public abstract val values: MapProperty<String, String>
+    abstract val values: MapProperty<String, String>
 
     @get:Input
-    public abstract val forbidIgnoreOf: SetProperty<Severity>
+    abstract val forbidIgnoreOf: SetProperty<Severity>
 
     @get:OutputFile
-    public abstract val outputFile: RegularFileProperty
+    abstract val outputFile: RegularFileProperty
 
     @TaskAction
-    public fun write() {
+    fun write() {
         val current = values.get()
         val switches = current.filter { (key, value) -> key.endsWith(SWITCH_SUFFIX) && value == "true" }
         val minimums = current.filter { (key, value) -> key in Strictness.OF_OPTION && value.isNotEmpty() }

@@ -50,52 +50,52 @@ internal abstract class ConfigureNative @Inject constructor(
     private val exec: ExecOperations
 ) : KreateTask("Runs the CMake configure step for the native JNI project.", KreateTaskGroup.JNI) {
     @get:Internal
-    public abstract val sourceDirectory: DirectoryProperty
+    abstract val sourceDirectory: DirectoryProperty
 
     @get:InputFile
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val cmakeListsFile: RegularFileProperty
+    abstract val cmakeListsFile: RegularFileProperty
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val externalSources: ConfigurableFileCollection
+    abstract val externalSources: ConfigurableFileCollection
 
     @get:Input
-    public abstract val cacheBoundPaths: ListProperty<String>
+    abstract val cacheBoundPaths: ListProperty<String>
 
     @get:InputDirectory
     @get:Optional
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val generatedHeaderDirectory: DirectoryProperty
+    abstract val generatedHeaderDirectory: DirectoryProperty
 
     @get:Input
-    public abstract val buildType: Property<String>
-
-    @get:Input
-    @get:Optional
-    public abstract val generator: Property<String>
+    abstract val buildType: Property<String>
 
     @get:Input
     @get:Optional
-    public abstract val cmakeExecutable: Property<String>
+    abstract val generator: Property<String>
 
     @get:Input
-    public abstract val javaHome: Property<String>
+    @get:Optional
+    abstract val cmakeExecutable: Property<String>
 
     @get:Input
-    public abstract val libraryIncludePaths: ListProperty<String>
+    abstract val javaHome: Property<String>
+
+    @get:Input
+    abstract val libraryIncludePaths: ListProperty<String>
 
     @get:Internal
-    public abstract val cmakeBuildDirectory: DirectoryProperty
+    abstract val cmakeBuildDirectory: DirectoryProperty
 
     @get:Internal
-    public abstract val libraryOutputDirectory: DirectoryProperty
+    abstract val libraryOutputDirectory: DirectoryProperty
 
     @get:OutputFile
-    public abstract val cmakeCache: RegularFileProperty
+    abstract val cmakeCache: RegularFileProperty
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val buildDirectory = cmakeBuildDirectory.get().asFile
         val libraryDirectory = libraryOutputDirectory.get().asFile
         buildDirectory.mkdirs()
