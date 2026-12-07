@@ -112,7 +112,7 @@ internal class KotlinDeclarationFilter private constructor(
         private fun readLenientlyOrNull(metadata: Metadata): KotlinClassMetadata? =
             try {
                 KotlinClassMetadata.readLenient(metadata)
-            } catch (ignored: IllegalArgumentException) {
+            } catch (_: IllegalArgumentException) {
                 null
             }
 
