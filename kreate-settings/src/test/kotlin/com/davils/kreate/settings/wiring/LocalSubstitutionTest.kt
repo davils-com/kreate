@@ -23,8 +23,11 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import org.gradle.api.GradleException
-import org.gradle.api.artifacts.DependencyResolveDetails
-import org.gradle.api.artifacts.ModuleVersionSelector
+import org.gradle.api.artifacts.DependencySubstitution
+import org.gradle.api.artifacts.DependencySubstitutions
+import org.gradle.api.artifacts.component.ComponentSelector
+import org.gradle.api.artifacts.component.ModuleComponentSelector
+import org.gradle.api.artifacts.component.ProjectComponentSelector
 
 private const val LOCAL: String = "1.1.0-local-SNAPSHOT"
 
@@ -32,60 +35,91 @@ class LocalSubstitutionTest : FunSpec({
 
     val substitutions = hashMapOf("com.example:used" to LOCAL)
 
-    fun details(group: String, name: String, version: String?): DependencyResolveDetails {
-        val requested = mockk<ModuleVersionSelector>()
+    val module = mockk<ComponentSelector>()
+    val target = mockk<ComponentSelector>()
+    val selectors = mockk<DependencySubstitutions>()
+    every { selectors.module("com.example:used:$LOCAL") } returns module
+    every { selectors.variant(module, any()) } returns target
+
+    fun local(stateWrite: LocalStateWrite? = null) = LocalSubstitution(substitutions, stateWrite, selectors)
+
+    fun substitution(group: String, name: String, version: String): DependencySubstitution {
+        val requested = mockk<ModuleComponentSelector>()
         every { requested.group } returns group
-        every { requested.name } returns name
+        every { requested.module } returns name
         every { requested.version } returns version
-        val details = mockk<DependencyResolveDetails>(relaxed = true)
-        every { details.requested } returns requested
-        return details
+        val substitution = mockk<DependencySubstitution>(relaxed = true)
+        every { substitution.requested } returns requested
+        return substitution
+    }
+
+    fun projectSubstitution(): DependencySubstitution {
+        val requested = mockk<ProjectComponentSelector>()
+        every { requested.projectPath } returns ":used"
+        val substitution = mockk<DependencySubstitution>(relaxed = true)
+        every { substitution.requested } returns requested
+        return substitution
     }
 
     context("outside a state write") {
 
         test("resolves a module published locally from the local build and says why") {
-            val details = details("com.example", "used", "1.1.0")
+            val substitution = substitution("com.example", "used", "1.1.0")
 
-            LocalSubstitution(substitutions, null).execute(details)
+            local().execute(substitution)
 
-            verify { details.useVersion(LOCAL) }
-            verify { details.because(LOCAL_BUILD_REASON) }
+            verify { substitution.useTarget(target, LOCAL_BUILD_REASON) }
+        }
+
+        test("keeps the variant the dependency requested") {
+            val substitution = substitution("com.example", "used", "1.1.0")
+
+            local().execute(substitution)
+
+            verify { selectors.variant(module, ofType<RequestedVariant>()) }
+            verify(exactly = 0) { substitution.useTarget(any<String>(), any()) }
         }
 
         test("leaves every module that was not published locally alone") {
-            val details = details("com.example", "unused", "1.1.0")
+            val substitution = substitution("com.example", "unused", "1.1.0")
 
-            LocalSubstitution(substitutions, null).execute(details)
+            local().execute(substitution)
 
-            verify(exactly = 0) { details.useVersion(any()) }
-            verify(exactly = 0) { details.because(any()) }
+            verify(exactly = 0) { substitution.useTarget(any(), any()) }
         }
 
         test("leaves a local version declared outright to the origin check") {
-            val details = details("com.example", "declared", LOCAL)
+            val substitution = substitution("com.example", "declared", LOCAL)
 
-            LocalSubstitution(substitutions, null).execute(details)
+            local().execute(substitution)
 
-            verify(exactly = 0) { details.useVersion(any()) }
+            verify(exactly = 0) { substitution.useTarget(any(), any()) }
         }
 
         test("leaves a request without a version alone") {
-            val details = details("com.example", "unused", null)
+            val substitution = substitution("com.example", "unused", "")
 
-            LocalSubstitution(substitutions, null).execute(details)
+            local().execute(substitution)
 
-            verify(exactly = 0) { details.useVersion(any()) }
+            verify(exactly = 0) { substitution.useTarget(any(), any()) }
+        }
+
+        test("leaves a dependency on a project of the build alone") {
+            val substitution = projectSubstitution()
+
+            local().execute(substitution)
+
+            verify(exactly = 0) { substitution.useTarget(any(), any()) }
         }
     }
 
     context("during a state write") {
 
         test("refuses a module published locally and names only that module") {
-            val details = details("com.example", "used", "1.1.0")
+            val substitution = substitution("com.example", "used", "1.1.0")
 
             val failure = shouldThrow<GradleException> {
-                LocalSubstitution(substitutions, LocalStateWrite.LOCKS).execute(details)
+                local(LocalStateWrite.LOCKS).execute(substitution)
             }
 
             failure.message.orEmpty() shouldContain "Refusing --write-locks"
@@ -94,10 +128,10 @@ class LocalSubstitutionTest : FunSpec({
         }
 
         test("refuses a local version declared outright") {
-            val details = details("com.example", "declared", LOCAL)
+            val substitution = substitution("com.example", "declared", LOCAL)
 
             val failure = shouldThrow<GradleException> {
-                LocalSubstitution(substitutions, LocalStateWrite.VERIFICATION_METADATA).execute(details)
+                local(LocalStateWrite.VERIFICATION_METADATA).execute(substitution)
             }
 
             failure.message.orEmpty() shouldContain "Refusing --write-verification-metadata"
@@ -105,11 +139,19 @@ class LocalSubstitutionTest : FunSpec({
         }
 
         test("lets every other module through") {
-            val details = details("com.example", "unused", "1.1.0")
+            val substitution = substitution("com.example", "unused", "1.1.0")
 
-            LocalSubstitution(substitutions, LocalStateWrite.LOCKS).execute(details)
+            local(LocalStateWrite.LOCKS).execute(substitution)
 
-            verify(exactly = 0) { details.useVersion(any()) }
+            verify(exactly = 0) { substitution.useTarget(any(), any()) }
+        }
+
+        test("lets a dependency on a project of the build through") {
+            val substitution = projectSubstitution()
+
+            local(LocalStateWrite.LOCKS).execute(substitution)
+
+            verify(exactly = 0) { substitution.useTarget(any(), any()) }
         }
     }
 })

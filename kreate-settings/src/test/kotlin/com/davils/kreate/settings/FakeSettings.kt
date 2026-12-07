@@ -142,6 +142,7 @@ internal class FakeSettings(
     private fun descriptorOf(path: String, vararg children: ProjectDescriptor): ProjectDescriptor {
         val descriptor = mockk<ProjectDescriptor>()
         every { descriptor.path } returns path
+        every { descriptor.name } returns path.substringAfterLast(':').ifEmpty { "root" }
         every { descriptor.children } returns children.toSet()
         return descriptor
     }

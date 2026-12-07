@@ -17,32 +17,31 @@ package com.davils.kreate.settings.wiring
 
 import com.davils.kreate.settings.local.isLocalVersion
 import org.gradle.api.Action
-import org.gradle.api.artifacts.DependencyResolveDetails
-import java.io.Serializable
+import org.gradle.api.artifacts.DependencySubstitution
+import org.gradle.api.artifacts.DependencySubstitutions
+import org.gradle.api.artifacts.component.ModuleComponentSelector
 
 internal const val LOCAL_BUILD_REASON: String = "resolved from a local build"
 
 private const val COORDINATE_SEPARATOR: Char = ':'
 
 internal class LocalSubstitution(
-    private val substitutions: HashMap<String, String>,
-    private val stateWrite: LocalStateWrite?
-) : Action<DependencyResolveDetails>, Serializable {
-    override fun execute(details: DependencyResolveDetails) {
-        val requested = details.requested
-        val coordinate = "${requested.group}$COORDINATE_SEPARATOR${requested.name}"
+    private val substitutions: Map<String, String>,
+    private val stateWrite: LocalStateWrite?,
+    private val selectors: DependencySubstitutions
+) : Action<DependencySubstitution> {
+    override fun execute(substitution: DependencySubstitution) {
+        val requested = substitution.requested as? ModuleComponentSelector ?: return
+        val coordinate = "${requested.group}$COORDINATE_SEPARATOR${requested.module}"
         val substituted = substitutions[coordinate]
-        val version = substituted ?: requested.version?.takeIf(::isLocalVersion) ?: return
+        val version = substituted ?: requested.version.takeIf(::isLocalVersion) ?: return
 
         val write = stateWrite
         if (write != null) throw stateWriteRefusal(write, listOf("$coordinate$COORDINATE_SEPARATOR$version"))
         if (substituted == null) return
 
-        details.useVersion(substituted)
-        details.because(LOCAL_BUILD_REASON)
-    }
-
-    private companion object {
-        private const val serialVersionUID: Long = 1L
+        val module = selectors.module("$coordinate$COORDINATE_SEPARATOR$substituted")
+        val target = selectors.variant(module, RequestedVariant(requested))
+        substitution.useTarget(target, LOCAL_BUILD_REASON)
     }
 }

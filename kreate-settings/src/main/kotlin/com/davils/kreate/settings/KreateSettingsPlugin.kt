@@ -34,6 +34,7 @@ import com.davils.kreate.settings.wiring.excludeLocalVersions
 import com.davils.kreate.settings.wiring.governComposite
 import com.davils.kreate.settings.wiring.governsLocalBuilds
 import com.davils.kreate.settings.wiring.isBuildTreeRoot
+import com.davils.kreate.settings.wiring.localOwnershipOf
 import com.davils.kreate.settings.wiring.requirePluginRepositories
 import com.davils.kreate.settings.wiring.rootBuild
 import com.davils.kreate.settings.wiring.shareWorkspaceMembers
@@ -211,6 +212,7 @@ private fun Settings.substituteLocalArtifacts(
             repositoryUri = repository.toURI().toString(),
             repositoryPath = repository.absolutePath,
             declaresProjectRepository = declaresProjectRepository,
+            ownership = localOwnershipOf(mode.workspace),
             stateWrite = stateWriteOf()
         )
     )

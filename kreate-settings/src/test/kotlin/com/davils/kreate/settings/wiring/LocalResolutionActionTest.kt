@@ -43,6 +43,7 @@ class LocalResolutionActionTest : FunSpec({
         repositoryUri = "file:/home/dev/.m2/repository/",
         repositoryPath = "/home/dev/.m2/repository",
         declaresProjectRepository = declaresProjectRepository,
+        ownership = LocalOwnership(hashMapOf("com.example:core" to "/work/core"), HashSet()),
         stateWrite = stateWrite
     )
 
@@ -98,7 +99,7 @@ class LocalResolutionActionTest : FunSpec({
         test("substitutes the published versions through a dependency rule, never by force") {
             val strategy = configuredStrategy(action())
 
-            verify { strategy.eachDependency(any<LocalSubstitution>()) }
+            verify { strategy.dependencySubstitution.all(any<LocalSubstitution>()) }
             verify(exactly = 0) { strategy.force(*anyVararg()) }
         }
 

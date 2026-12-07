@@ -17,6 +17,7 @@ package com.davils.kreate.settings.wiring
 
 import org.gradle.api.Action
 import org.gradle.api.artifacts.Configuration
+import org.gradle.api.artifacts.ProjectDependency
 import org.gradle.api.artifacts.ResolvableDependencies
 
 private const val ENTRY_SEPARATOR: Char = '='
@@ -41,7 +42,8 @@ internal class LocalLockRelease(
     }
 
     private fun involvesLocalBuild(): Boolean {
-        val declared = configuration.allDependencies.map { dependency -> "${dependency.group}:${dependency.name}" }
+        val external = configuration.allDependencies.filterNot { dependency -> dependency is ProjectDependency }
+        val declared = external.map { dependency -> "${dependency.group}:${dependency.name}" }
         val constrained = configuration.allDependencyConstraints.map { constraint -> constraint.module.toString() }
         if ((declared + constrained).any { module -> module in modules }) return true
 

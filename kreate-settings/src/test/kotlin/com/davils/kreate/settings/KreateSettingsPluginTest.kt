@@ -51,10 +51,10 @@ import org.gradle.api.GradleException
 import org.gradle.api.IsolatedAction
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
-import org.gradle.api.artifacts.DependencyResolveDetails
-import org.gradle.api.artifacts.ModuleVersionSelector
+import org.gradle.api.artifacts.DependencySubstitution
 import org.gradle.api.artifacts.ResolutionStrategy
 import org.gradle.api.artifacts.ResolvableDependencies
+import org.gradle.api.artifacts.component.ModuleComponentSelector
 import org.gradle.api.artifacts.dsl.RepositoryHandler
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 import org.gradle.api.artifacts.verification.DependencyVerificationMode
@@ -148,7 +148,7 @@ class KreateSettingsPluginTest : FunSpec({
         return resolutions.single()
     }
 
-    fun substitutionOf(fake: FakeSettings): Action<in DependencyResolveDetails> {
+    fun substitutionOf(fake: FakeSettings): Action<in DependencySubstitution> {
         val project = mockk<Project>(relaxed = true)
         val each = slot<Action<in Configuration>>()
         every { project.configurations.configureEach(capture(each)) } returns Unit
@@ -160,20 +160,20 @@ class KreateSettingsPluginTest : FunSpec({
         each.captured.execute(configuration)
 
         val strategy = mockk<ResolutionStrategy>(relaxed = true)
-        val rule = slot<Action<in DependencyResolveDetails>>()
-        every { strategy.eachDependency(capture(rule)) } returns strategy
+        val rule = slot<Action<in DependencySubstitution>>()
+        every { strategy.dependencySubstitution.all(capture(rule)) } returns mockk()
         strategyAction.captured.execute(strategy)
         return rule.captured
     }
 
-    fun requestOf(name: String): DependencyResolveDetails {
-        val requested = mockk<ModuleVersionSelector>()
+    fun requestOf(name: String): DependencySubstitution {
+        val requested = mockk<ModuleComponentSelector>()
         every { requested.group } returns "com.example"
-        every { requested.name } returns name
+        every { requested.module } returns name
         every { requested.version } returns "1.0.0"
-        val details = mockk<DependencyResolveDetails>(relaxed = true)
-        every { details.requested } returns requested
-        return details
+        val substitution = mockk<DependencySubstitution>(relaxed = true)
+        every { substitution.requested } returns requested
+        return substitution
     }
 
     fun verificationMetadata(directory: File, trust: String) {
