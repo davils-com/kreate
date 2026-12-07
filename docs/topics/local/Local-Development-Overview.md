@@ -68,6 +68,9 @@ Kreate local mode is ON — 1 library resolved from /home/dev/.m2/repository:
 - **Exact coordinates.** Only what a publish actually installed is substituted, and the local
   repository is filtered to those modules. A sibling artefact in the same group still resolves the
   way it always did.
+- **Never a build of itself.** A project of the running build stays the project, and a library
+  published by the running build, by a build included in it or under the name of one of its
+  projects is never substituted; only other repositories' local builds are.
 - **Never in CI.** The state lives under `GRADLE_USER_HOME`, which every pipeline recreates per
   job. A runner that somehow carries it fails rather than resolving from it.
 - **Never published onward.** A build resolving local artefacts refuses to push its output to a

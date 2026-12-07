@@ -129,6 +129,12 @@ project collects them through a consumable variant, safe under Isolated Projects
 It fails with the worst status of any project. A project of the build that does not share its outcome
 is listed as not checked. The members are found as for the workspace check.
 
+The root asks each member for that variant alone and for nothing it depends on. A member without it,
+because it leaves `aggregate` off or does not apply %product%, contributes nothing: no other variant is
+taken in its place, none of its dependencies is resolved, and it is listed as not checked. The root may
+therefore enable `aggregate` alone. The workspace check selects the variant of its members the same
+way.
+
 ## Trivy
 
 With `trivy { enabled = true }` the scans feed the gate: they stop failing on their own, and
