@@ -24,15 +24,15 @@ object ToolRunnerStub {
         val command = arguments.first()
         val parameters = arguments.drop(1)
         when (command) {
-            "print" -> print(parameters)
+            "print" -> printScripted(parameters)
             "flood" -> flood(parameters.single().toInt())
             "hang" -> hang()
         }
     }
 
-    private fun print(parameters: List<String>) {
+    private fun printScripted(parameters: List<String>) {
         val (standardOutput, standardError, exitCode) = parameters
-        System.out.print(standardOutput + System.getenv("KREATE_STUB_SUFFIX").orEmpty())
+        print(standardOutput + System.getenv("KREATE_STUB_SUFFIX").orEmpty())
         System.err.print(standardError)
         System.out.flush()
         System.err.flush()
@@ -45,7 +45,7 @@ object ToolRunnerStub {
     }
 
     private fun hang() {
-        System.out.println(ProcessHandle.current().pid())
+        println(ProcessHandle.current().pid())
         System.out.flush()
         Thread.sleep(SLEEP_MILLIS)
     }

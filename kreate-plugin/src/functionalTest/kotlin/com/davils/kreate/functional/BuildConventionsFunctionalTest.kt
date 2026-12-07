@@ -33,7 +33,13 @@ private val BRANCH_BUILD: Map<String, String> = mapOf("GITHUB_REF_TYPE" to "bran
 private fun git(directory: File, vararg arguments: String): String {
     val identity = listOf("-c", "user.name=Kreate", "-c", "user.email=kreate@example.com")
     val unsigned = listOf("-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false")
-    val builder = ProcessBuilder(listOf("git") + identity + unsigned + arguments)
+    val command = buildList {
+        add("git")
+        addAll(identity)
+        addAll(unsigned)
+        addAll(arguments)
+    }
+    val builder = ProcessBuilder(command)
     builder.directory(directory)
     builder.redirectErrorStream(true)
     val process = builder.start()
@@ -43,7 +49,7 @@ private fun git(directory: File, vararg arguments: String): String {
     return output
 }
 
-private fun tagBuild(tag: String): Map<String, String> = mapOf("GITHUB_REF_TYPE" to "tag", "GITHUB_REF_NAME" to tag)
+private fun tagBuild(): Map<String, String> = mapOf("GITHUB_REF_TYPE" to "tag", "GITHUB_REF_NAME" to "1.0.0")
 
 private fun jarEntries(jar: File): List<String> = JarFile(jar).use { file ->
     val entries = file.entries().toList()
@@ -98,11 +104,11 @@ class BuildConventionsFunctionalTest : FunSpec({
         test("passes when every file starts with the header in its comment style") {
             val fixture = newBuild(block)
             val buildScript = fixture.file("build.gradle.kts")
-            val kotlinHeader = "/*\n" + apacheBlock() + " */\n"
+            val kotlinHeader = "/*\n${apacheBlock()} */\n"
             buildScript.writeText(kotlinHeader + "\n" + buildScript.readText())
             val settings = fixture.file("settings.gradle.kts")
             settings.writeText(kotlinHeader + "\n" + settings.readText())
-            fixture.writeKotlin("com/example/Sample.kt", kotlinHeader + "\npackage com.example\n\nclass Sample")
+            fixture.writeKotlin("com/example/Sample.kt", "$kotlinHeader\npackage com.example\n\nclass Sample")
             fixture.write("config.yaml", "#\n" + apacheHash() + "#\n\nkey: value")
 
             val result = fixture.build("kreateLicenseHeaderCheck")
@@ -148,7 +154,7 @@ class BuildConventionsFunctionalTest : FunSpec({
         test("lets a tag on main publish its release") {
             val fixture = repository("1.0.0")
 
-            val result = fixture.buildWithEnvironment(tagBuild("1.0.0"), "kreateReleaseGuard")
+            val result = fixture.buildWithEnvironment(tagBuild(), "kreateReleaseGuard")
 
             result.output shouldContain "Version 1.0.0 may be published."
         }

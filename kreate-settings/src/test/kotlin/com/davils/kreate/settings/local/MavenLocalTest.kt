@@ -76,7 +76,7 @@ class MavenLocalTest : FunSpec({
                 val home = workspace.freshDirectory()
                 File(home, ".m2").mkdirs()
                 File(home, ".m2/settings.xml").writeText(
-                    "<settings><localRepository>${'$'}{repositories}/m2</localRepository></settings>"
+                    $$"<settings><localRepository>${repositories}/m2</localRepository></settings>"
                 )
 
                 resolveMavenLocal(mapOf("repositories" to home.path), home) shouldBe File(home, "m2").absoluteFile
@@ -147,7 +147,7 @@ class MavenLocalTest : FunSpec({
                 File(home, ".m2").mkdirs()
                 File(home, ".m2/settings.xml").writeText(
                     "<settings><localRepository>" +
-                        "${'$'}{user.home}/m2/${'$'}{env.REPOSITORY}</localRepository></settings>"
+                        $$"${user.home}/m2/${env.REPOSITORY}</localRepository></settings>"
                 )
                 val providers = fakeProviders(
                     environment = mapOf("REPOSITORY" to "local"),
@@ -161,11 +161,11 @@ class MavenLocalTest : FunSpec({
                 val home = workspace.freshDirectory()
                 File(home, ".m2").mkdirs()
                 File(home, ".m2/settings.xml").writeText(
-                    "<settings><localRepository>${'$'}{missing}/m2</localRepository></settings>"
+                    $$"<settings><localRepository>${missing}/m2</localRepository></settings>"
                 )
                 val providers = fakeProviders(systemProperties = mapOf("user.home" to home.path))
 
-                mavenLocalOf(providers) shouldBe File("${'$'}{missing}/m2").absoluteFile
+                mavenLocalOf(providers) shouldBe File($$"${missing}/m2").absoluteFile
             }
 
             test("falls back to the repository below user.home") {

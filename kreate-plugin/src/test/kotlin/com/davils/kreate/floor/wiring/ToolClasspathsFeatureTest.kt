@@ -30,10 +30,10 @@ import io.mockk.verify
 import org.gradle.api.artifacts.DependencyResolveDetails
 import org.gradle.api.artifacts.ModuleVersionSelector
 
-private fun detailsOf(group: String, name: String, version: String): DependencyResolveDetails {
+private fun detailsOf(version: String): DependencyResolveDetails {
     val selector = mockk<ModuleVersionSelector>()
-    every { selector.group } returns group
-    every { selector.name } returns name
+    every { selector.group } returns "org.bouncycastle"
+    every { selector.name } returns "bcprov-jdk18on"
     every { selector.version } returns version
     val details = mockk<DependencyResolveDetails>(relaxed = true)
     every { details.requested } returns selector
@@ -45,7 +45,7 @@ class ToolClasspathsFeatureTest : FunSpec({
 
     context("a floor") {
         test("raises a module below it and says why") {
-            val details = detailsOf("org.bouncycastle", "bcprov-jdk18on", "1.80")
+            val details = detailsOf("1.80")
             val action = VersionFloorAction(listOf(VersionFloorRule("org.bouncycastle", "1.85", emptySet())))
 
             action.execute(details)
@@ -55,7 +55,7 @@ class ToolClasspathsFeatureTest : FunSpec({
         }
 
         test("leaves a module at or above it alone") {
-            val details = detailsOf("org.bouncycastle", "bcprov-jdk18on", "1.85")
+            val details = detailsOf("1.85")
             val action = VersionFloorAction(listOf(VersionFloorRule("org.bouncycastle", "1.85", emptySet())))
 
             action.execute(details)

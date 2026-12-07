@@ -60,11 +60,10 @@ class MultiplatformFunctionalTest : FunSpec({
     context("Kotlin Multiplatform") {
         test("pins the JVM toolchain instead of compiling against whatever runs Gradle") {
             val fixture = newBuildWithSourcePerSet()
-            val pinnedJava = javaVersionDifferentFromTheRunningOne
             fixture.writeMultiplatformBuild(
                 kreateBlock = """
                     platform {
-                        javaVersion = JavaVersion.VERSION_$pinnedJava
+                        javaVersion = JavaVersion.VERSION_$javaVersionDifferentFromTheRunningOne
                         explicitApi = false
                         allWarningsAsErrors = false
                     }
@@ -86,7 +85,7 @@ class MultiplatformFunctionalTest : FunSpec({
 
             val result = fixture.build("printJvmTarget")
 
-            result.output shouldContain "jvm-target=$pinnedJava"
+            result.output shouldContain "jvm-target=$javaVersionDifferentFromTheRunningOne"
         }
 
         test("locks a classpath per target rather than the two the JVM plugin would have") {

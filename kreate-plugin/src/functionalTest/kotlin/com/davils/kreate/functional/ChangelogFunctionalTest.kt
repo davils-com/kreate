@@ -27,7 +27,13 @@ private const val GIT_TIMEOUT_SECONDS: Long = 60
 private fun git(directory: File, vararg arguments: String): String {
     val identity = listOf("-c", "user.name=Kreate", "-c", "user.email=kreate@example.com")
     val unsigned = listOf("-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false")
-    val builder = ProcessBuilder(listOf("git") + identity + unsigned + arguments)
+    val command = buildList {
+        add("git")
+        addAll(identity)
+        addAll(unsigned)
+        addAll(arguments)
+    }
+    val builder = ProcessBuilder(command)
     builder.directory(directory)
     builder.redirectErrorStream(true)
     val process = builder.start()

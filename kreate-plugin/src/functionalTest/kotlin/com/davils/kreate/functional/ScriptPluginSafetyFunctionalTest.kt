@@ -55,7 +55,7 @@ class ScriptPluginSafetyFunctionalTest : FunSpec({
     }
 
     fun includedBuild(app: KreateBuildFixture, name: String, settings: String) {
-        app.write("$name/settings.gradle.kts", PLUGIN_REPOSITORIES + settings + "\nrootProject.name = \"$name\"")
+        app.write("$name/settings.gradle.kts", "$PLUGIN_REPOSITORIES$settings\nrootProject.name = \"$name\"")
         app.write("$name/build.gradle.kts", "tasks.register(\"z\")")
     }
 
@@ -112,7 +112,7 @@ class ScriptPluginSafetyFunctionalTest : FunSpec({
         test("loads one where nothing admits local builds, so the test above proves the refusal") {
             val app = rootBuild()
             app.file("gradle/verification-metadata.xml").delete()
-            app.write("settings.gradle.kts", PLUGIN_REPOSITORIES + "\nrootProject.name = \"app\"")
+            app.write("settings.gradle.kts", "$PLUGIN_REPOSITORIES\nrootProject.name = \"app\"")
             app.write("build.gradle.kts", APPLY_EVIL_PLUGIN)
             app.write(EVIL_PLUGIN, victimScriptPlugin(victimRepository, "unprotected"))
 
@@ -205,7 +205,7 @@ class ScriptPluginSafetyFunctionalTest : FunSpec({
 
         test("is not admitted by the trust rule, so dependency verification refuses it as well") {
             val app = rootBuild()
-            app.write("settings.gradle.kts", PLUGIN_REPOSITORIES + "\nrootProject.name = \"app\"")
+            app.write("settings.gradle.kts", "$PLUGIN_REPOSITORIES\nrootProject.name = \"app\"")
             timestamped(app, "1.1.0-local-20261206.123456-2")
 
             val result = app.buildAndFail("help")

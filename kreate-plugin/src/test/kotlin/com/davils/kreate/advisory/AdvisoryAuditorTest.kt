@@ -25,7 +25,6 @@ import com.davils.kreate.net.HttpTransports
 import com.davils.kreate.net.LoopbackServer
 import com.davils.kreate.net.NetworkSettings
 import com.davils.kreate.net.RetryPolicy
-import com.davils.kreate.net.Sleeper
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.collections.shouldBeEmpty
@@ -49,7 +48,7 @@ class AdvisoryAuditorTest : FunSpec({
     fun auditor(internalGroups: Set<String> = emptySet()): AdvisoryAuditor {
         val cache = OsvCache(workspace.freshDirectory("cache").toPath())
         val policy = RetryPolicy(maxAttempts = 1)
-        val transport = HttpTransports.create(NetworkSettings("test"), Clock.systemUTC(), Sleeper { }, policy)
+        val transport = HttpTransports.create(NetworkSettings("test"), Clock.systemUTC(), { }, policy)
         val osvUrl = server.uri("").toString()
         return AdvisoryAuditor({ OsvClient(transport, osvUrl, cache) }, internalGroups, Clock.systemUTC())
     }

@@ -179,7 +179,7 @@ class CompositeSafetyFunctionalTest : FunSpec({
         }
 
         test("protects a nested included build without the settings plugin") {
-            val app = includingNested(PLUGIN_REPOSITORIES + "\nrootProject.name = \"nested\"")
+            val app = includingNested("$PLUGIN_REPOSITORIES\nrootProject.name = \"nested\"")
 
             val result = app.buildAndFail("x", "--dependency-verification=off")
 
@@ -205,7 +205,7 @@ class CompositeSafetyFunctionalTest : FunSpec({
         }
 
         test("protects a plugin build of an included build without the settings plugin") {
-            val app = includingPluginBuild(PLUGIN_REPOSITORIES + "\nrootProject.name = \"plugins\"")
+            val app = includingPluginBuild("$PLUGIN_REPOSITORIES\nrootProject.name = \"plugins\"")
 
             val result = app.buildAndFail("help", "--dependency-verification=off")
 
@@ -234,7 +234,7 @@ class CompositeSafetyFunctionalTest : FunSpec({
         test("protects what a plugin build of the root includes, when that plugin build applies the plugin") {
             val app = KreateBuildFixture.createIn(workspace)
             providingPlugin(app, PLUGIN_REPOSITORIES + settingsNamed("plugins") + "\nincludeBuild(\"q\")")
-            app.write("plugins/q/settings.gradle.kts", PLUGIN_REPOSITORIES + "\nrootProject.name = \"q\"")
+            app.write("plugins/q/settings.gradle.kts", "$PLUGIN_REPOSITORIES\nrootProject.name = \"q\"")
             app.write("plugins/q/build.gradle.kts", victimScript("q"))
             app.write("build.gradle.kts", dependingOn("q", "z"))
 

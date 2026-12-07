@@ -30,11 +30,11 @@ fun capturedLogOf(block: () -> Unit): String {
         logEvent?.let { logged -> output.appendLine(logged.message) }
         original.onOutput(event)
     }
-    context.setOutputEventListener(capture)
+    context.outputEventListener = capture
     try {
         block()
     } finally {
-        context.setOutputEventListener(original)
+        context.outputEventListener = original
     }
     return output.toString()
 }

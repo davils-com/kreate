@@ -71,7 +71,9 @@ class LocalCleanTest : FunSpec({
 
     context("LocalClean") {
         test("refuses to run in CI") {
-            val task = cleanTask(workspace.freshDirectory("state"), workspace.freshDirectory("m2"), false, true)
+            val state = workspace.freshDirectory("state")
+            val repository = workspace.freshDirectory("m2")
+            val task = cleanTask(state, repository, sweepAll = false, isCi = true)
 
             val failure = shouldThrow<IllegalStateException> { task.clean() }
 
@@ -83,7 +85,7 @@ class LocalCleanTest : FunSpec({
             val repository = workspace.freshDirectory("m2")
             writeLocalLibrary(state, library("core"))
             val published = installed(repository, "core", VERSION)
-            val task = cleanTask(state, repository, false, false)
+            val task = cleanTask(state, repository, sweepAll = false, isCi = false)
 
             val log = capturedLogOf { task.clean() }
 
@@ -104,7 +106,7 @@ class LocalCleanTest : FunSpec({
                 val published = installed(repository, "core", VERSION)
                 Files.createSymbolicLink(published.resolve("link").toPath(), outside.toPath())
 
-                cleanTask(state, repository, false, false).clean()
+                cleanTask(state, repository, sweepAll = false, isCi = false).clean()
 
                 published.shouldNotExist()
                 precious.shouldExist()
@@ -122,7 +124,7 @@ class LocalCleanTest : FunSpec({
                 published.parentFile.mkdirs()
                 Files.createSymbolicLink(published.toPath(), outside.toPath())
 
-                cleanTask(state, repository, false, false).clean()
+                cleanTask(state, repository, sweepAll = false, isCi = false).clean()
 
                 precious.shouldExist()
             }
@@ -133,7 +135,7 @@ class LocalCleanTest : FunSpec({
             writeLocalLibrary(state, library("core"))
             installed(repository, "core", VERSION)
             val stale = installed(repository, "core", "0.9.0-SNAPSHOT")
-            val task = cleanTask(state, repository, false, false)
+            val task = cleanTask(state, repository, sweepAll = false, isCi = false)
 
             capturedLogOf { task.clean() }
 
@@ -147,7 +149,7 @@ class LocalCleanTest : FunSpec({
             installed(repository, "core", VERSION)
             val stale = installed(repository, "core", "0.9.0-SNAPSHOT")
             val release = installed(repository, "core", "0.8.0")
-            val task = cleanTask(state, repository, true, false)
+            val task = cleanTask(state, repository, sweepAll = true, isCi = false)
 
             val log = capturedLogOf { task.clean() }
 
@@ -166,7 +168,7 @@ class LocalCleanTest : FunSpec({
             val foreign = moduleDirectory(repository, LocalModule("org.other", "lib"), "2.0.0-SNAPSHOT")
             foreign.mkdirs()
             foreign.resolve("lib-2.0.0-SNAPSHOT.jar").writeText("")
-            val task = cleanTask(state, repository, true, false)
+            val task = cleanTask(state, repository, sweepAll = true, isCi = false)
 
             capturedLogOf { task.clean() }
 
@@ -179,7 +181,7 @@ class LocalCleanTest : FunSpec({
             writeLocalLibrary(state, library("core"))
             state.resolve("notes.txt").writeText("keep")
             installed(repository, "core", VERSION)
-            val task = cleanTask(state, repository, false, false)
+            val task = cleanTask(state, repository, sweepAll = false, isCi = false)
 
             capturedLogOf { task.clean() }
 
@@ -192,7 +194,7 @@ class LocalCleanTest : FunSpec({
             val record = File(state, "$GROUP.old$STATE_EXTENSION")
             record.writeText("library=old\ngroup=$GROUP\nversion=1.0.0-SNAPSHOT\nmodules=$GROUP:old\n")
             val published = installed(repository, "old", "1.0.0-SNAPSHOT")
-            val task = cleanTask(state, repository, false, false)
+            val task = cleanTask(state, repository, sweepAll = false, isCi = false)
 
             capturedLogOf { task.clean() }
 

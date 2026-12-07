@@ -25,7 +25,7 @@ import io.kotest.matchers.types.shouldBeInstanceOf
 import java.io.File
 
 private const val RULE: String =
-    """<trust group="^com[.]davils(${'$'}|([.].*))" version=".*-local-SNAPSHOT" regex="true" reason="r"/>"""
+    """<trust group="^com[.]davils($|([.].*))" version=".*-local-SNAPSHOT" regex="true" reason="r"/>"""
 
 private const val NAMESPACE_A: String = """xmlns:a="urn:a""""
 

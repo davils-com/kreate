@@ -29,7 +29,7 @@ class NativeProjectFilesTest : FunSpec({
             }
         }
 
-        listOf("sample)\nexecute_process(", "a b", "../escape", "\$(evil)", "", "-flag").forEach { name ->
+        listOf("sample)\nexecute_process(", "a b", "../escape", "$(evil)", "", "-flag").forEach { name ->
             test("refuses '${name.replace("\n", " ")}'") {
                 val failure = shouldThrow<GradleException> { requireNativeName(name) }
 

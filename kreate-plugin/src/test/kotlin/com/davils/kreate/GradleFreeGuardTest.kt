@@ -28,7 +28,6 @@ import java.nio.file.Path
 import kotlin.io.path.extension
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readBytes
-import kotlin.streams.toList
 
 private const val GRADLE_PACKAGE: String = "org/gradle"
 

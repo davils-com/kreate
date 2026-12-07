@@ -133,7 +133,12 @@ class SuiteProviderTest : FunSpec({
         }
 
         test("refuses vendored files the archive does not hold") {
-            vendor(project, FILES + ("x.xml" to "x".toByteArray()) + ("y.xml" to "y".toByteArray()))
+            val files = buildList {
+                addAll(FILES)
+                add("x.xml" to "x".toByteArray())
+                add("y.xml" to "y".toByteArray())
+            }
+            vendor(project, files)
 
             mismatchOf(archived(archiveOf())) shouldContain "2 vendored files are not in the archive"
         }

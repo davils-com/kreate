@@ -93,10 +93,10 @@ class GenerateNativeLoaderTest : FunSpec({
         }
 
         test("escapes a template expression in the version") {
-            val loader = renderedLoader(loaderTask(coordinate = "com.example:sample:\${evil()}"))
+            val loader = renderedLoader(loaderTask(coordinate = $$"com.example:sample:${evil()}"))
 
-            loader shouldNotContain "\":\${evil()}\""
-            loader shouldContain "\${'$'}{evil()}"
+            loader shouldNotContain $$"\":${evil()}\""
+            loader shouldContain $$"${'$'}{evil()}"
         }
 
         test("escapes a quote in the resource path") {

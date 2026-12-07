@@ -95,7 +95,7 @@ class AbiExtractorTest : FunSpec({
             fixture.memberNames() shouldContain "publishedFunction"
             fixture.memberNames() shouldContain "getPublishedProperty"
             fixture.memberNames() shouldContain "publishedWithDefault"
-            fixture.memberNames() shouldContain "publishedWithDefault\$default"
+            fixture.memberNames() shouldContain $$"publishedWithDefault$default"
             fixture.members.count { it.name == "<init>" } shouldBe 2
         }
 
@@ -103,7 +103,7 @@ class AbiExtractorTest : FunSpec({
             val fixture = extract("PublishedMembersFixture").single()
 
             fixture.memberNames().none { it.startsWith("internalFunction") } shouldBe true
-            fixture.memberNames().none { it.endsWith("\$annotations") } shouldBe true
+            fixture.memberNames().none { it.endsWith($$"$annotations") } shouldBe true
         }
 
         test("drops a class hidden by a marker annotation") {
@@ -113,16 +113,16 @@ class AbiExtractorTest : FunSpec({
         test("drops a nested class whose outer class is hidden") {
             val extracted = extract(
                 "OuterFixture",
-                "OuterFixture\$NestedFixture",
-                "OuterFixture\$InternalNestedFixture",
-                "OuterFixture\$InternalNestedFixture\$DeeplyNestedFixture"
+                $$"OuterFixture$NestedFixture",
+                $$"OuterFixture$InternalNestedFixture",
+                $$"OuterFixture$InternalNestedFixture$DeeplyNestedFixture"
             ).map { it.internalName }
             val publicByOwnFlagsButUnderHiddenOuter =
-                "$FIXTURE_PACKAGE/OuterFixture\$InternalNestedFixture\$DeeplyNestedFixture"
+                $$"$$FIXTURE_PACKAGE/OuterFixture$InternalNestedFixture$DeeplyNestedFixture"
 
             extracted shouldContain "$FIXTURE_PACKAGE/OuterFixture"
-            extracted shouldContain "$FIXTURE_PACKAGE/OuterFixture\$NestedFixture"
-            extracted shouldNotContain "$FIXTURE_PACKAGE/OuterFixture\$InternalNestedFixture"
+            extracted shouldContain $$"$$FIXTURE_PACKAGE/OuterFixture$NestedFixture"
+            extracted shouldNotContain $$"$$FIXTURE_PACKAGE/OuterFixture$InternalNestedFixture"
             extracted shouldNotContain publicByOwnFlagsButUnderHiddenOuter
         }
 
@@ -153,7 +153,7 @@ class AbiExtractorTest : FunSpec({
 
         test("records an enum with its generated static members") {
             val rendered = AbiRenderer.render(extract("EnumFixture"))
-            val privateSyntheticValuesField = "\$VALUES"
+            val privateSyntheticValuesField = $$"$VALUES"
 
             rendered shouldContain "public final class $FIXTURE_PACKAGE/EnumFixture : java/lang/Enum {"
             rendered shouldContain "public static final field FIRST L$FIXTURE_PACKAGE/EnumFixture;"

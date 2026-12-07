@@ -66,20 +66,20 @@ class LocalResolutionFunctionalTest : FunSpec({
 
         fixture.write(
             "build.gradle.kts",
-            """
+            $$"""
             plugins {
                 id("org.jetbrains.kotlin.jvm")
             }
 
             repositories {
                 mavenCentral()
-                $extraRepositories
+                $$extraRepositories
             }
 
             val library = configurations.create("library")
 
             dependencies {
-                $dependency
+                $$dependency
             }
 
             tasks.register("printResolved") {
@@ -89,7 +89,7 @@ class LocalResolutionFunctionalTest : FunSpec({
                         .map { it.selected.moduleVersion?.toString() }
                         .sortedBy { it }
                 }
-                doLast { resolved.get().forEach { println("RESOLVED ${'$'}it") } }
+                doLast { resolved.get().forEach { println("RESOLVED $it") } }
             }
             """.trimIndent()
         )
@@ -98,7 +98,7 @@ class LocalResolutionFunctionalTest : FunSpec({
 
     fun KreateBuildFixture.includeInSettings(projectPath: String) {
         val settings = file("settings.gradle.kts").readText()
-        write("settings.gradle.kts", settings + "\ninclude(\"$projectPath\")\n")
+        write("settings.gradle.kts", "$settings\ninclude(\"$projectPath\")\n")
     }
 
     context("com.davils.kreate.settings") {
@@ -217,10 +217,10 @@ class LocalResolutionFunctionalTest : FunSpec({
                 )
                 app.write(
                     "build.gradle.kts",
-                    app.file("build.gradle.kts").readText() + "\n" + """
+                    app.file("build.gradle.kts").readText() + "\n" + $$"""
                     tasks.register("printFiles") {
                         val files = library.incoming.files
-                        doLast { files.forEach { println("FILE ${'$'}{it.name}") } }
+                        doLast { files.forEach { println("FILE ${it.name}") } }
                     }
                     """.trimIndent()
                 )

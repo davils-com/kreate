@@ -22,7 +22,7 @@ import java.io.File
 
 private const val LIBRARY: String = "com.davils.fixture:library"
 
-private val TRUST_RULE: String = KreateBuildFixture.LOCAL_TRUST_RULE
+private const val TRUST_RULE: String = KreateBuildFixture.LOCAL_TRUST_RULE
 
 class LocalVerificationFunctionalTest : FunSpec({
 
@@ -147,11 +147,11 @@ class LocalVerificationFunctionalTest : FunSpec({
         fixture.writeVerificationMetadata(trust)
         fixture.write(
             "build.gradle.kts",
-            """
+            $$"""
             val library = configurations.create("library") { isTransitive = false }
 
             dependencies {
-                library("$LIBRARY:1.1.0")
+                library("$$LIBRARY:1.1.0")
             }
 
             tasks.register("printResolved") {
@@ -162,8 +162,8 @@ class LocalVerificationFunctionalTest : FunSpec({
                         .map { it.selected.moduleVersion?.toString() }
                 }
                 doLast {
-                    resolved.get().forEach { println("RESOLVED ${'$'}it") }
-                    files.forEach { println("FILE ${'$'}{it.readText().take(40)}") }
+                    resolved.get().forEach { println("RESOLVED $it") }
+                    files.forEach { println("FILE ${it.readText().take(40)}") }
                 }
             }
             """.trimIndent()
@@ -283,16 +283,16 @@ class LocalVerificationFunctionalTest : FunSpec({
             )
             app.write(
                 "build.gradle.kts",
-                """
+                $$"""
                 plugins { `java-library` }
 
                 dependencies {
-                    implementation("$LIBRARY:1.1.0-local-SNAPSHOT")
+                    implementation("$$LIBRARY:1.1.0-local-SNAPSHOT")
                 }
 
                 tasks.register("printResolved") {
                     val files = configurations.runtimeClasspath.get().incoming.files
-                    doLast { files.forEach { println("FILE ${'$'}{it.name}") } }
+                    doLast { files.forEach { println("FILE ${it.name}") } }
                 }
                 """.trimIndent()
             )

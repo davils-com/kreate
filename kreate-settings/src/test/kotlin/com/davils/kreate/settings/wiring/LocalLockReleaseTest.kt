@@ -74,7 +74,7 @@ class LocalLockReleaseTest : FunSpec({
     }
 
     fun release(configuration: Configuration, lockFile: String? = null) {
-        LocalLockRelease(configuration, setOf(USED), { lockFile }).execute(mockk())
+        LocalLockRelease(configuration, setOf(USED)) { lockFile }.execute(mockk())
     }
 
     context("a configuration that resolves a local build") {

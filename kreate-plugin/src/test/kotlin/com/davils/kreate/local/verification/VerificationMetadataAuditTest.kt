@@ -30,7 +30,7 @@ private const val DAVILS_KEY: String = "36F578E8AD2D4391E0FA6C18154C625FAD370063
 private const val FOREIGN_KEY: String = "0123456789ABCDEF0123456789ABCDEF01234567"
 
 private const val DAVILS_TRUSTED_KEY: String =
-    """<trusted-key id="$DAVILS_KEY" group="^com[.]davils(${'$'}|([.].*))" regex="true"/>"""
+    $$"""<trusted-key id="$$DAVILS_KEY" group="^com[.]davils($|([.].*))" regex="true"/>"""
 
 private inline fun <reified T : TrustProblem> List<TrustProblem>.only(): T = single().shouldBeInstanceOf<T>()
 
@@ -106,7 +106,7 @@ class VerificationMetadataAuditTest : FunSpec({
         }
 
         test("is reported when not written as Kreate prints it, so the pipeline cannot remove it") {
-            val reordered = """<trust version=".*-local-SNAPSHOT" group="^com[.]davils(${'$'}|([.].*))" """ +
+            val reordered = """<trust version=".*-local-SNAPSHOT" group="^com[.]davils($|([.].*))" """ +
                 """regex="true" reason="$TRUST_RULE_REASON"/>"""
 
             audit(metadata(reordered)).only<TrustProblem.RuleNotStrippable>()
@@ -341,7 +341,7 @@ class VerificationMetadataAuditTest : FunSpec({
         fun ambiguous(bytes: ByteArray) = audit(bytes).only<TrustProblem.Ambiguous>()
 
         test("is refused with a namespaced attribute (X2b)") {
-            val entry = """<trust group=".*" z:group="^com[.]davils(${'$'}|([.].*))" version=".*" regex="true"/>"""
+            val entry = """<trust group=".*" z:group="^com[.]davils($|([.].*))" version=".*" regex="true"/>"""
             val text = String(metadata(entry))
             val bytes = text.replace("<verification-metadata ", "<verification-metadata xmlns:z=\"urn:z\" ")
 

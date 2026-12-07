@@ -23,7 +23,6 @@ import com.davils.kreate.net.LoopbackServer
 import com.davils.kreate.net.LoopbackServer.Companion.reply
 import com.davils.kreate.net.NetworkSettings
 import com.davils.kreate.net.RetryPolicy
-import com.davils.kreate.net.Sleeper
 import com.davils.kreate.standard.model.LookupFailure
 import com.sun.net.httpserver.HttpExchange
 import io.kotest.core.spec.style.FunSpec
@@ -41,7 +40,7 @@ private const val HTTP_FAILURE: Int = 500
 private val DAY: Duration = Duration.ofHours(24)
 
 private fun transport(): HttpTransport =
-    HttpTransports.create(NetworkSettings("test"), SteppingClock(), Sleeper { }, RetryPolicy(maxAttempts = 1))
+    HttpTransports.create(NetworkSettings("test"), SteppingClock(), { }, RetryPolicy(maxAttempts = 1))
 
 private fun answer(exchange: HttpExchange, failing: Boolean) {
     val headers = exchange.requestHeaders

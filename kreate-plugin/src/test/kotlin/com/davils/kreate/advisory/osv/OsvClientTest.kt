@@ -21,7 +21,6 @@ import com.davils.kreate.net.HttpTransports
 import com.davils.kreate.net.LoopbackServer
 import com.davils.kreate.net.NetworkSettings
 import com.davils.kreate.net.RetryPolicy
-import com.davils.kreate.net.Sleeper
 import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
@@ -47,7 +46,7 @@ class OsvClientTest : FunSpec({
 
     fun clientFor(cache: OsvCache = OsvCache(workspace.freshDirectory("cache").toPath())): OsvClient {
         val settings = NetworkSettings("kreate-test")
-        val transport = HttpTransports.create(settings, Clock.systemUTC(), Sleeper { }, RetryPolicy(maxAttempts = 1))
+        val transport = HttpTransports.create(settings, Clock.systemUTC(), { }, RetryPolicy(maxAttempts = 1))
         return OsvClient(transport, server.uri("").toString(), cache)
     }
 

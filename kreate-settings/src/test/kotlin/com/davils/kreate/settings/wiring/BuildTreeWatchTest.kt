@@ -94,7 +94,7 @@ class BuildTreeWatchTest : FunSpec({
         every { root.buildRootDir } returns File("root-build")
         val loadedSettings = mockk<SettingsInternal>()
         every { loadedModel.settings } returns loadedSettings
-        val known = mutableListOf<BuildState>(root, loaded, pending)
+        val known = mutableListOf(root, loaded, pending)
         val registry = mockk<BuildStateRegistry>()
         every { registry.rootBuild } returns root
         every { registry.visitBuilds(any()) } answers {

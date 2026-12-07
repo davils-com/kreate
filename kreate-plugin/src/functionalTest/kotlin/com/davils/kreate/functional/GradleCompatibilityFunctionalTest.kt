@@ -153,7 +153,7 @@ class GradleCompatibilityFunctionalTest : FunSpec({
                 )
                 consumer.write(
                     "build.gradle.kts",
-                    """
+                    $$"""
                     plugins {
                         id("org.jetbrains.kotlin.jvm")
                     }
@@ -174,7 +174,7 @@ class GradleCompatibilityFunctionalTest : FunSpec({
                                 .filterIsInstance<org.gradle.api.artifacts.result.ResolvedDependencyResult>()
                                 .map { it.selected.moduleVersion?.toString() }
                         }
-                        doLast { resolved.get().forEach { println("RESOLVED ${'$'}it") } }
+                        doLast { resolved.get().forEach { println("RESOLVED $it") } }
                     }
                     """.trimIndent()
                 )

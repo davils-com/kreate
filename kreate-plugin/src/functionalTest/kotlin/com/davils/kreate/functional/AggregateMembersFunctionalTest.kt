@@ -51,7 +51,7 @@ private val KREATE_BLOCK: String = """
     }
 """.trimIndent()
 
-private fun rootScript(): String = """
+private fun rootScript(): String = $$"""
     import org.gradle.api.artifacts.result.ResolvedDependencyResult
 
     plugins {
@@ -63,7 +63,7 @@ private fun rootScript(): String = """
 
     group = "com.example"
 
-    ${KREATE_BLOCK.replace("WORKSPACE_ENABLED", "true")}
+    $${KREATE_BLOCK.replace("WORKSPACE_ENABLED", "true")}
 
     tasks.register("collectedVariants") {
         val collected = configurations.named("kreateAssuranceProjects")
@@ -71,8 +71,8 @@ private fun rootScript(): String = """
         doLast {
             root.get().dependencies.forEach { dependency ->
                 val line = when (dependency) {
-                    is ResolvedDependencyResult -> "SELECTED ${'$'}{dependency.resolvedVariant.displayName}"
-                    else -> "UNRESOLVED ${'$'}{dependency.requested.displayName}"
+                    is ResolvedDependencyResult -> "SELECTED ${dependency.resolvedVariant.displayName}"
+                    else -> "UNRESOLVED ${dependency.requested.displayName}"
                 }
                 println(line)
             }
@@ -132,7 +132,7 @@ class AggregateMembersFunctionalTest : FunSpec({
         val fixture = KreateBuildFixture.createIn(workspace)
         fixture.writeSettings()
         val settings = fixture.file("settings.gradle.kts").readText()
-        fixture.write("settings.gradle.kts", settings + "\n" + """include("jvm", "kmp")""" + "\n")
+        fixture.write("settings.gradle.kts", "$settings\n${"""include("jvm", "kmp")"""}\n")
         fixture.write("build.gradle.kts", rootScript())
         fixture.write("jvm/build.gradle.kts", jvmScript(jvmWorkspace))
         fixture.write("kmp/build.gradle.kts", kmpScript(kmpAggregates))

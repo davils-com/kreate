@@ -91,7 +91,7 @@ class RuleStrippingTest : FunSpec({
     test("refuses a removal that changes more of the file than the rule") {
         val document = readVerificationMetadata(file(TRUST_RULE_XML))
             .shouldBeInstanceOf<VerificationMetadataReading.Read>()
-        val larger = file(TRUST_RULE_XML + """<trust group="com.davils"/>""")
+        val larger = file("""$TRUST_RULE_XML<trust group="com.davils"/>""")
 
         ruleStrippingProblemOf(larger, document.document).shouldNotBeNull() shouldContain "changes more of the file"
     }

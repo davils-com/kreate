@@ -32,10 +32,10 @@ private const val VERSION: String = "9.9.9"
 
 private const val HTTP_OK: Int = 200
 
-private const val FAKE_TRIVY: String = """#!/bin/sh
-while [ ${'$'}# -gt 0 ]; do
-    if [ "${'$'}1" = "--output" ]; then
-        printf '{}' > "${'$'}2"
+private const val FAKE_TRIVY: String = $$"""#!/bin/sh
+while [ $# -gt 0 ]; do
+    if [ "$1" = "--output" ]; then
+        printf '{}' > "$2"
     fi
     shift
 done
