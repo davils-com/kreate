@@ -60,7 +60,7 @@ class CoverageWhenFunctionalTest : FunSpec({
     val workspace = kreateWorkspace()
 
     context("Coverage of an exhaustive when on Kotlin 2.5") {
-        test("counts every branch of a when over a sealed type as covered at API version 2.4") {
+        test("counts every branch of a when over a sealed type as covered in progressive mode at API version 2.4") {
             val fixture = KreateBuildFixture.createIn(workspace)
             fixture.writeSettings()
             fixture.writeKotlin("com/example/Shapes.kt", SHAPES)
@@ -73,6 +73,8 @@ class CoverageWhenFunctionalTest : FunSpec({
                         allWarningsAsErrors = true
 
                         compiler {
+                            progressiveMode = true
+                            languageVersion = org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_5
                             apiVersion = org.jetbrains.kotlin.gradle.dsl.KotlinVersion.KOTLIN_2_4
                         }
                     }
