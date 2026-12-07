@@ -48,5 +48,5 @@ public class JNI {
  */
 public fun main() {
     val jni = JNI()
-    System.out.println(jni.hello())
+    println(jni.hello())
 }
