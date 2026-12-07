@@ -31,6 +31,8 @@ public object Project {
         public const val TARGET_JAVA_VERSION: Int = 25
 
         public const val MIN_GRADLE_VERSION: String = "9.9.0"
+
+        public const val MIN_GRADLE_KOTLIN_VERSION: String = "2.4"
     }
 
     public object Quality {

@@ -19,6 +19,8 @@ import org.gradle.api.artifacts.dsl.LockMode
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.api.tasks.testing.logging.TestLogEvent
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     java
@@ -37,6 +39,17 @@ plugins.withId("org.jetbrains.kotlin.jvm") {
 
         compilerOptions {
             allWarningsAsErrors = true
+        }
+    }
+}
+
+plugins.withId("org.gradle.kotlin.kotlin-dsl") {
+    val gradleKotlin = KotlinVersion.fromVersion(Project.Compatibility.MIN_GRADLE_KOTLIN_VERSION)
+
+    tasks.withType<KotlinCompile>().configureEach {
+        compilerOptions {
+            apiVersion = gradleKotlin
+            languageVersion = gradleKotlin
         }
     }
 }

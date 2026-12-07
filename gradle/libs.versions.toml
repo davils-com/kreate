@@ -1,5 +1,5 @@
 [versions]
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 poet = "2.4.0"
 # Built on Kotlin 2.4.10, which the stdlib of Gradle 9.9, Kreate's minimum, covers. A release that
 # needs a newer stdlib than a plugin finds at runtime on that Gradle waits for the minimum to move.
