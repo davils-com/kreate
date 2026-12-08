@@ -38,8 +38,7 @@ public fun localTrustRuleStateOf(metadata: File): LocalTrustRuleState {
     if (!metadata.isFile) return LocalTrustRuleState.NO_METADATA
 
     val bytes = metadataBytesOf(metadata) ?: return LocalTrustRuleState.UNREADABLE
-    val reading = readVerificationMetadata(bytes)
-    return when (reading) {
+    return when (val reading = readVerificationMetadata(bytes)) {
         is VerificationMetadataReading.Unreadable -> LocalTrustRuleState.UNREADABLE
         is VerificationMetadataReading.Refused -> LocalTrustRuleState.AMBIGUOUS
         is VerificationMetadataReading.Read -> ruleStateOf(bytes, reading)
@@ -57,8 +56,7 @@ public fun localTrustRuleStateOf(metadata: File): LocalTrustRuleState {
 @InternalKreateApi
 public fun verificationMetadataProblemOf(metadata: File): String? {
     val bytes = metadataBytesOf(metadata) ?: return UNREADABLE_FILE
-    val reading = readVerificationMetadata(bytes)
-    return when (reading) {
+    return when (val reading = readVerificationMetadata(bytes)) {
         is VerificationMetadataReading.Unreadable -> reading.problem
         is VerificationMetadataReading.Refused -> reading.problem
         is VerificationMetadataReading.Read -> ruleStrippingProblemOf(bytes, reading.document)
@@ -67,7 +65,7 @@ public fun verificationMetadataProblemOf(metadata: File): String? {
 
 private fun metadataBytesOf(metadata: File): ByteArray? = try {
     metadata.readBytes()
-} catch (ignored: IOException) {
+} catch (_: IOException) {
     null
 }
 

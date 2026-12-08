@@ -58,7 +58,7 @@ internal class ExecOperationsToolRunner(private val exec: ExecOperations) : Tool
         try {
             val result = execution.get(invocation.timeout.toMillis(), TimeUnit.MILLISECONDS)
             ExitOutcome(ToolStatus.EXITED, result.exitValue)
-        } catch (expected: TimeoutException) {
+        } catch (_: TimeoutException) {
             execution.cancel(true)
             worker.join(ABORT_GRACE_MILLIS)
             ExitOutcome(ToolStatus.TIMED_OUT, exitCode = null)

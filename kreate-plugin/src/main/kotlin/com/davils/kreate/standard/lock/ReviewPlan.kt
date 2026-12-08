@@ -24,7 +24,7 @@ import com.davils.kreate.standard.model.StandardSnapshot
 import java.time.LocalDate
 
 internal class ReviewPlan(
-    private val declarations: List<StandardDeclaration>,
+    declarations: List<StandardDeclaration>,
     private val lock: StandardsLock,
     private val snapshots: Map<StandardId, StandardSnapshot>
 ) {

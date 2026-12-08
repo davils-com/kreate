@@ -55,7 +55,7 @@ class InitializeNativeProjectTest : FunSpec({
             cmake shouldContain "project(demo C)"
             cmake shouldContain "set(CMAKE_C_STANDARD 11)"
             cmake shouldContain "file(GLOB DEMO_SOURCES \"src/*.c\")"
-            cmake shouldContain "add_library(demo STATIC \${DEMO_SOURCES})"
+            cmake shouldContain $$"add_library(demo STATIC ${DEMO_SOURCES})"
             project.resolve("src/demo.c").shouldExist()
             project.resolve("src/demo.cpp").shouldNotExist()
         }

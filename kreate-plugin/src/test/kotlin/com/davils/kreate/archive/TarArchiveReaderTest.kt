@@ -143,6 +143,72 @@ class TarArchiveReaderTest : FunSpec({
         }
     }
 
+    context("extension headers") {
+        test("applies a GNU long name and a GNU long link name to the entry after them") {
+            val name = "n".repeat(130)
+            val linkTarget = "t".repeat(130)
+            val archive = tarArchive(
+                gnuLongName('L', name),
+                gnuLongName('K', linkTarget),
+                tarBlock(name.take(100), type = '2', linkName = linkTarget.take(100))
+            )
+
+            val entry = read(archive).single()
+
+            entry.name shouldBe name
+            entry.linkTarget shouldBe linkTarget
+        }
+
+        test("applies the PAX path and link path to the entry after them and to no other") {
+            val archive = tarArchive(
+                paxHeader("path" to "pax/name", "linkpath" to "pax/target", "uid" to "0"),
+                tarBlock("short", type = '2', linkName = "other"),
+                tarBlock("plain")
+            )
+
+            val entries = read(archive)
+
+            entries.map { it.name } shouldBe listOf("pax/name", "plain")
+            entries.first().linkTarget shouldBe "pax/target"
+        }
+
+        test("accepts a PAX size that agrees with the header") {
+            val archive = tarArchive(paxHeader("size" to "1"), tarFile("a", ByteArray(1)))
+
+            read(archive).single().bytes.size shouldBe 1
+        }
+
+        test("refuses a PAX size that disagrees with the header") {
+            val archive = tarArchive(paxHeader("size" to "4096"), tarFile("a", ByteArray(1)))
+
+            shouldThrow<ArchiveException.Malformed> { read(archive) }
+        }
+
+        listOf("5 a=b\n", "99 path=x\n", "x path=y\n", "8 pathx\n", "9 path=xy").forEach { record ->
+            test("refuses the malformed PAX record ${record.trim()}") {
+                val archive = tarArchive(paxHeaderOf(record.toByteArray()), tarBlock("a"))
+
+                shouldThrow<ArchiveException.Malformed> { read(archive) }
+            }
+        }
+
+        test("refuses an extension header that no entry follows") {
+            shouldThrow<ArchiveException.Malformed> { read(tarArchive(gnuLongName('L', "orphan"))) }
+        }
+
+        test("refuses an extension header larger than its limit") {
+            val archive = tarArchive(gnuLongName('L', "n".repeat(2 * BLOCK)), tarBlock("a"))
+
+            shouldThrow<ArchiveException.LimitExceeded> { read(archive, ArchiveLimits(maxHeaderBytes = BLOCK)) }
+        }
+
+        test("refuses an entry larger than the in-memory limit") {
+            val archive = tarArchive(tarFile("a", ByteArray(BLOCK + 1)))
+
+            shouldThrow<ArchiveException.LimitExceeded> { read(archive, ArchiveLimits(maxBufferedBytes = BLOCK)) }
+        }
+    }
+
     context("traversal") {
         mapOf(
             "../../evil" to ArchivePathIssue.TRAVERSAL,
@@ -262,7 +328,7 @@ class TarArchiveReaderTest : FunSpec({
             shouldThrow<ArchiveException.Malformed> { read(block + terminator()) }
         }
 
-        listOf('x', 'g', 'L', 'K', 'S').forEach { type ->
+        listOf('g', 'S').forEach { type ->
             test("fails closed on the extension type $type, which could change the entry name") {
                 val failure = shouldThrow<ArchiveException.Malformed> {
                     read(tarBlock("a", type = type) + terminator())
@@ -286,6 +352,27 @@ class TarArchiveReaderTest : FunSpec({
             val archive = gzip(tarOf("a" to ByteArray(4096) { index -> index.toByte() }))
 
             shouldThrow<ArchiveException.Malformed> { readGzip(archive.copyOf(archive.size / 2)) }
+        }
+    }
+
+    context("finding one entry") {
+        test("reads the first matching entry and stops before the rest of the archive") {
+            val matching = tarFile("dist/konan/konan.properties", "found".toByteArray())
+            val archive = gzip(tarFile("dist/bin/tool", ByteArray(BLOCK)) + matching + tarBlock("cut", size = 4096))
+
+            val entry = TarArchiveReader(ArchiveBudget()).findGzipEntry(ByteArrayInputStream(archive)) { header ->
+                header.name.endsWith("konan.properties")
+            }
+
+            entry?.bytes?.toString(Charsets.UTF_8) shouldBe "found"
+        }
+
+        test("finds nothing in an archive without a matching entry") {
+            val archive = gzip(tarArchive(tarFile("dist/bin/tool", ByteArray(1))))
+
+            val reader = TarArchiveReader(ArchiveBudget())
+
+            reader.findGzipEntry(ByteArrayInputStream(archive)) { false }.shouldBeNull()
         }
     }
 

@@ -39,7 +39,7 @@ private const val VERSIONS: String = "versions"
 
 private const val LIBRARIES: String = "libraries"
 
-internal class VersionCatalog(private val text: String) {
+internal class VersionCatalog(text: String) {
     private val lines: List<String> = text.lines()
 
     private val sections: List<String?> = sectionsOf(lines)
@@ -170,10 +170,19 @@ internal class VersionCatalog(private val text: String) {
 
         private fun appendedSection(lines: List<String>, section: String, entry: String): List<String> {
             val content = lines.dropLastWhile { line -> line.isBlank() }
-            val blank = listOf("")
-            val separator = blank.takeIf { content.isNotEmpty() }.orEmpty()
-            if (section == VERSIONS) return listOf("[$section]", entry, "") + content + listOf("")
-            return content + separator + listOf("[$section]", entry, "")
+            val heading = listOf("[$section]", entry, "")
+            if (section == VERSIONS) {
+                return buildList {
+                    addAll(heading)
+                    addAll(content)
+                    add("")
+                }
+            }
+            return buildList {
+                addAll(content)
+                if (content.isNotEmpty()) add("")
+                addAll(heading)
+            }
         }
     }
 }

@@ -39,16 +39,16 @@ class TrivyDirectoryScanFunctionalTest : FunSpec({
         val arguments = toolDirectory.resolve(ARGUMENT_LOG)
         val trivy = toolDirectory.resolve("trivy")
         trivy.writeText(
-            """
+            $$"""
             #!/bin/sh
-            echo "${'$'}@" >> "${arguments.absolutePath}"
-            report='$CLEAN_REPORT'
-            case "${'$'}*" in
-                *"--scanners misconfig"*) report='$report' ;;
+            echo "$@" >> "$${arguments.absolutePath}"
+            report='$$CLEAN_REPORT'
+            case "$*" in
+                *"--scanners misconfig"*) report='$$report' ;;
             esac
-            while [ ${'$'}# -gt 0 ]; do
-                if [ "${'$'}1" = "--output" ]; then
-                    printf '%s' "${'$'}report" > "${'$'}2"
+            while [ $# -gt 0 ]; do
+                if [ "$1" = "--output" ]; then
+                    printf '%s' "$report" > "$2"
                 fi
                 shift
             done

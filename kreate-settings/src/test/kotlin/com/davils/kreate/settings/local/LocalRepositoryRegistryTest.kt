@@ -36,7 +36,7 @@ class LocalRepositoryRegistryTest : FunSpec({
         every { (repository as ExtensionAware).extensions } returns extensions
         var url = URI(location)
         every { repository.url } answers { url }
-        every { repository.setUrl(any<URI>()) } answers { url = firstArg() }
+        every { repository.url = any<URI>() } answers { url = firstArg() }
         return repository
     }
 
@@ -69,7 +69,7 @@ class LocalRepositoryRegistryTest : FunSpec({
         val declared = repository()
         LocalRepositoryRegistry.register(declared)
 
-        declared.setUrl(URI("https://example.com/repository/"))
+        declared.url = URI("https://example.com/repository/")
 
         LocalRepositoryRegistry.isDeclared(declared) shouldBe false
     }
@@ -86,7 +86,7 @@ class LocalRepositoryRegistryTest : FunSpec({
         val declared = repository()
         registerInSecondCopy(declared)
 
-        declared.setUrl(URI("https://example.com/repository/"))
+        declared.url = URI("https://example.com/repository/")
 
         LocalRepositoryRegistry.isDeclared(declared) shouldBe false
     }
@@ -117,7 +117,7 @@ class LocalRepositoryRegistryTest : FunSpec({
         LocalRepositoryRegistry.register(declared)
 
         LocalRepositoryRegistry.isRelocated(declared) shouldBe false
-        declared.setUrl(URI("https://example.com/repository/"))
+        declared.url = URI("https://example.com/repository/")
         LocalRepositoryRegistry.isRelocated(declared) shouldBe true
     }
 
@@ -125,7 +125,7 @@ class LocalRepositoryRegistryTest : FunSpec({
         val declared = repository()
         registerInSecondCopy(declared)
 
-        declared.setUrl(URI("https://example.com/repository/"))
+        declared.url = URI("https://example.com/repository/")
 
         LocalRepositoryRegistry.isRelocated(declared) shouldBe true
     }

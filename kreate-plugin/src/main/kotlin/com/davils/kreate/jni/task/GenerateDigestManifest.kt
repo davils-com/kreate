@@ -41,16 +41,16 @@ internal abstract class GenerateDigestManifest : KreateTask(
 ) {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val libraryDirectories: ConfigurableFileCollection
+    abstract val libraryDirectories: ConfigurableFileCollection
 
     @get:Input
-    public abstract val platformId: Property<String>
+    abstract val platformId: Property<String>
 
     @get:OutputFile
-    public abstract val manifest: RegularFileProperty
+    abstract val manifest: RegularFileProperty
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val entries = libraryDirectories.files.flatMap { directory -> filesIn(directory) }
         val libraries = entries.filter { file -> file.isFile && file.name != STAGE_MANIFEST_FILE_NAME }
         val firstOfEachName = libraries.distinctBy { file -> file.name }

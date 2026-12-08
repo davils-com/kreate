@@ -32,8 +32,8 @@ internal object AbiExtractor {
         ClassReader.SKIP_CODE or ClassReader.SKIP_DEBUG or ClassReader.SKIP_FRAMES
     private const val KOTLIN_METADATA_DESCRIPTOR = "Lkotlin/Metadata;"
     private const val PUBLISHED_API_DESCRIPTOR = "Lkotlin/PublishedApi;"
-    private const val PROPERTY_ANNOTATIONS_SUFFIX = "\$annotations"
-    private const val SYNTHETIC_ACCESSOR_PREFIX = "access\$"
+    private const val PROPERTY_ANNOTATIONS_SUFFIX = $$"$annotations"
+    private const val SYNTHETIC_ACCESSOR_PREFIX = "access$"
     private const val CONSTRUCTOR_NAME = "<init>"
     private const val DUMMY_CONSTRUCTOR_DESCRIPTOR = "(Lkotlin/jvm/internal/DefaultConstructorMarker;)V"
     private const val NESTED_CLASS_SEPARATOR = '$'

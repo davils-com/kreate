@@ -33,7 +33,14 @@ internal class ModulePolicy(private val settings: PolicySettings) {
         val denied = deniedOf(modules)
         val listed = notAllowedOf(direct)
         val versions = versionsOf(direct)
-        return denied + listed + versions + testLibrariesOf(declared) + overridesOf(forced) + localBuildsOf(modules)
+        return buildList {
+            addAll(denied)
+            addAll(listed)
+            addAll(versions)
+            addAll(testLibrariesOf(declared))
+            addAll(overridesOf(forced))
+            addAll(localBuildsOf(modules))
+        }
     }
 
     fun deniedOf(modules: List<ModuleCoordinate>): List<Finding> = modules.mapNotNull { module ->

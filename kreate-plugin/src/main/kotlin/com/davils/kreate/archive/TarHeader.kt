@@ -70,25 +70,41 @@ private val TYPE_KINDS: Map<Char, ArchiveEntryKind> = mapOf(
     '6' to ArchiveEntryKind.SPECIAL
 )
 
+private val TYPE_EXTENSIONS: Map<Char, TarExtension> = mapOf(
+    'L' to TarExtension.LONG_NAME,
+    'K' to TarExtension.LONG_LINK_NAME,
+    'x' to TarExtension.PAX
+)
+
 internal class TarHeader private constructor(
     val name: String,
     val kind: ArchiveEntryKind,
     val mode: Int,
     val size: Long,
-    val linkTarget: String?
+    val linkTarget: String?,
+    val extension: TarExtension?
 ) {
+    fun withPaths(name: String, linkTarget: String?): TarHeader =
+        TarHeader(name, kind, mode, size, linkTarget, extension)
+
     companion object {
         fun parse(block: ByteArray): TarHeader {
             checkChecksum(block)
 
             val type = Char(unsigned(block[TYPE_OFFSET]))
-            val kind = TYPE_KINDS[type] ?: malformed("The tar entry type '$type' is not supported.")
+            val extension = TYPE_EXTENSIONS[type]
+            val kind = kindOf(type, extension)
             val size = parseOctal(block, SIZE_OFFSET, SIZE_LENGTH)
             if (kind != ArchiveEntryKind.FILE && size != 0L) malformed("A tar link or directory declares content.")
 
             val linkTarget = text(block, LINK_NAME_OFFSET, LINK_NAME_LENGTH).takeIf { it.isNotEmpty() }
             val mode = parseOctal(block, MODE_OFFSET, MODE_LENGTH).toInt()
-            return TarHeader(nameOf(block), kind, mode, size, linkTarget)
+            return TarHeader(nameOf(block), kind, mode, size, linkTarget, extension)
+        }
+
+        private fun kindOf(type: Char, extension: TarExtension?): ArchiveEntryKind {
+            if (extension != null) return ArchiveEntryKind.FILE
+            return TYPE_KINDS[type] ?: malformed("The tar entry type '$type' is not supported.")
         }
 
         private fun nameOf(block: ByteArray): String {

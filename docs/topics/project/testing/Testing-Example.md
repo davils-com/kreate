@@ -44,7 +44,7 @@ tests {
     suites {
         named("unitTest") {
             dependencies {
-                implementation("org.jetbrains.kotlin:kotlin-test-junit5:2.4.21")
+                implementation("org.jetbrains.kotlin:kotlin-test-junit5:2.5.0")
             }
         }
     }
@@ -197,7 +197,7 @@ kreate {
                 named("unitTest") {
                     dependencies {
                         // Moved off `testImplementation`, where they no longer apply.
-                        implementation("org.jetbrains.kotlin:kotlin-test-junit5:2.4.21")
+                        implementation("org.jetbrains.kotlin:kotlin-test-junit5:2.5.0")
                     }
                 }
             }

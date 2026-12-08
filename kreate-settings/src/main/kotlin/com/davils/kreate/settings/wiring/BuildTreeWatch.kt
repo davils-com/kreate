@@ -59,7 +59,7 @@ internal class BuildTreeWatch(
         registry.visitBuilds { build -> watch(build, rules) }
         treeListeners.addListener(BuildAddedListener { build -> watch(build, rules) })
         root.projectsLoaded(
-            Action<Gradle> {
+            Action {
                 rules.checkRoot(root.settings)
                 requireComplete()
             }
@@ -81,28 +81,28 @@ internal class BuildTreeWatch(
         seen.add(build)
         val model = build.mutableModel
         if (build.isProjectsLoaded) return rules.checkConfigured(model.settings)
-        model.beforeSettings(Action<Settings> { rules.protect(this) })
-        model.settingsEvaluated(Action<Settings> { rules.check(this) })
+        model.beforeSettings(Action { rules.protect(this) })
+        model.settingsEvaluated(Action { rules.check(this) })
     }
 
     private fun settingsOf(build: GradleInternal): Settings? = try {
         build.settings
-    } catch (ignored: IllegalStateException) {
+    } catch (_: IllegalStateException) {
         null
     }
 
     companion object {
         fun forBuild(gradle: Gradle): BuildTreeWatch? = try {
             watchOf(gradle)
-        } catch (ignored: UnknownServiceException) {
+        } catch (_: UnknownServiceException) {
             null
-        } catch (ignored: ServiceLookupException) {
+        } catch (_: ServiceLookupException) {
             null
-        } catch (ignored: ReflectiveOperationException) {
+        } catch (_: ReflectiveOperationException) {
             null
-        } catch (ignored: InaccessibleObjectException) {
+        } catch (_: InaccessibleObjectException) {
             null
-        } catch (ignored: LinkageError) {
+        } catch (_: LinkageError) {
             null
         }
 

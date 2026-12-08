@@ -45,22 +45,22 @@ internal abstract class GenerateNativeLoader : KreateTask(
     KreateTaskGroup.JNI
 ) {
     @get:Input
-    public abstract val packageName: Property<String>
+    abstract val packageName: Property<String>
 
     @get:Input
-    public abstract val resourcePath: Property<String>
+    abstract val resourcePath: Property<String>
 
     @get:Input
-    public abstract val artifactCoordinate: Property<String>
+    abstract val artifactCoordinate: Property<String>
 
     @get:Input
-    public abstract val publishedPlatforms: ListProperty<String>
+    abstract val publishedPlatforms: ListProperty<String>
 
     @get:OutputDirectory
-    public abstract val outputDirectory: DirectoryProperty
+    abstract val outputDirectory: DirectoryProperty
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val validatedPackage = validatedPackageName()
         val target = outputDirectory.get().asFile
             .resolve(validatedPackage.replace('.', '/'))

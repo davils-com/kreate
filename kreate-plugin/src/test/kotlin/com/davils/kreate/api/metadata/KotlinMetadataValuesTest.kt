@@ -43,7 +43,7 @@ class KotlinMetadataValuesTest : FunSpec({
         test("is equal to itself") {
             val same = values()
 
-            same.equals(same) shouldBe true
+            (same == same) shouldBe true
         }
 
         test("is not equal to something that is not metadata") {

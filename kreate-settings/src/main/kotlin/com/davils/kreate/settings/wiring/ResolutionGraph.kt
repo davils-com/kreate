@@ -26,7 +26,7 @@ internal fun selectedComponentsOf(dependencies: ResolvableDependencies): List<Co
         val results = configuration.resolutionAccess.results
         val graph = results.value.visitedGraph
         graph.graphStructureSource.get().components()
-    } catch (ignored: LinkageError) {
+    } catch (_: LinkageError) {
         throw unreachableGraphFailure(dependencies.path)
     }
     return (0 until components.count()).map { index -> components.id(index) }

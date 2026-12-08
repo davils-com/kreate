@@ -18,7 +18,9 @@ package com.davils.kreate.settings
 
 import com.davils.kreate.settings.local.DEFAULT_CI_VARIABLES
 import com.davils.kreate.settings.wiring.LocalModeState
+import com.davils.kreate.settings.wiring.NativeToolchainRepository
 import org.gradle.api.artifacts.dsl.RepositoryHandler
+import org.gradle.api.artifacts.repositories.IvyArtifactRepository
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.ListProperty
@@ -137,5 +139,44 @@ public abstract class KreateSettingsExtension @Inject constructor(
                 "com.davils.kreate.settings plugin registers."
         }
         return attached.declare(repositories)
+    }
+
+    /**
+     * Declares the repository the Kotlin/Native toolchain resolves from on [repositories], and returns it.
+     *
+     * A project with a Kotlin/Native target needs it: Kreate resolves LLVM, the sysroots, libffi and lldb
+     * through it, so Gradle's dependency verification checks every archive before the compiler uses it.
+     * Declare it where the build declares its other repositories, normally in
+     * `dependencyResolutionManagement`:
+     *
+     * ```kotlin
+     * dependencyResolutionManagement {
+     *     repositories {
+     *         mavenCentral()
+     *         kreateSettings.nativeToolchainRepository(this)
+     *     }
+     * }
+     * ```
+     *
+     * The repository is an Ivy repository on `https://download.jetbrains.com/kotlin/native`, inside
+     * `exclusiveContent`: it serves the group `kotlin-native-toolchain` and nothing else, and no other
+     * repository serves that group. It reads no state of the settings plugin, so it can be declared
+     * anywhere in the settings script. Calling it again with the same handler returns the same repository.
+     *
+     * @param repositories The repositories to declare the toolchain repository on, normally those of
+     * `dependencyResolutionManagement`.
+     * @return The declared repository.
+     * @since 5.8.0
+     */
+    public fun nativeToolchainRepository(repositories: RepositoryHandler): IvyArtifactRepository {
+        val existing = repositories.findByName(NativeToolchainNames.REPOSITORY_NAME)
+        if (existing is IvyArtifactRepository) return existing
+
+        val repository = repositories.ivy(NativeToolchainRepository())
+        repositories.exclusiveContent {
+            forRepositories(repository)
+            filter { includeGroup(NativeToolchainNames.GROUP) }
+        }
+        return repository
     }
 }

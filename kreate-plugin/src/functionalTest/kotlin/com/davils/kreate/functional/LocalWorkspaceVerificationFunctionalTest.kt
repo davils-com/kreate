@@ -56,7 +56,7 @@ class LocalWorkspaceVerificationFunctionalTest : FunSpec({
         val javaHome = System.getProperty("java.home")
         val gradle = "$gradleHome/bin/gradle --no-daemon --gradle-user-home ${testKitUserHome()}"
         val script = File(directory, "gradlew")
-        write(script, "#!/bin/sh\nJAVA_HOME=\"$javaHome\" exec $gradle \"${'$'}@\"")
+        write(script, $$"#!/bin/sh\nJAVA_HOME=\"$$javaHome\" exec $$gradle \"$@\"")
         script.setExecutable(true)
     }
 
@@ -135,7 +135,7 @@ class LocalWorkspaceVerificationFunctionalTest : FunSpec({
             systemProp.maven.repo.local=${File(root, "maven-local").invariantSeparatorsPath}
         """.trimIndent()
 
-    val toolchainTrust = """<trust group="^(?!com[.]davils).*${'$'}" regex="true" reason="The toolchain."/>"""
+    val toolchainTrust = """<trust group="^(?!com[.]davils).*$" regex="true" reason="The toolchain."/>"""
 
     val localTrust = KreateBuildFixture.LOCAL_TRUST_RULE
 

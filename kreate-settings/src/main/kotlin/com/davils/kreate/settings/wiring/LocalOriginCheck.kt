@@ -29,7 +29,6 @@ import com.davils.kreate.settings.local.readLocalWorkspace
 import com.davils.kreate.settings.local.stateDirectoryOf
 import org.gradle.api.Action
 import org.gradle.api.GradleException
-import org.gradle.api.artifacts.ArtifactView
 import org.gradle.api.artifacts.DependencyResolutionListener
 import org.gradle.api.artifacts.ResolvableDependencies
 import org.gradle.api.artifacts.component.ComponentIdentifier
@@ -62,7 +61,7 @@ internal fun Settings.checkSettingsClasspath(ciVariable: () -> String?) {
     val check = localOriginCheckOf(ciVariable)
     if (classpath.dependencies.isNotEmpty()) return check.afterResolve(classpath.incoming)
 
-    gradle.settingsEvaluated(Action<Settings> { check.afterResolve(classpath.incoming) })
+    gradle.settingsEvaluated(Action { check.afterResolve(classpath.incoming) })
 }
 
 private fun Settings.localOriginCheckOf(ciVariable: () -> String?): LocalOriginCheck {
@@ -95,7 +94,12 @@ internal class LocalOriginCheck(
 
         val selected = selectedLocalOf(dependencies, failed)
         val files = artifactsOf(dependencies)
-        val local = (resolved + selected + files.keys).distinct()
+        val candidates = buildList {
+            addAll(resolved)
+            addAll(selected)
+            addAll(files.keys)
+        }
+        val local = candidates.distinct()
         if (local.isEmpty()) return
 
         val coordinates = local.map { identifier -> escapedForMessage(identifier.displayName) }
@@ -118,13 +122,13 @@ internal class LocalOriginCheck(
         if (!failed) return emptyList()
 
         val components = selectedComponents(dependencies)
-        val modules = components.mapNotNull { identifier -> identifier as? ModuleComponentIdentifier }
+        val modules = components.filterIsInstance<ModuleComponentIdentifier>()
         return modules.filter(::isGuardedLocal)
     }
 
     private fun artifactsOf(dependencies: ResolvableDependencies): Map<ModuleComponentIdentifier, List<File>> {
         val view = dependencies.artifactView(
-            Action<ArtifactView.ViewConfiguration> {
+            Action {
                 componentFilter(::isGuardedLocal)
                 lenient(true)
             }

@@ -37,17 +37,17 @@ internal abstract class InitializeRustProject @Inject constructor(
     private val exec: ExecOperations
 ) : KreateTask("Generates a new rust project.", KreateTaskGroup.C_INTEROP) {
     @get:Internal
-    public abstract val workDir: DirectoryProperty
+    abstract val workDir: DirectoryProperty
 
     @get:Input
-    public abstract val projectName: Property<String>
+    abstract val projectName: Property<String>
 
     @get:OutputDirectory
-    public val outputDir: File
+    val outputDir: File
         get() = workDir.get().asFile.resolve(projectName.get())
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val workDirFile = workDir.get().asFile
         val name = projectName.get()
         val rustProjectDir = workDirFile.resolve(name)

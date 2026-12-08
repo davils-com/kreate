@@ -149,7 +149,12 @@ private fun Project.scannedFiles(standards: AssuranceStandardsExtension, vendore
     val lockPattern = lockPathOf(this, lock)
     val includes = inventory.includes.get()
     val suites = vendored.map { directory -> directory.trimEnd('/') + "/**" }
-    val excludes = GENERATED_PATHS + inventory.excludes.get() + lockPattern + suites
+    val excludes = buildSet {
+        addAll(GENERATED_PATHS)
+        addAll(inventory.excludes.get())
+        add(lockPattern)
+        addAll(suites)
+    }
     return fileTree(layout.projectDirectory) {
         include(includes)
         exclude(excludes)

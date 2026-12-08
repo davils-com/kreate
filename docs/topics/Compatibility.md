@@ -42,7 +42,7 @@ range is claimed, a build actually runs against both ends of it.
         <td>Kotlin</td>
         <td>%kotlin_api%</td>
         <td>%kotlin_api%</td>
-        <td>The version %product% compiles against; your build may use a newer one.</td>
+        <td>The Kotlin Gradle plugin %product% brings onto the build classpath; your build may use a newer one.</td>
     </tr>
     <tr>
         <td>Operating system</td>
@@ -54,8 +54,10 @@ range is claimed, a build actually runs against both ends of it.
 
 ## Why the plugin targets old versions on purpose
 
-%product% is compiled against Kotlin %kotlin_api%, the version embedded in the *minimum* supported
-Gradle, not the newest available, and for Java %min_java%, the JDK that Gradle has to run on.
+%product% is compiled with Kotlin %kotlin_api% at the language and API version of Kotlin %gradle_kotlin%, the
+version embedded in the *minimum* supported Gradle, not the newest available, and for Java %min_java%, the
+JDK that Gradle has to run on. A plugin runs on the standard library Gradle embeds, whatever its
+dependencies declare.
 
 This is deliberate. A Gradle plugin compiled against a newer API does not fail at build time in
 the plugin's own repository; it fails at *runtime*, on a consumer's machine, with a
@@ -63,7 +65,7 @@ the plugin's own repository; it fails at *runtime*, on a consumer's machine, wit
 supported range is what turns that into a compile error here instead.
 
 The same rule holds for the libraries %product% carries onto your build classpath. Kore, the Davils
-foundation library %product% builds on, needs the Kotlin %kotlin_api% standard library, the one
+foundation library %product% builds on, needs the Kotlin %gradle_kotlin% standard library, the one
 the minimum Gradle embeds; a Kore release that needs a newer one waits until the minimum moves.
 
 <note>

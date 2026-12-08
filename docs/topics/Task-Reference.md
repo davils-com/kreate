@@ -559,6 +559,47 @@ Registered when `project.dependencyLocking.enabled` is `true`. See
     </tr>
 </table>
 
+## Native toolchain
+
+Registered in every project with a Kotlin/Native target, however the target was declared. See
+[Multiplatform targets](Multiplatform-Targets.md#the-verified-toolchain).
+
+<table>
+    <tr>
+        <td>Task</td>
+        <td>Purpose</td>
+        <td>Outputs</td>
+    </tr>
+    <tr>
+        <td><code>kreateNativeToolchainInstall</code></td>
+        <td>
+            Extracts the toolchain archives that Gradle resolved and verified into the Kotlin/Native
+            data directory, before the Kotlin plugin prepares its distribution. Fails without
+            <code>com.davils.kreate.settings</code> and the repository of
+            <code>kreateSettings.nativeToolchainRepository(this)</code>, and on a host other than macOS
+            on ARM64, Linux on x86_64 and Windows on x86_64. Never up to date: it hashes every archive
+            on each run and extracts only what changed.
+        </td>
+        <td><code>dependencies</code> in the Kotlin/Native data directory</td>
+    </tr>
+    <tr>
+        <td><code>kreateNativeToolchainGuard</code></td>
+        <td>
+            Runs before every native compile, link and cinterop task and fails when the compiler
+            downloaded part of its toolchain itself. Never up to date.
+        </td>
+        <td>None</td>
+    </tr>
+    <tr>
+        <td><code>kreateNativeToolchainAudit</code></td>
+        <td>
+            Checks the same after every native compile, link and cinterop task, so a download
+            during them fails the build that made it. Never up to date.
+        </td>
+        <td>None</td>
+    </tr>
+</table>
+
 ## Local development
 
 Registered on the **root project** when `local.enabled` is `true`, which it is by default. The
@@ -766,6 +807,7 @@ Tasks are grouped so that `./gradlew tasks` stays readable.
 | `kreate trivy` | The security scans |
 | `kreate build-constants` | Constant generation |
 | `kreate local` | The local development workflow |
+| `kreate native toolchain` | The verified Kotlin/Native toolchain |
 | `verification` | The test suites, beside Gradle's own `test` and `check` |
 
 ## Caching and up-to-date behaviour

@@ -26,10 +26,10 @@ import org.gradle.work.DisableCachingByDefault
 internal abstract class AssuranceSummaryTask :
     AssuranceEvaluationTask("Summarises the gate of this project for the aggregation.") {
     @get:OutputFile
-    public abstract val summaryFile: RegularFileProperty
+    abstract val summaryFile: RegularFileProperty
 
     @TaskAction
-    public fun summarise() {
+    fun summarise() {
         val evaluation = try {
             evaluate()
         } catch (cause: AssuranceInputException) {

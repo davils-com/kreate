@@ -41,20 +41,20 @@ internal abstract class InitializeNativeProject : KreateTask(
     KreateTaskGroup.C_INTEROP
 ) {
     @get:Internal
-    public abstract val workDir: DirectoryProperty
+    abstract val workDir: DirectoryProperty
 
     @get:Input
-    public abstract val projectName: Property<String>
+    abstract val projectName: Property<String>
 
     @get:Input
-    public abstract val language: Property<NativeLanguage>
+    abstract val language: Property<NativeLanguage>
 
     @get:OutputDirectory
-    public val outputDir: File
+    val outputDir: File
         get() = workDir.get().asFile.resolve(projectName.get())
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val name = requireNativeName(projectName.get())
         val nativeLanguage = language.get()
         val projectRoot = workDir.get().asFile.resolve(name)
@@ -106,16 +106,16 @@ internal abstract class InitializeNativeProject : KreateTask(
                 "Rust C-interop projects are scaffolded by InitializeRustProject, not by this task."
             )
         }
-        return """
+        return $$"""
             cmake_minimum_required(VERSION 3.20)
-            project($name $langId)
-            $standardBlock
+            project($$name $$langId)
+            $$standardBlock
             set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 
-            file(GLOB ${name.uppercase()}_SOURCES $glob)
+            file(GLOB $${name.uppercase()}_SOURCES $$glob)
 
-            add_library($name STATIC ${'$'}{${name.uppercase()}_SOURCES})
-            target_include_directories($name PUBLIC include)
+            add_library($$name STATIC ${$${name.uppercase()}_SOURCES})
+            target_include_directories($$name PUBLIC include)
         """.trimIndent()
     }
 

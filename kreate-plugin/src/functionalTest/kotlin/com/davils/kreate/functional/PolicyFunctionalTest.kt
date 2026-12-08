@@ -81,7 +81,7 @@ class PolicyFunctionalTest : FunSpec({
             fixture.write("local-repository/org/acme/policy/1.0/policy-1.0.json", STRICT)
             fixture.write("local-repository/org/acme/policy/1.0/policy-1.0.pom", POM)
             val script = fixture.file("build.gradle.kts").readText()
-            fixture.write("build.gradle.kts", script + "\nrepositories { maven { url = uri(\"local-repository\") } }\n")
+            fixture.write("build.gradle.kts", "$script\nrepositories { maven { url = uri(\"local-repository\") } }\n")
 
             val result = fixture.build("kreateAssurance", "-Pkreate.assurance.policy=org.acme:policy:1.0")
 

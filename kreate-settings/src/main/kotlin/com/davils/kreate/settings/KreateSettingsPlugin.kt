@@ -27,6 +27,7 @@ import com.davils.kreate.settings.wiring.LocalModeState
 import com.davils.kreate.settings.wiring.LocalResolutionAction
 import com.davils.kreate.settings.wiring.LocalRouteAction
 import com.davils.kreate.settings.wiring.LocalStateWrite
+import com.davils.kreate.settings.wiring.NativeToolchainDeclarationAction
 import com.davils.kreate.settings.wiring.announceLocalMode
 import com.davils.kreate.settings.wiring.checkLocalOrigins
 import com.davils.kreate.settings.wiring.checkSettingsClasspath
@@ -102,6 +103,13 @@ private const val EXTENSION_NAME: String = "kreateSettings"
  * that build resolves as above. Each build then has to declare its plugin repositories, and the root
  * build has to apply this plugin itself.
  *
+ * ### The Kotlin/Native data directory
+ *
+ * Before the plugins of a project apply, this plugin sets the extra property `konan.data.dir` of the
+ * project to `kreate/konan` in the Gradle user home, unless the build sets `konan.data.dir` as a Gradle
+ * property. The Kotlin Gradle plugin reads it once, while it is applied, and `com.davils.kreate`
+ * installs the verified Kotlin/Native toolchain there, apart from `~/.konan`.
+ *
  * @since 3.2.0
  */
 public class KreateSettingsPlugin : Plugin<Settings> {
@@ -132,6 +140,7 @@ public class KreateSettingsPlugin : Plugin<Settings> {
             settings.shareWorkspaceMembers()
             settings.shareLocalRepositoryRoute(state)
             settings.installLocalResolution(extension, state)
+            settings.shareToolchainDeclaration()
         }
     }
 }
@@ -149,6 +158,12 @@ private fun Settings.shareLocalRepositoryRoute(state: LocalModeState) {
     val route = state.routeIn(this)
     val isActive = state.mode is LocalMode.Active
     gradle.lifecycle.beforeProject(LocalRouteAction(route.name, isActive))
+}
+
+private fun Settings.shareToolchainDeclaration() {
+    val repositories = dependencyResolutionManagement.repositories
+    val declared = repositories.findByName(NativeToolchainNames.REPOSITORY_NAME) != null
+    gradle.lifecycle.beforeProject(NativeToolchainDeclarationAction(declared))
 }
 
 private fun Settings.installLocalResolution(extension: KreateSettingsExtension, state: LocalModeState) {

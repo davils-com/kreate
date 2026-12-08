@@ -21,7 +21,6 @@ import com.davils.kreate.net.HttpTransports
 import com.davils.kreate.net.LoopbackServer
 import com.davils.kreate.net.NetworkSettings
 import com.davils.kreate.net.RetryPolicy
-import com.davils.kreate.net.Sleeper
 import com.davils.kreate.standard.fetch.RevalidatingCache
 import com.davils.kreate.standard.model.LookupFailure
 import com.davils.kreate.standard.model.StandardDeclaration
@@ -35,7 +34,7 @@ internal class ProviderFixture(directory: File, token: String? = null, project: 
     val server: LoopbackServer = LoopbackServer.http()
 
     private val transport: HttpTransport =
-        HttpTransports.create(NetworkSettings("test"), Clock.systemUTC(), Sleeper { }, RetryPolicy(maxAttempts = 1))
+        HttpTransports.create(NetworkSettings("test"), Clock.systemUTC(), { }, RetryPolicy(maxAttempts = 1))
 
     val context: ProviderContext = contextOf(directory, token, project)
 

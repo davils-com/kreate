@@ -127,7 +127,7 @@ internal fun Project.initializeJni(extension: KreateExtension) {
 }
 
 private fun Project.applyDependencyLibraryPath() {
-    applyRuntimeLibraryPath(provider<String> { null }, buildTaskName = null)
+    applyRuntimeLibraryPath(provider { null }, buildTaskName = null)
 }
 
 private fun Project.applyRuntimeLibraryPath(libraryPath: Provider<String>, buildTaskName: String?) {

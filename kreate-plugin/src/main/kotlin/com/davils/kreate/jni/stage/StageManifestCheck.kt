@@ -28,7 +28,12 @@ internal object StageManifestCheck {
         val revisionProblems = listOfNotNull(revision.takeIf { expectation.isRelease })
         val revisionWarnings = listOfNotNull(revision.takeIf { !expectation.isRelease })
         val warnings = revisionWarnings + unknownRevision(manifest, expectation)
-        return StageReview(problems = identity + files + revisionProblems, warnings = warnings)
+        val problems = buildList {
+            addAll(identity)
+            addAll(files)
+            addAll(revisionProblems)
+        }
+        return StageReview(problems = problems, warnings = warnings)
     }
 
     private fun identityProblems(manifest: StageManifest, expectation: StageExpectation): List<String> = listOfNotNull(
@@ -72,10 +77,19 @@ internal object StageManifestCheck {
         val nested = directories.map { entry ->
             "holds the directory ${SafeText.quoted(entry.name)}, which is never staged"
         }
-        return nested +
-            unlisted.map { name -> "holds ${SafeText.quoted(name)}, which its manifest does not list" } +
-            missing.map { name -> "lists ${SafeText.quoted(name)}, which is not there" } +
-            changed.map { file -> "holds ${SafeText.quoted(file.name)} with a SHA-256 its manifest does not give" }
+        val unlistedProblems = unlisted.map { name ->
+            "holds ${SafeText.quoted(name)}, which its manifest does not list"
+        }
+        val missingProblems = missing.map { name -> "lists ${SafeText.quoted(name)}, which is not there" }
+        val changedProblems = changed.map { file ->
+            "holds ${SafeText.quoted(file.name)} with a SHA-256 its manifest does not give"
+        }
+        return buildList {
+            addAll(nested)
+            addAll(unlistedProblems)
+            addAll(missingProblems)
+            addAll(changedProblems)
+        }
     }
 
     private fun isChanged(file: File, digests: Map<String, String>): Boolean {

@@ -296,9 +296,9 @@ class KtorHttpTransportTest : FunSpec({
 private fun ignoringDisconnect(work: () -> Unit) {
     try {
         work()
-    } catch (expected: IOException) {
+    } catch (_: IOException) {
         return
-    } catch (expected: InterruptedException) {
+    } catch (_: InterruptedException) {
         return
     }
 }

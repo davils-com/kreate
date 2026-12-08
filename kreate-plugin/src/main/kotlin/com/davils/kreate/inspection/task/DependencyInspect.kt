@@ -43,35 +43,35 @@ internal abstract class DependencyInspect :
     FindingCollectTask("Inspects the content of the resolved dependencies.", KreateTaskGroup.ASSURANCE) {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NAME_ONLY)
-    public abstract val reports: ConfigurableFileCollection
+    abstract val reports: ConfigurableFileCollection
 
     @get:Internal
-    public abstract val artifacts: ListProperty<InspectedArtifact>
+    abstract val artifacts: ListProperty<InspectedArtifact>
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NAME_ONLY)
-    public abstract val pomFiles: ConfigurableFileCollection
+    abstract val pomFiles: ConfigurableFileCollection
 
     @get:Internal
-    public abstract val poms: Property<ResolvedPoms>
+    abstract val poms: Property<ResolvedPoms>
 
     @get:Input
-    public abstract val failures: ListProperty<String>
+    abstract val failures: ListProperty<String>
 
     @get:Input
-    public abstract val coordinates: ListProperty<String>
+    abstract val coordinates: ListProperty<String>
 
     @get:Input
-    public abstract val failScore: Property<Int>
+    abstract val failScore: Property<Int>
 
     @get:Input
-    public abstract val failOnRisk: Property<Boolean>
+    abstract val failOnRisk: Property<Boolean>
 
     @get:Input
-    public abstract val trustedHosts: SetProperty<String>
+    abstract val trustedHosts: SetProperty<String>
 
     @TaskAction
-    public fun inspect() {
+    fun inspect() {
         val settings = InspectionSettings(failScore.get(), failOnRisk.get(), trustedHosts.get())
         val evaluator = InspectionEvaluator(settings)
         val modules = inspectedModules()

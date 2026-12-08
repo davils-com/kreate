@@ -18,7 +18,7 @@ package com.davils.kreate.changelog.document
 import com.davils.kore.core.text.LineBreak
 import com.davils.kore.core.text.withLineBreaks
 
-private val RELEASE: Regex = Regex("""^\[?([^\]\s]+)]?(?:\s+-\s+(\S+))?\s*$""")
+private val RELEASE: Regex = Regex("""^\[?([^\s\]]+)]?(?:\s+-\s+(\S+))?\s*$""")
 
 private val UNRELEASED: Regex = Regex("""^\[?unreleased]?$""", RegexOption.IGNORE_CASE)
 

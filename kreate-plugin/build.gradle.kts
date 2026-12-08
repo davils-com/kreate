@@ -34,13 +34,13 @@ dependencies {
     implementation("${Project.Identity.GROUP}:kreate-settings:$version")
 
     constraints {
-        implementation(libs.freemarker) {
+        implementation(libs.tooling.freemarker) {
             because("CVE-2026-84939: path traversal through a malformed locale identifier")
         }
-        implementation(libs.jackson.core) {
+        implementation(libs.tooling.jackson.core) {
             because("CVE-2026-89407 and CVE-2026-89425")
         }
-        implementation(libs.jackson.databind) {
+        implementation(libs.tooling.jackson.databind) {
             because("CVE-2026-91776 and CVE-2026-91777")
         }
     }

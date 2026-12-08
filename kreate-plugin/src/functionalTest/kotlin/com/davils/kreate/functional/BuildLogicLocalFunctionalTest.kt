@@ -48,7 +48,7 @@ class BuildLogicLocalFunctionalTest : FunSpec({
     fun KreateBuildFixture.writeConventionsBuild() {
         write(
             "build-logic/build.gradle.kts",
-            """
+            $$"""
             plugins {
                 id("org.jetbrains.kotlin.jvm")
             }
@@ -80,7 +80,7 @@ class BuildLogicLocalFunctionalTest : FunSpec({
                         .filterIsInstance<org.gradle.api.artifacts.result.ResolvedDependencyResult>()
                         .map { it.selected.moduleVersion?.toString() }
                 }
-                doLast { resolved.get().forEach { println("RESOLVED ${'$'}it") } }
+                doLast { resolved.get().forEach { println("RESOLVED $it") } }
             }
             """.trimIndent()
         )
@@ -169,7 +169,7 @@ class BuildLogicLocalFunctionalTest : FunSpec({
         fixture.write("build-logic/settings.gradle.kts", davilsSettings("build-logic"))
         fixture.write(
             "build-logic/build.gradle.kts",
-            """
+            $$"""
             val conventions = configurations.create("conventions") { isTransitive = false }
 
             dependencies {
@@ -184,8 +184,8 @@ class BuildLogicLocalFunctionalTest : FunSpec({
                         .map { it.selected.moduleVersion?.toString() }
                 }
                 doLast {
-                    resolved.get().forEach { println("RESOLVED ${'$'}it") }
-                    files.forEach { println("FILE ${'$'}{it.name}") }
+                    resolved.get().forEach { println("RESOLVED $it") }
+                    files.forEach { println("FILE ${it.name}") }
                 }
             }
             """.trimIndent()

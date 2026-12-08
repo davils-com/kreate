@@ -35,19 +35,19 @@ internal abstract class ChangelogNotes : KreateTask(
 ) {
     @get:Internal
     @get:Option(option = "release", description = "The released version. Defaults to the project version.")
-    public abstract val release: Property<String>
+    abstract val release: Property<String>
 
     @get:Internal
-    public abstract val changelog: RegularFileProperty
+    abstract val changelog: RegularFileProperty
 
     @get:Internal
-    public abstract val projectVersion: Property<String>
+    abstract val projectVersion: Property<String>
 
     @get:Internal
-    public abstract val outputFile: RegularFileProperty
+    abstract val outputFile: RegularFileProperty
 
     @TaskAction
-    public fun notes() {
+    fun notes() {
         val version = release.orNull ?: coreVersionOf(projectVersion.orNull)?.toString()
             ?: throw InvalidUserDataException("Name the version with --release.")
         val file = changelog.get().asFile

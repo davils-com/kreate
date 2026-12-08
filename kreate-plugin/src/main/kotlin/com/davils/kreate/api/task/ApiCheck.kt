@@ -42,32 +42,32 @@ internal abstract class ApiCheck : KreateTask(
 ) {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val classDirectories: ConfigurableFileCollection
+    abstract val classDirectories: ConfigurableFileCollection
 
     @get:Input
-    public abstract val nonPublicMarkers: SetProperty<String>
+    abstract val nonPublicMarkers: SetProperty<String>
 
     @get:Input
-    public abstract val ignoredPackages: SetProperty<String>
+    abstract val ignoredPackages: SetProperty<String>
 
     @get:Input
-    public abstract val ignoredClasses: SetProperty<String>
+    abstract val ignoredClasses: SetProperty<String>
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
-    public abstract val expectedDumpFile: ConfigurableFileCollection
+    abstract val expectedDumpFile: ConfigurableFileCollection
 
     @get:Input
-    public abstract val dumpTaskPath: Property<String>
+    abstract val dumpTaskPath: Property<String>
 
     @get:Input
-    public abstract val projectPath: Property<String>
+    abstract val projectPath: Property<String>
 
     @get:OutputFile
-    public abstract val actualDumpFile: RegularFileProperty
+    abstract val actualDumpFile: RegularFileProperty
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val options = AbiFilterOptions(
             nonPublicMarkers = nonPublicMarkers.get(),
             ignoredPackages = ignoredPackages.get(),

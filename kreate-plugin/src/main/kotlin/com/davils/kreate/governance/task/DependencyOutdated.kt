@@ -50,39 +50,39 @@ internal abstract class DependencyOutdated : FindingCollectTask(
     KreateTaskGroup.ASSURANCE
 ) {
     @get:Input
-    public abstract val declared: ListProperty<DeclaredDependency>
+    abstract val declared: ListProperty<DeclaredDependency>
 
     @get:Input
-    public abstract val internalGroups: SetProperty<String>
-
-    @get:Input
-    @get:Optional
-    public abstract val maxMajorBehind: Property<Int>
+    abstract val internalGroups: SetProperty<String>
 
     @get:Input
     @get:Optional
-    public abstract val maxLibyears: Property<Double>
+    abstract val maxMajorBehind: Property<Int>
 
     @get:Input
-    public abstract val depsDevUrl: Property<String>
+    @get:Optional
+    abstract val maxLibyears: Property<Double>
 
     @get:Input
-    public abstract val reuseWindow: Property<Long>
+    abstract val depsDevUrl: Property<String>
+
+    @get:Input
+    abstract val reuseWindow: Property<Long>
 
     @get:Internal
-    public abstract val offline: Property<Boolean>
+    abstract val offline: Property<Boolean>
 
     @get:Internal
-    public abstract val cacheDirectory: DirectoryProperty
+    abstract val cacheDirectory: DirectoryProperty
 
     @get:Internal
-    public abstract val httpsProxy: Property<String>
+    abstract val httpsProxy: Property<String>
 
     @get:Internal
-    public abstract val noProxy: Property<String>
+    abstract val noProxy: Property<String>
 
     @TaskAction
-    public fun measure() {
+    fun measure() {
         val transport = lazy(::transport)
         try {
             val settings = OutdatedSettings(maxMajorBehind.orNull, maxLibyears.orNull)

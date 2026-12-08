@@ -42,22 +42,22 @@ internal abstract class DependencyFix : KreateTask(
 ) {
     @get:Internal
     @get:Option(option = "apply", description = "Writes the changes to the catalog instead of showing them.")
-    public abstract val apply: Property<Boolean>
+    abstract val apply: Property<Boolean>
 
     @get:Internal
-    public abstract val catalogFile: RegularFileProperty
+    abstract val catalogFile: RegularFileProperty
 
     @get:Internal
-    public abstract val advisoryDocuments: ConfigurableFileCollection
+    abstract val advisoryDocuments: ConfigurableFileCollection
 
     @get:Internal
-    public abstract val declared: ListProperty<DeclaredDependency>
+    abstract val declared: ListProperty<DeclaredDependency>
 
     @get:Internal
-    public abstract val diffFile: RegularFileProperty
+    abstract val diffFile: RegularFileProperty
 
     @TaskAction
-    public fun fix() {
+    fun fix() {
         val file = catalogFile.get().asFile
         if (!file.isFile) throw InvalidUserDataException("The build has no $CATALOG_PATH to fix.")
         val before = file.readText()

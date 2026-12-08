@@ -36,20 +36,20 @@ internal abstract class NormalizeBenchmarkReport : KreateTask(
     KreateTaskGroup.BENCHMARK
 ) {
     @get:Internal
-    public abstract val timestampedReportsDirectory: DirectoryProperty
+    abstract val timestampedReportsDirectory: DirectoryProperty
 
     @get:Input
-    public abstract val profile: Property<String>
+    abstract val profile: Property<String>
 
     @get:OutputDirectory
-    public abstract val normalizedDirectory: DirectoryProperty
+    abstract val normalizedDirectory: DirectoryProperty
 
     init {
         outputs.upToDateWhen { CAN_JUDGE_TIMESTAMPED_SOURCE_UP_TO_DATE }
     }
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val source = timestampedReportsDirectory.get().asFile
         val newestRun = newestRunDirectory(source) ?: throw GradleException(missingRunMessage(source))
 

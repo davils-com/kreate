@@ -54,7 +54,7 @@ class JavaLibraryPathArgumentProviderTest : FunSpec({
             val project = ProjectBuilder.builder().build()
             val core = project.file("core/build/jni/lib")
 
-            val provider = JavaLibraryPathArgumentProvider(project.provider<String> { null }, project.files(core))
+            val provider = JavaLibraryPathArgumentProvider(project.provider { null }, project.files(core))
 
             provider.asArguments() shouldContainExactly listOf(
                 "-Djava.library.path=${core.absolutePath}",
@@ -65,7 +65,7 @@ class JavaLibraryPathArgumentProviderTest : FunSpec({
         test("adds nothing to a project without JNI and without a JNI dependency") {
             val project = ProjectBuilder.builder().build()
 
-            val provider = JavaLibraryPathArgumentProvider(project.provider<String> { null }, project.files())
+            val provider = JavaLibraryPathArgumentProvider(project.provider { null }, project.files())
 
             val arguments = provider.asArguments()
             arguments.toList().shouldBeEmpty()

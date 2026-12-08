@@ -23,5 +23,5 @@ import com.davils.kreate.configuration.schema.fixtures.FakeSchema
 fun toJsonSchema(schema: FakeSchema, title: String?): String {
     val named = title ?: schema.id
 
-    return """{"${'$'}version":{"const":1},"title":"$named"}"""
+    return $$"""{"$version":{"const":1},"title":"$$named"}"""
 }

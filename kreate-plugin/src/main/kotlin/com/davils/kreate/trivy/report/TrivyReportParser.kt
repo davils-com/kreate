@@ -43,9 +43,11 @@ internal object TrivyReportParser {
 
     private fun findingsOf(result: JsonObject, pathOf: (String) -> String): List<Finding> {
         val target = pathOf(result.text("Target").orEmpty())
-        return TrivyFindings.vulnerabilities(result.objects("Vulnerabilities"), target) +
-            TrivyFindings.licenses(result.objects("Licenses"), target) +
-            TrivyFindings.secrets(result.objects("Secrets"), target) +
-            TrivyFindings.misconfigurations(result.objects("Misconfigurations"), target)
+        return buildList {
+            addAll(TrivyFindings.vulnerabilities(result.objects("Vulnerabilities"), target))
+            addAll(TrivyFindings.licenses(result.objects("Licenses"), target))
+            addAll(TrivyFindings.secrets(result.objects("Secrets"), target))
+            addAll(TrivyFindings.misconfigurations(result.objects("Misconfigurations"), target))
+        }
     }
 }

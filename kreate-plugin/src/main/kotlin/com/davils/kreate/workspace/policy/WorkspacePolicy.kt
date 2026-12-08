@@ -23,8 +23,12 @@ import com.davils.kreate.workspace.model.WorkspaceMember
 private const val ARROW: String = "->"
 
 internal class WorkspacePolicy(private val settings: WorkspaceSettings) {
-    fun check(members: List<WorkspaceMember>, expected: Set<String>): List<Finding> =
-        missingOf(members, expected) + versionsOf(members) + cyclesOf(members) + forbiddenOf(members)
+    fun check(members: List<WorkspaceMember>, expected: Set<String>): List<Finding> = buildList {
+        addAll(missingOf(members, expected))
+        addAll(versionsOf(members))
+        addAll(cyclesOf(members))
+        addAll(forbiddenOf(members))
+    }
 
     private fun missingOf(members: List<WorkspaceMember>, expected: Set<String>): List<Finding> {
         val present = members.map { member -> member.path }.toSet()

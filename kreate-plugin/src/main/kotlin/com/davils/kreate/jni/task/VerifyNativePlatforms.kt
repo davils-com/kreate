@@ -51,35 +51,35 @@ internal abstract class VerifyNativePlatforms @Inject constructor(
     KreateTaskGroup.JNI
 ) {
     @get:Input
-    public abstract val platforms: ListProperty<String>
+    abstract val platforms: ListProperty<String>
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val searchedDirectories: ConfigurableFileCollection
+    abstract val searchedDirectories: ConfigurableFileCollection
 
     @get:Input
-    public abstract val candidatePaths: ListProperty<String>
+    abstract val candidatePaths: ListProperty<String>
 
     @get:Input
-    public abstract val stagedPaths: ListProperty<String>
+    abstract val stagedPaths: ListProperty<String>
 
     @get:Input
-    public abstract val artifactGroup: Property<String>
+    abstract val artifactGroup: Property<String>
 
     @get:Input
-    public abstract val artifactName: Property<String>
+    abstract val artifactName: Property<String>
 
     @get:Input
-    public abstract val artifactVersion: Property<String>
+    abstract val artifactVersion: Property<String>
 
     @get:Input
-    public abstract val requiresMainPublication: Property<Boolean>
+    abstract val requiresMainPublication: Property<Boolean>
 
     @get:Input
-    public abstract val mainPublications: ListProperty<String>
+    abstract val mainPublications: ListProperty<String>
 
     @get:Internal
-    public abstract val projectDirectory: DirectoryProperty
+    abstract val projectDirectory: DirectoryProperty
 
     init {
         stagedPaths.convention(emptyList())
@@ -88,7 +88,7 @@ internal abstract class VerifyNativePlatforms @Inject constructor(
     }
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val selected = platforms.get()
         if (selected.isEmpty()) {
             throw GradleException(

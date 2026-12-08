@@ -34,19 +34,19 @@ internal abstract class WorkspaceDescriptor : KreateTask(
     KreateTaskGroup.ASSURANCE
 ) {
     @get:Input
-    public abstract val projectPath: Property<String>
+    abstract val projectPath: Property<String>
 
     @get:Input
-    public abstract val directory: Property<String>
+    abstract val directory: Property<String>
 
     @get:Input
-    public abstract val graphs: ListProperty<DependencyGraphModel>
+    abstract val graphs: ListProperty<DependencyGraphModel>
 
     @get:OutputFile
-    public abstract val outputFile: RegularFileProperty
+    abstract val outputFile: RegularFileProperty
 
     @TaskAction
-    public fun describe() {
+    fun describe() {
         val self = projectPath.get()
         val nodes = graphs.get().flatMap { graph -> graph.nodes }
         val projects = nodes.filter { node -> node.startsWith(":") && node != self }.toSet()

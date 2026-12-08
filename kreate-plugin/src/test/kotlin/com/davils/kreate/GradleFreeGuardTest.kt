@@ -28,7 +28,6 @@ import java.nio.file.Path
 import kotlin.io.path.extension
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.readBytes
-import kotlin.streams.toList
 
 private const val GRADLE_PACKAGE: String = "org/gradle"
 
@@ -97,7 +96,8 @@ private val GRADLE_FREE_PACKAGES: List<String> = listOf(
     "standard/inventory",
     "standard/fetch",
     "standard/drift",
-    "standard/provider"
+    "standard/provider",
+    "toolchain/konan"
 )
 
 private val GRADLE_FREE_TOOLING_TYPES: List<String> = listOf(

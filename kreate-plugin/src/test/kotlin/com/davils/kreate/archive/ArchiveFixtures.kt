@@ -99,11 +99,12 @@ internal fun tarBlock(
     type: Char = '0',
     linkName: String = "",
     prefix: String = "",
-    magic: String = "ustar\u0000"
+    magic: String = "ustar\u0000",
+    mode: Int = 0x1ED
 ): ByteArray {
     val block = ByteArray(TAR_BLOCK)
     block.put(0, name)
-    block.put(100, "0000755\u0000")
+    block.put(100, mode.toString(8).padStart(7, '0') + "\u0000")
     block.put(124, size.toString(8).padStart(11, '0') + "\u0000")
     block.put(136, "00000000000\u0000")
     block[156] = type.code.toByte()
@@ -140,4 +141,33 @@ internal fun gzip(content: ByteArray): ByteArray {
     val bytes = ByteArrayOutputStream()
     GZIPOutputStream(bytes).use { stream -> stream.write(content) }
     return bytes.toByteArray()
+}
+
+internal fun tarArchive(vararg parts: ByteArray): ByteArray =
+    parts.fold(ByteArray(0)) { archive, part -> archive + part } + ByteArray(2 * TAR_BLOCK)
+
+internal fun tarFile(name: String, content: ByteArray, mode: Int = 0x1A4): ByteArray =
+    tarBlock(name, content.size.toLong(), mode = mode) + tarContent(content)
+
+internal fun gnuLongName(type: Char, text: String): ByteArray {
+    val content = "$text\u0000".toByteArray()
+    return tarBlock("././@LongLink", content.size.toLong(), type = type) + tarContent(content)
+}
+
+internal fun paxHeader(vararg records: Pair<String, String>): ByteArray {
+    val text = records.joinToString(separator = "") { (key, value) -> paxRecord(key, value) }
+    return paxHeaderOf(text.toByteArray())
+}
+
+internal fun paxHeaderOf(content: ByteArray): ByteArray =
+    tarBlock("PaxHeader/entry", content.size.toLong(), type = 'x') + tarContent(content)
+
+internal fun paxRecord(key: String, value: String): String {
+    val body = " $key=$value\n"
+    val bodyLength = body.toByteArray().size
+    var length = bodyLength + 1
+    while (length.toString().length + bodyLength != length) {
+        length = length.toString().length + bodyLength
+    }
+    return "$length$body"
 }

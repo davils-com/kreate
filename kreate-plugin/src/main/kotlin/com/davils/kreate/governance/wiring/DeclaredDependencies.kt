@@ -76,7 +76,7 @@ private fun declaredOf(configuration: String, dependency: DependencyResult): Dec
     val resolved = dependency as? ResolvedDependencyResult
     val selected = resolved?.selected?.id
     if (selected != null && selected !is ModuleComponentIdentifier) return null
-    val selectedVersion = (selected as? ModuleComponentIdentifier)?.version
+    val selectedVersion = selected?.version
     return DeclaredDependency(configuration, requested.group, requested.module, version, selectedVersion)
 }
 

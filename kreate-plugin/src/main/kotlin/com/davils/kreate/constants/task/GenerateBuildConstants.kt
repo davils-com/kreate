@@ -42,22 +42,22 @@ internal abstract class GenerateBuildConstants : KreateTask(
     KreateTaskGroup.BUILD_CONSTANTS
 ) {
     @get:Input
-    public abstract val properties: MapProperty<String, String>
+    abstract val properties: MapProperty<String, String>
 
     @get:Input
-    public abstract val packageName: Property<String>
+    abstract val packageName: Property<String>
 
     @get:Input
-    public abstract val className: Property<String>
+    abstract val className: Property<String>
 
     @get:Input
-    public abstract val explicitApi: Property<Boolean>
+    abstract val explicitApi: Property<Boolean>
 
     @get:OutputFile
-    public abstract val file: RegularFileProperty
+    abstract val file: RegularFileProperty
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val props = properties.get()
         if (props.isEmpty()) {
             logger.warn("No properties found for build constants.")

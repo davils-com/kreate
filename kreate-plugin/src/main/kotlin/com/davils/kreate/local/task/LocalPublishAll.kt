@@ -44,24 +44,24 @@ internal abstract class LocalPublishAll @Inject constructor(
     KreateTaskGroup.LOCAL
 ) {
     @get:Input
-    public abstract val libraries: ListProperty<WorkspaceLibrary>
+    abstract val libraries: ListProperty<WorkspaceLibrary>
 
     @get:Internal
     @get:Option(
         option = "from",
         description = "Publish these libraries and everything that depends on them."
     )
-    public abstract val from: ListProperty<String>
+    abstract val from: ListProperty<String>
 
     @get:Internal
     @get:Option(
         option = "only",
         description = "Publish exactly these libraries, without anything downstream."
     )
-    public abstract val only: ListProperty<String>
+    abstract val only: ListProperty<String>
 
     @TaskAction
-    public fun publishAll() {
+    fun publishAll() {
         val selected = select()
         if (selected.isEmpty()) {
             logger.lifecycle("Nothing selected. The workspace declares no libraries.")
@@ -141,11 +141,14 @@ internal abstract class LocalPublishAll @Inject constructor(
 
         logger.lifecycle("> ${library.name} (${index + 1}/${selected.size}) — ${directory.absolutePath}")
 
+        val command = buildList {
+            add(wrapper.absolutePath)
+            addAll(library.tasks)
+            add("-P$LOCAL_PUBLISH_PROPERTY=true")
+        }
         val result = execOperations.exec {
             workingDir = directory
-            commandLine(
-                listOf(wrapper.absolutePath) + library.tasks + "-P$LOCAL_PUBLISH_PROPERTY=true"
-            )
+            commandLine(command)
             isIgnoreExitValue = true
         }
 

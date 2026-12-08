@@ -41,8 +41,12 @@ private const val MAVEN_LOCAL_SUFFIX: String = "/.m2/repository"
 private val VERIFYING: Regex = Regex("<verify-(metadata|signatures)>\\s*true\\s*</verify-")
 
 internal class BuildPolicy(private val settings: PolicySettings) {
-    fun findingsOf(repositories: List<RepositoryDeclaration>, state: BuildState): List<Finding> =
-        repositoriesOf(repositories) + lockingOf(state) + verificationOf(state) + wrapperOf(state)
+    fun findingsOf(repositories: List<RepositoryDeclaration>, state: BuildState): List<Finding> = buildList {
+        addAll(repositoriesOf(repositories))
+        addAll(lockingOf(state))
+        addAll(verificationOf(state))
+        addAll(wrapperOf(state))
+    }
 
     private fun repositoriesOf(repositories: List<RepositoryDeclaration>): List<Finding> {
         val distinct = repositories.distinctBy { repository -> repository.url ?: repository.name }

@@ -66,7 +66,7 @@ class ToolsFunctionalTest : FunSpec({
         val fixture = KreateBuildFixture.createIn(workspace)
         fixture.writeSettings()
         val settings = fixture.file("settings.gradle.kts").readText()
-        fixture.write("settings.gradle.kts", settings + "\n" + """include("a", "b")""" + "\n")
+        fixture.write("settings.gradle.kts", "$settings\n${"""include("a", "b")"""}\n")
         val assurance = """
             assurance {
                 enabled = true

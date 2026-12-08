@@ -37,15 +37,15 @@ internal abstract class TrivyLockFileScan(
 ) : TrivyScan(taskDescription, scanner, exec) {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val lockFiles: ConfigurableFileCollection
+    abstract val lockFiles: ConfigurableFileCollection
 
     @get:Input
-    public abstract val failOnMissingLockFiles: Property<Boolean>
+    abstract val failOnMissingLockFiles: Property<Boolean>
 
     protected open fun scanTarget(lockFile: File): File = lockFile
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         if (lockFiles.isEmpty) {
             publish(listOf(runWithoutLockFiles())) { findingsMessage }
             return

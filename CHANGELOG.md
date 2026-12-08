@@ -5,6 +5,76 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 5.8.0 - 2026-12-08
+
+Kreate moves to Kotlin 2.5.0 and brings the Kotlin Gradle plugin 2.5.0 onto the build classpath of every project that
+applies it, so those projects compile with Kotlin 2.5.0. Read the notes under Upgrading before moving a library.
+
+Kreate declares the Kotlin/Native targets `linuxX64`, `macosArm64` and `mingwX64` and closes the gap a native
+build had: the compiler no longer downloads its toolchain past dependency verification. **A project with a
+Kotlin/Native target now needs the settings plugin `com.davils.kreate.settings` with
+`kreateSettings.nativeToolchainRepository(this)` in the repositories of its settings, and its checksums and locks
+written once more**; without them its native build fails and names what to add. Native tasks run only on macOS on
+ARM64, Linux on x86_64 and Windows on x86_64.
+
+### Upgrading
+
+- **Kotlin 2.5.0 compiles every project that applies Kreate.** The plugin depends on the Kotlin Gradle plugin 2.5.0,
+  which replaces 2.4.21 on the build classpath. Progressive mode is meaningful only at the latest language version, so
+  a build with `compiler { progressiveMode = true }` sets `languageVersion = KotlinVersion.KOTLIN_2_5`.
+- **Keep the API version at 2.4.** Progressive mode needs only the language version; set
+  `apiVersion = KotlinVersion.KOTLIN_2_4` beside it. At API version 2.5 the compiler turns the unreachable fallback of
+  every exhaustive `when` into a call of `throwNoWhenBranchMatchedException` from the 2.5 standard library, which no
+  released coverage engine recognises yet: neither the agent of Kover 0.9.11 (Kotlin/kotlinx-kover#845) nor JaCoCo
+  0.8.16, whose fix waits for 0.8.17. Every such `when` then reports a missed branch and missed instructions that no
+  test can reach, and branch and instruction bounds fail while line coverage stays the same. At API version 2.4 the
+  fallback is compiled and filtered as before. A library that runs on a Gradle classpath, as Kore, Knot and Konnect do
+  inside Kreate, needs API version 2.4 anyway, because Gradle 9.9 embeds the Kotlin 2.4.21 standard library.
+- **Node.js 24.22.1.** The Kotlin Gradle plugin 2.5.0 downloads Node.js 24.22.1 for `js` and `wasmJs` targets. A build
+  with dependency verification records it by running `kotlinWasmNodeJsSetup`, `kotlinWasmYarnSetup`,
+  `kotlinNodeJsSetup` and `kotlinYarnSetup` with `--write-verification-metadata`; `kreateResolveAndLockAll` does not
+  resolve it.
+- **Detekt stays at 2.0.0-alpha.6.** Detekt 2.0.0-alpha.7 still analyses with Kotlin 2.4.10, which treats name-based
+  destructuring as experimental and reports one compiler error per destructuring during analysis. Both alphas parse
+  every form, but the ktlint wrapper behind `formatting` fails on the square-bracket form, as in `val [a, b] = pair`
+  and `{ [name, definition] -> }`; the full form with `val` in parentheses is analysed and formatted.
+
+### Added
+
+- **Native targets from the kreate block.** `platform.multiplatform.targets.native` takes `NativeTarget.LINUX_X64`,
+  `NativeTarget.MACOS_ARM64` and `NativeTarget.MINGW_X64` and declares them like the JVM, JavaScript and Wasm
+  targets, while the build script is still evaluated.
+- **A verified Kotlin/Native toolchain.** For every project with a native target, declared in `kreate { }` or in
+  `kotlin { }`, Gradle resolves LLVM, the sysroots, libffi and lldb that `konan.properties` names, verifies them
+  against `gradle/verification-metadata.xml` and records them in the locks, for macOS on ARM64, Linux on x86_64 and
+  Windows on x86_64 at once. `kreateNativeToolchainInstall` extracts them, with bounded TAR and ZIP reading that
+  refuses entries and links outside their directory, into `kreate/konan` in the Gradle user home, which the settings
+  plugin hands to the Kotlin plugin, or into the Gradle property `konan.data.dir`, and the compiler runs in
+  `airplaneMode`. `kreateNativeToolchainGuard` before the native tasks and `kreateNativeToolchainAudit` after them
+  fail the build when the compiler fetched anything itself. Targets that Kreate's C interoperation declares are
+  covered too. The toolchain archives are verified and locked, but the assurance gate does not track their
+  vulnerabilities.
+- **The toolchain repository.** `kreateSettings.nativeToolchainRepository(repositories)` of
+  `com.davils.kreate.settings` declares the repository of the toolchain inside `exclusiveContent`.
+
+### Changed
+
+- **Kreate is built with Kotlin 2.5.0 and Gradle 9.9.3.** The plugins are compiled at Kotlin language and API version
+  2.4, the level of the Kotlin 2.4.21 that Gradle 9.9 embeds, so the minimum Gradle stays 9.9.
+- **Releases are built by kotlin-workflow 1.2.3**, pinned by the full SHA of its release commit.
+- **The dependencies from Davils are unchanged:** Kore 2.5.0, Knot 1.2.0, Konnect 1.2.0 and kxml 1.0.1, together with
+  kotlinx-serialization 1.13.0 and Ktor 3.6.1, the last releases on the Kotlin 2.4 standard library.
+- The version catalog is laid out like Kore's.
+
+### Fixed
+
+- **The dependencies of native compilations are locked.** The locks took the names of the dependency configurations
+  from the target name and missed `<target>CompileKlibraries` and the native test compilations; they now take them
+  from each compilation.
+- **API validation keeps the klib dumps of targets the host cannot build**, so a check on Linux or Windows passes
+  against a dump recorded on macOS and the reverse.
+
+
 ## 5.7.2 - 2026-12-07
 
 Two faults of 5.7.1 showed up in real use: a multi-module repository resolved its own modules from its earlier local

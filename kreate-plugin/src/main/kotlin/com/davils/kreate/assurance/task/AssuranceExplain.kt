@@ -43,10 +43,10 @@ internal abstract class AssuranceExplain : KreateTask(
 ) {
     @get:Internal
     @get:Option(option = "rule", description = "The rule, advisory or standard to explain.")
-    public abstract val rule: Property<String>
+    abstract val rule: Property<String>
 
     @TaskAction
-    public fun explain() {
+    fun explain() {
         val raw = rule.orNull?.trim() ?: return list()
         val standard = StandardIdGrammar.parse(raw.lowercase())
         if (standard != null) return logger.lifecycle(describe(standard))

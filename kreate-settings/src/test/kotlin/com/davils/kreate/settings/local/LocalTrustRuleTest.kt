@@ -41,7 +41,7 @@ class LocalTrustRuleTest : FunSpec({
     context("the rule") {
 
         test("is the rule Kreate prints") {
-            val expected = """<trust group="^com[.]davils(${'$'}|([.].*))" version=".*-local-SNAPSHOT" regex="true" """
+            val expected = """<trust group="^com[.]davils($|([.].*))" version=".*-local-SNAPSHOT" regex="true" """
 
             TRUST_RULE_XML shouldBe expected + """reason="$TRUST_RULE_REASON"/>"""
         }

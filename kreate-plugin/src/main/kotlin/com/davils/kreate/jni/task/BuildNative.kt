@@ -46,31 +46,31 @@ internal abstract class BuildNative @Inject constructor(
 ) : KreateTask("Builds the native JNI library with CMake.", KreateTaskGroup.JNI) {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val nativeSources: ConfigurableFileCollection
+    abstract val nativeSources: ConfigurableFileCollection
 
     @get:InputFile
     @get:PathSensitive(PathSensitivity.ABSOLUTE)
-    public abstract val cmakeCache: RegularFileProperty
+    abstract val cmakeCache: RegularFileProperty
 
     @get:Input
     @get:Optional
-    public abstract val buildType: Property<String>
+    abstract val buildType: Property<String>
 
     @get:Input
     @get:Optional
-    public abstract val cmakeExecutable: Property<String>
+    abstract val cmakeExecutable: Property<String>
 
     @get:Input
-    public abstract val javaHome: Property<String>
+    abstract val javaHome: Property<String>
 
     @get:Internal
-    public abstract val cmakeBuildDirectory: DirectoryProperty
+    abstract val cmakeBuildDirectory: DirectoryProperty
 
     @get:OutputDirectory
-    public abstract val libraryOutputDirectory: DirectoryProperty
+    abstract val libraryOutputDirectory: DirectoryProperty
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val type = buildType.getOrElse(DEFAULT_BUILD_TYPE)
         val cmakeCommand = ExecutableResolver.resolve(ExternalTool.CMAKE, cmakeExecutable.orNull)
 

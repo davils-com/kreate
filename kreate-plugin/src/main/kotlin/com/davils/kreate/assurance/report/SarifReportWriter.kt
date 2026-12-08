@@ -41,7 +41,7 @@ private val PRETTY_JSON: Json = Json { prettyPrint = true }
 internal object SarifReportWriter {
     fun render(evaluation: AssuranceEvaluation): String {
         val document = buildJsonObject {
-            put("\$schema", SARIF_SCHEMA)
+            put($$"$schema", SARIF_SCHEMA)
             put(VERSION_KEY, SARIF_VERSION)
             put("runs", buildJsonArray { add(runOf(evaluation)) })
         }

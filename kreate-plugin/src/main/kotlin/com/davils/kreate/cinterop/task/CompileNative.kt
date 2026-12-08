@@ -48,26 +48,26 @@ internal abstract class CompileNative @Inject constructor(
     private val exec: ExecOperations
 ) : KreateTask("Compile C/C++ code for C interop", KreateTaskGroup.C_INTEROP) {
     @get:Internal
-    public abstract val workDir: DirectoryProperty
+    abstract val workDir: DirectoryProperty
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val nativeSources: ConfigurableFileCollection
+    abstract val nativeSources: ConfigurableFileCollection
 
     @get:Input
     @get:Optional
-    public abstract val buildType: Property<String>
+    abstract val buildType: Property<String>
 
     @get:Input
     @get:Optional
-    public abstract val cmakeExecutable: Property<String>
+    abstract val cmakeExecutable: Property<String>
 
     @get:OutputDirectory
-    public val outputDir: File
+    val outputDir: File
         get() = workDir.get().asFile.resolve(BUILD_DIR_NAME)
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val projectRoot = workDir.get().asFile
         val buildDir = outputDir
         if (!buildDir.exists() && !buildDir.mkdirs()) {

@@ -148,7 +148,7 @@ kreate {
         }
 
         toolClasspaths {
-            floor("com.fasterxml.jackson", libs.versions.jackson.get()) {
+            floor("com.fasterxml.jackson", libs.versions.tooling.jackson.get()) {
                 exclude("jackson-annotations")
             }
         }

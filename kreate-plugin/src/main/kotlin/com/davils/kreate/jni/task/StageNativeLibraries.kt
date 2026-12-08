@@ -46,28 +46,28 @@ internal abstract class StageNativeLibraries @Inject constructor(
 ) {
     @get:InputDirectory
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val libraryDirectory: DirectoryProperty
+    abstract val libraryDirectory: DirectoryProperty
 
     @get:Input
-    public abstract val platformId: Property<String>
+    abstract val platformId: Property<String>
 
     @get:Input
-    public abstract val artifactGroup: Property<String>
+    abstract val artifactGroup: Property<String>
 
     @get:Input
-    public abstract val artifactName: Property<String>
+    abstract val artifactName: Property<String>
 
     @get:Input
-    public abstract val artifactVersion: Property<String>
+    abstract val artifactVersion: Property<String>
 
     @get:Internal
-    public abstract val projectDirectory: DirectoryProperty
+    abstract val projectDirectory: DirectoryProperty
 
     @get:OutputDirectory
-    public abstract val stageDirectory: DirectoryProperty
+    abstract val stageDirectory: DirectoryProperty
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val libraries = librariesToStage()
         val target = stageDirectory.get().asFile
         target.deleteRecursively()

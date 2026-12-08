@@ -28,5 +28,6 @@ internal enum class KreateTaskGroup(val label: String) {
     LOCAL("kreate local"),
     DETEKT("kreate detekt"),
     BUILD_CONSTANTS("kreate build-constants"),
-    ASSURANCE("kreate assurance")
+    ASSURANCE("kreate assurance"),
+    NATIVE_TOOLCHAIN("kreate native toolchain")
 }

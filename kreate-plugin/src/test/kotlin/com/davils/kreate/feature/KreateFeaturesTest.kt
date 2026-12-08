@@ -46,11 +46,13 @@ import com.davils.kreate.provenance.wiring.ProvenanceFeature
 import com.davils.kreate.publish.wiring.PublishFeature
 import com.davils.kreate.standard.wiring.StandardsFeature
 import com.davils.kreate.testing.wiring.TestingFeature
+import com.davils.kreate.toolchain.wiring.NativeToolchainFeature
 import com.davils.kreate.trivy.wiring.TrivyFeature
 import com.davils.kreate.workspace.wiring.WorkspaceFeature
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeSortedBy
 import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.ints.shouldBeGreaterThan
 import io.kotest.matchers.shouldBe
 
 class KreateFeaturesTest : FunSpec({
@@ -84,6 +86,12 @@ class KreateFeaturesTest : FunSpec({
             )
         }
 
+        test("applies the native toolchain after C interoperation declared its native targets") {
+            val ordered = KreateFeatures.ordered()
+
+            ordered.indexOf(NativeToolchainFeature) shouldBeGreaterThan ordered.indexOf(CInteropFeature)
+        }
+
         test("pins the complete application order") {
             KreateFeatures.ordered() shouldBe listOf(
                 PluginsFeature,
@@ -106,6 +114,7 @@ class KreateFeaturesTest : FunSpec({
                 CoverageFeature,
                 PlatformFeature,
                 CInteropFeature,
+                NativeToolchainFeature,
                 JniFeature,
                 TrivyFeature,
                 AdvisoryFeature,

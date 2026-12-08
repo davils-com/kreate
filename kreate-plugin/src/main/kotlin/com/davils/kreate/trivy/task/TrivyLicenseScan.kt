@@ -38,10 +38,10 @@ internal abstract class TrivyLicenseScan @Inject constructor(
     exec
 ) {
     @get:Input
-    public abstract val ignoredLicenses: ListProperty<String>
+    abstract val ignoredLicenses: ListProperty<String>
 
     @get:Input
-    public abstract val configurations: SetProperty<String>
+    abstract val configurations: SetProperty<String>
 
     override fun scanTarget(lockFile: File): File {
         val lines = lockFile.readLines()

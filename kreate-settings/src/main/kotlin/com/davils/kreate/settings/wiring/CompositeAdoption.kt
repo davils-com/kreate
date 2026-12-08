@@ -109,7 +109,7 @@ private fun localJarsOf(settings: Settings): List<File> {
 
 private fun hasSameContent(jar: File, location: File): Boolean = try {
     jar.isFile && location.isFile && Files.mismatch(jar.toPath(), location.toPath()) == NO_MISMATCH
-} catch (ignored: IOException) {
+} catch (_: IOException) {
     false
 }
 
@@ -117,16 +117,16 @@ private fun codeSourceOf(type: Class<*>): File? {
     val location = type.protectionDomain?.codeSource?.location ?: return null
     return try {
         File(location.toURI())
-    } catch (ignored: URISyntaxException) {
+    } catch (_: URISyntaxException) {
         null
-    } catch (ignored: IllegalArgumentException) {
+    } catch (_: IllegalArgumentException) {
         null
     }
 }
 
 internal fun canonicalOf(file: File): File = try {
     file.canonicalFile
-} catch (ignored: IOException) {
+} catch (_: IOException) {
     file.absoluteFile
 }
 

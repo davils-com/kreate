@@ -45,20 +45,20 @@ internal abstract class ConfigValidate : KreateTask(
 ) {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val runtimeClasspath: ConfigurableFileCollection
+    abstract val runtimeClasspath: ConfigurableFileCollection
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val configurationFiles: ConfigurableFileCollection
+    abstract val configurationFiles: ConfigurableFileCollection
 
     @get:Input
-    public abstract val reports: Property<DeclaredSchema>
+    abstract val reports: Property<DeclaredSchema>
 
     @get:OutputFile
-    public abstract val reportFile: RegularFileProperty
+    abstract val reportFile: RegularFileProperty
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val declared = reports.get()
         val outcomes = SchemaReflection(runtimeClasspath.files).use { reflection ->
             val produced = reflection.declarationOf(declared.holder, declared.accessor)

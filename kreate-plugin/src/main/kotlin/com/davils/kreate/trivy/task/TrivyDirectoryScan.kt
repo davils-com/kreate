@@ -43,17 +43,17 @@ internal abstract class TrivyDirectoryScan(
     exec: ExecOperations
 ) : TrivyScan(taskDescription, scanner, exec) {
     @get:Internal
-    public abstract val projectDirectory: DirectoryProperty
+    abstract val projectDirectory: DirectoryProperty
 
     @get:Input
-    public abstract val skipDirectories: ListProperty<String>
+    abstract val skipDirectories: ListProperty<String>
 
     override fun scannerArguments(): List<String> = skipDirectories.get().flatMap { directory ->
         listOf(SKIP_DIRECTORIES_FLAG, globOf(directory))
     }
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val run = runTrivy(TrivyTarget(projectDirectory.get().asFile) { path -> path })
         publish(listOf(run)) { findingsMessage }
     }

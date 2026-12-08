@@ -19,6 +19,8 @@ import org.gradle.api.artifacts.dsl.LockMode
 import org.gradle.api.tasks.testing.logging.TestExceptionFormat
 import org.gradle.api.tasks.testing.logging.TestLogEvent
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
+import org.jetbrains.kotlin.gradle.dsl.KotlinVersion
+import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     java
@@ -41,6 +43,17 @@ plugins.withId("org.jetbrains.kotlin.jvm") {
     }
 }
 
+plugins.withId("org.gradle.kotlin.kotlin-dsl") {
+    val gradleKotlin = KotlinVersion.fromVersion(Project.Compatibility.MIN_GRADLE_KOTLIN_VERSION)
+
+    tasks.withType<KotlinCompile>().configureEach {
+        compilerOptions {
+            apiVersion = gradleKotlin
+            languageVersion = gradleKotlin
+        }
+    }
+}
+
 dependencyLocking {
     lockMode = LockMode.STRICT
 }
@@ -50,7 +63,7 @@ configurations.matching { it.name == JavaPlugin.RUNTIME_CLASSPATH_CONFIGURATION_
 }
 
 val libs = extensions.getByType<VersionCatalogsExtension>().named("libs")
-val bouncyCastleFloor = libs.findVersion("bouncycastle").get().requiredVersion
+val bouncyCastleFloor = libs.findVersion("tooling-bouncycastle").get().requiredVersion
 val bouncyCastleModules = listOf("bcprov-jdk18on", "bcpg-jdk18on", "bcpkix-jdk18on", "bcutil-jdk18on")
 
 configurations.matching { it.name == "kotlinBouncyCastleConfiguration" }.configureEach {

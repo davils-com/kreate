@@ -28,6 +28,7 @@ import com.davils.kreate.settings.wiring.LocalCiGuardAction
 import com.davils.kreate.settings.wiring.LocalOriginCheck
 import com.davils.kreate.settings.wiring.LocalResolutionAction
 import com.davils.kreate.settings.wiring.LocalRouteAction
+import com.davils.kreate.settings.wiring.NativeToolchainDeclarationAction
 import com.davils.kreate.settings.wiring.ProjectRepositoryExclusionAction
 import com.davils.kreate.settings.wiring.RemoteRepositoryExclusion
 import com.davils.kreate.settings.wiring.WorkspaceMembersAction
@@ -56,6 +57,7 @@ import org.gradle.api.artifacts.ResolutionStrategy
 import org.gradle.api.artifacts.ResolvableDependencies
 import org.gradle.api.artifacts.component.ModuleComponentSelector
 import org.gradle.api.artifacts.dsl.RepositoryHandler
+import org.gradle.api.artifacts.repositories.IvyArtifactRepository
 import org.gradle.api.artifacts.repositories.MavenArtifactRepository
 import org.gradle.api.artifacts.verification.DependencyVerificationMode
 import org.gradle.api.initialization.resolve.RepositoriesMode
@@ -285,6 +287,35 @@ class KreateSettingsPluginTest : FunSpec({
             val root = builder.withProjectDir(workspace.freshDirectory("root")).build()
             action.execute(root)
             root.extensions.extraProperties.get("kreate.local.repository.route") shouldBe "UNREACHABLE"
+        }
+
+        mapOf(true to "true", false to "false").forEach { (declared, shared) ->
+            test("tells every project whether the settings declare the toolchain repository, here $declared") {
+                val fake = applied(extension(), fakeProviders())
+                val repository = mockk<IvyArtifactRepository>().takeIf { declared }
+                every { fake.resolutionRepositories.findByName("KotlinNativeToolchain") } returns repository
+
+                fake.evaluate()
+
+                val action = beforeProjectActions(fake).single { it is NativeToolchainDeclarationAction }
+                val builder = ProjectBuilder.builder()
+                val project = builder.withProjectDir(workspace.freshDirectory("project")).build()
+                action.execute(project)
+                project.extensions.extraProperties.get("kreate.nativeToolchainRepository.declared") shouldBe shared
+            }
+        }
+
+        test("points every project at the Kreate data directory of Kotlin/Native before its plugins apply") {
+            val fake = applied(extension(), fakeProviders())
+
+            fake.evaluate()
+
+            val action = beforeProjectActions(fake).single { it is NativeToolchainDeclarationAction }
+            val builder = ProjectBuilder.builder()
+            val project = builder.withProjectDir(workspace.freshDirectory("project")).build()
+            action.execute(project)
+            val expected = File(project.gradle.gradleUserHomeDir, "kreate/konan").absolutePath
+            project.extensions.extraProperties.get("konan.data.dir") shouldBe expected
         }
 
         test("does nothing when the repository switched local mode off") {

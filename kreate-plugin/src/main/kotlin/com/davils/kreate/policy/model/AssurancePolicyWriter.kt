@@ -16,14 +16,13 @@
 package com.davils.kreate.policy.model
 
 import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 
 internal object AssurancePolicyWriter {
     fun render(policy: AssurancePolicy): String {
         val severities = policy.forbidIgnoreOf.map { severity -> JsonPrimitive(severity.name) }
-        val entries = mutableMapOf<String, JsonElement>(
+        val entries = mutableMapOf(
             SCHEMA_KEY to JsonPrimitive(SCHEMA_VERSION),
             NAME_KEY to JsonPrimitive(policy.name),
             REQUIRE_KEY to objectOf(policy.require),

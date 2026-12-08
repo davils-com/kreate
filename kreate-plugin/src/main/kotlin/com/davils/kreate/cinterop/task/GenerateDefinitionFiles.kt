@@ -39,33 +39,33 @@ internal abstract class GenerateDefinitionFiles : KreateTask(
     KreateTaskGroup.C_INTEROP
 ) {
     @get:Internal
-    public abstract val workDir: DirectoryProperty
+    abstract val workDir: DirectoryProperty
 
     @get:Internal
-    public abstract val rootDir: DirectoryProperty
+    abstract val rootDir: DirectoryProperty
 
     @get:Input
-    public abstract val projectName: Property<String>
+    abstract val projectName: Property<String>
 
     @get:Input
-    public abstract val defFileName: Property<String>
+    abstract val defFileName: Property<String>
 
     @get:Input
-    public abstract val defDirName: Property<String>
+    abstract val defDirName: Property<String>
 
     @get:Input
     @get:Optional
-    public abstract val rustTargets: ListProperty<String>
+    abstract val rustTargets: ListProperty<String>
 
     @get:Input
-    public abstract val language: Property<NativeLanguage>
+    abstract val language: Property<NativeLanguage>
 
     @get:OutputDirectory
-    public val outputDir: File
+    val outputDir: File
         get() = workDir.get().asFile.resolve(defDirName.get())
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val cinterop = validateCInteropDir()
         val definition = validateDefinitionFile(cinterop)
         writeFileContent(definition)

@@ -28,7 +28,7 @@ dependencies {
     implementation(libs.bundles.build.logic)
 
     constraints {
-        implementation(libs.freemarker) {
+        implementation(libs.tooling.freemarker) {
             because("CVE-2026-84939: path traversal through a malformed locale identifier")
         }
     }

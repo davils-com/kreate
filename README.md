@@ -9,7 +9,7 @@
     <img src="https://img.shields.io/badge/License-Apache_2.0-Redtronics?style=for-the-badge&logo=apache&labelColor=white&color=blue" alt="License">
   </a>
   <a href="https://kotlinlang.org">
-    <img src="https://img.shields.io/badge/Kotlin-2.4-Redtronics?style=for-the-badge&logo=kotlin&labelColor=white&color=purple" alt="Kotlin">
+    <img src="https://img.shields.io/badge/Kotlin-2.5-Redtronics?style=for-the-badge&logo=kotlin&labelColor=white&color=purple" alt="Kotlin">
   </a>
   <a href="https://gradle.org">
     <img src="https://img.shields.io/badge/Gradle-9.9%2B-Redtronics?style=for-the-badge&logo=gradle&labelColor=white&color=02303A" alt="Gradle">
@@ -228,8 +228,8 @@ Versions up to 4.1.0 are on Maven Central.
 ```kotlin
 // build.gradle.kts
 plugins {
-    kotlin("jvm") version "2.4.21"
-    id("com.davils.kreate") version "5.7.2"
+    kotlin("jvm") version "2.5.0"
+    id("com.davils.kreate") version "5.8.0"
 }
 ```
 
@@ -362,12 +362,12 @@ kreate {
 |:-----------------|:--------|:-----------------------------------|
 | Gradle           | 9.9     | 9.9 and the current release        |
 | JDK              | 25      | 25                                 |
-| Kotlin           | 2.4.21  | 2.4.21                             |
+| Kotlin           | 2.5.0   | 2.5.0                              |
 | Operating system | —       | Linux, macOS, Windows              |
 | CMake            | 3.20    | Required only for native features  |
 
-Kreate is compiled against the Kotlin and Java versions embedded in the *minimum* supported
-Gradle. A plugin built against a newer API does not fail in its own repository — it fails at
+Kreate is compiled at the Kotlin language and API version and for the Java version embedded in the
+*minimum* supported Gradle. A plugin built against a newer API does not fail in its own repository — it fails at
 runtime on a consumer's machine, which is exactly what building against the floor prevents.
 
 ---

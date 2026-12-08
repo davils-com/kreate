@@ -51,32 +51,32 @@ private val DOWNLOAD_TIMEOUT: Duration = Duration.ofMinutes(10)
 
 internal abstract class TrivyToolInput {
     @get:Input
-    public abstract val version: Property<String>
+    abstract val version: Property<String>
 
     @get:Input
-    public abstract val useInstalled: Property<Boolean>
+    abstract val useInstalled: Property<Boolean>
 
     @get:Input
     @get:Optional
-    public abstract val executable: Property<String>
+    abstract val executable: Property<String>
 
     @get:Input
-    public abstract val checksums: MapProperty<String, String>
+    abstract val checksums: MapProperty<String, String>
 
     @get:Input
-    public abstract val downloadBaseUrl: Property<String>
+    abstract val downloadBaseUrl: Property<String>
 
     @get:Internal
-    public abstract val cacheRoot: DirectoryProperty
+    abstract val cacheRoot: DirectoryProperty
 
     @get:Internal
-    public abstract val offline: Property<Boolean>
+    abstract val offline: Property<Boolean>
 
     @get:Internal
-    public abstract val httpsProxy: Property<String>
+    abstract val httpsProxy: Property<String>
 
     @get:Internal
-    public abstract val noProxy: Property<String>
+    abstract val noProxy: Property<String>
 
     fun provisioner(runner: ToolRunner, workingDirectory: File, logger: Logger): TrivyProvisioner = TrivyProvisioner(
         settings = settings(),

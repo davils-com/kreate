@@ -62,43 +62,43 @@ internal abstract class DoctorTask @Inject constructor(private val exec: ExecOpe
     KreateTaskGroup.KREATE
 ) {
     @get:Internal
-    public abstract val gradleVersion: Property<String>
+    abstract val gradleVersion: Property<String>
 
     @get:Internal
-    public abstract val projectDirectory: DirectoryProperty
+    abstract val projectDirectory: DirectoryProperty
 
     @get:Internal
-    public abstract val trivyEnabled: Property<Boolean>
+    abstract val trivyEnabled: Property<Boolean>
 
     @get:Internal
-    public abstract val trivyVersion: Property<String>
+    abstract val trivyVersion: Property<String>
 
     @get:Internal
-    public abstract val trivyUseInstalled: Property<Boolean>
+    abstract val trivyUseInstalled: Property<Boolean>
 
     @get:Internal
-    public abstract val cacheDirectory: DirectoryProperty
+    abstract val cacheDirectory: DirectoryProperty
 
     @get:Internal
-    public abstract val httpsProxy: Property<String>
+    abstract val httpsProxy: Property<String>
 
     @get:Internal
-    public abstract val noProxy: Property<String>
+    abstract val noProxy: Property<String>
 
     @get:Internal
-    public abstract val proxyHost: Property<String>
+    abstract val proxyHost: Property<String>
 
     @get:Internal
-    public abstract val proxyPort: Property<String>
+    abstract val proxyPort: Property<String>
 
     @get:Internal
-    public abstract val offline: Property<Boolean>
+    abstract val offline: Property<Boolean>
 
     @get:Internal
-    public abstract val endpoints: MapProperty<String, String>
+    abstract val endpoints: MapProperty<String, String>
 
     @TaskAction
-    public fun examine() {
+    fun examine() {
         val (reachable, unreachable) = probe()
         val facts = DoctorFacts(
             javaVersion = Runtime.version().feature(),

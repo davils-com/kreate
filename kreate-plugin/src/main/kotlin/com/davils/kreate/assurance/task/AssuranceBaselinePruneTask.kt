@@ -27,10 +27,10 @@ import org.gradle.api.tasks.UntrackedTask
 internal abstract class AssuranceBaselinePruneTask :
     AssuranceEvaluationTask("Removes what no longer occurs from the baseline.") {
     @get:Internal
-    public abstract val target: RegularFileProperty
+    abstract val target: RegularFileProperty
 
     @TaskAction
-    public fun prune() {
+    fun prune() {
         val pruned = try {
             val documents = readDocuments()
             Baseline.prune(readBaseline(), findingsOf(documents), completeSourcesOf(documents))

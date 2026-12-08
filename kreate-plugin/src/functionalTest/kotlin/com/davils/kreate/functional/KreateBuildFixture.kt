@@ -194,7 +194,12 @@ class KreateBuildFixture(
         val runner = GradleRunner.create()
         runner.withProjectDir(rootDirectory)
         runner.withPluginClasspath()
-        runner.withArguments(arguments + isolationArguments + coverageArguments)
+        val allArguments = buildList {
+            addAll(arguments)
+            addAll(isolationArguments)
+            addAll(coverageArguments)
+        }
+        runner.withArguments(allArguments)
         runner.forwardOutput()
         runner.withEnvironment(environmentWith(environment))
         gradleVersion?.let { version -> runner.withGradleVersion(version) }
@@ -218,8 +223,8 @@ class KreateBuildFixture(
             "TF_BUILD"
         )
 
-        val LOCAL_TRUST_RULE: String =
-            """<trust group="^com[.]davils(${'$'}|([.].*))" version=".*-local-SNAPSHOT" regex="true" """ +
+        const val LOCAL_TRUST_RULE: String =
+            """<trust group="^com[.]davils($|([.].*))" version=".*-local-SNAPSHOT" regex="true" """ +
                 """reason="Builds installed by kreateLocalPublish are unsigned and exist on this machine only. """ +
                 """Every other com.davils artifact is verified by its signature."/>"""
 

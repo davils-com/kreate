@@ -47,6 +47,7 @@ import com.davils.kreate.provenance.wiring.ProvenanceFeature
 import com.davils.kreate.publish.wiring.PublishFeature
 import com.davils.kreate.standard.wiring.StandardsFeature
 import com.davils.kreate.testing.wiring.TestingFeature
+import com.davils.kreate.toolchain.wiring.NativeToolchainFeature
 import com.davils.kreate.trivy.wiring.TrivyFeature
 import com.davils.kreate.workspace.wiring.WorkspaceFeature
 import org.gradle.api.Project
@@ -73,6 +74,7 @@ internal object KreateFeatures {
         CoverageFeature,
         PlatformFeature,
         CInteropFeature,
+        NativeToolchainFeature,
         JniFeature,
         TrivyFeature,
         AdvisoryFeature,

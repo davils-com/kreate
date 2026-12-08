@@ -18,11 +18,11 @@ package com.davils.kreate.platform.wiring
 
 import com.davils.kreate.gradle.KotlinPluginId
 import com.davils.kreate.platform.MultiplatformTargetsExtension
+import com.davils.kreate.platform.NativeTarget
 import com.davils.kreate.platform.WebEnvironment
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.getByType
-import org.jetbrains.kotlin.gradle.ExperimentalWasmDsl
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.targets.js.dsl.KotlinJsTargetDsl
 
@@ -36,6 +36,8 @@ internal fun Project.declareTargets(targets: MultiplatformTargetsExtension) {
 
     val wasmJsEnvironments = targets.wasmJs.get()
     if (wasmJsEnvironments.isNotEmpty()) kotlin.declareWasmJs(wasmJsEnvironments)
+
+    targets.native.get().forEach(kotlin::declareNative)
 }
 
 internal fun Project.declareTargetsWhileEvaluated(targets: MultiplatformTargetsExtension) {
@@ -46,7 +48,8 @@ internal fun Project.declareTargetsWhileEvaluated(targets: MultiplatformTargetsE
 internal fun Project.rejectTargets(targets: MultiplatformTargetsExtension) {
     val declaresJvm = targets.jvm.get()
     val declaresWeb = targets.js.get().isNotEmpty() || targets.wasmJs.get().isNotEmpty()
-    if (!declaresJvm && !declaresWeb) return
+    val declaresNative = targets.native.get().isNotEmpty()
+    if (!declaresJvm && !declaresWeb && !declaresNative) return
 
     throw GradleException(
         """
@@ -59,7 +62,14 @@ internal fun Project.rejectTargets(targets: MultiplatformTargetsExtension) {
     )
 }
 
-@OptIn(ExperimentalWasmDsl::class)
+private fun KotlinMultiplatformExtension.declareNative(target: NativeTarget) {
+    when (target) {
+        NativeTarget.LINUX_X64 -> linuxX64()
+        NativeTarget.MACOS_ARM64 -> macosArm64()
+        NativeTarget.MINGW_X64 -> mingwX64()
+    }
+}
+
 private fun KotlinMultiplatformExtension.declareWasmJs(environments: Set<WebEnvironment>) {
     wasmJs { inEnvironments(environments) }
 }

@@ -171,7 +171,7 @@ class DependencyLockingFunctionalTest : FunSpec({
             val unlockedDependency = """implementation("org.apache.commons:commons-io:1.3.2")"""
             val withModuleTheLockDoesNotKnow = script.replace(
                 lockedDependency,
-                lockedDependency + "\n        " + unlockedDependency
+                "$lockedDependency\n        $unlockedDependency"
             )
             fixture.write("build.gradle.kts", withModuleTheLockDoesNotKnow)
             val result = fixture.buildAndFail("build")

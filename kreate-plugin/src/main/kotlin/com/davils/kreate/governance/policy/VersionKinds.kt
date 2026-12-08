@@ -15,7 +15,7 @@
  */
 package com.davils.kreate.governance.policy
 
-private val RANGE: Regex = Regex("^[\\[(\\]].*[\\])\\[]$")
+private val RANGE: Regex = Regex("^[\\[(\\]].*[)\\]\\[]$")
 
 private const val SNAPSHOT_SUFFIX: String = "-SNAPSHOT"
 

@@ -36,10 +36,10 @@ internal abstract class GenerateRustBuildScript : KreateTask(
     KreateTaskGroup.C_INTEROP
 ) {
     @get:Internal
-    public abstract val workDir: DirectoryProperty
+    abstract val workDir: DirectoryProperty
 
     @get:Input
-    public abstract val projectName: Property<String>
+    abstract val projectName: Property<String>
 
     private val script: String
         get() = """
@@ -61,11 +61,11 @@ internal abstract class GenerateRustBuildScript : KreateTask(
         """.trimIndent()
 
     @get:OutputFile
-    public val outputFile: File
+    val outputFile: File
         get() = workDir.get().asFile.resolve(BUILD_RUST_FILE_NAME)
 
     @TaskAction
-    public fun execute() {
+    fun execute() {
         val buildRsFile = workDir.get().asFile.resolve(BUILD_RUST_FILE_NAME)
         if (hasContent(buildRsFile)) return
 

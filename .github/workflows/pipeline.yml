@@ -45,8 +45,8 @@ jobs:
   pipeline:
     name: Pipeline
     if: github.repository == 'davils-com/kreate'
-    # The commit of davils-com/kotlin-workflow's main branch. Dependabot moves it forward.
-    uses: davils-com/kotlin-workflow/.github/workflows/pipeline.yml@edf9626e24bc1da97eae25800786bd1d4df3b025 # main
+    # A released commit of davils-com/kotlin-workflow. Dependabot moves it forward.
+    uses: davils-com/kotlin-workflow/.github/workflows/pipeline.yml@b6ae92e7f0d4411b963b966f374ac6a230a1a260 # v1.2.3
     permissions:
       contents: write
       actions: write

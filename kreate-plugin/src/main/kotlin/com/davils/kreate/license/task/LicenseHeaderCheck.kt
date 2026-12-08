@@ -42,19 +42,19 @@ internal abstract class LicenseHeaderCheck : KreateTask(
 ) {
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.RELATIVE)
-    public abstract val sources: ConfigurableFileCollection
+    abstract val sources: ConfigurableFileCollection
 
     @get:Input
-    public abstract val notice: Property<String>
+    abstract val notice: Property<String>
 
     @get:Internal
-    public abstract val baseDirectory: DirectoryProperty
+    abstract val baseDirectory: DirectoryProperty
 
     @get:OutputFile
-    public abstract val reportFile: RegularFileProperty
+    abstract val reportFile: RegularFileProperty
 
     @TaskAction
-    public fun check() {
+    fun check() {
         val header = LicenseHeader(notice.get())
         if (header.isEmpty) throw VerificationException("The license header notice is empty.")
         val base = baseDirectory.get().asFile

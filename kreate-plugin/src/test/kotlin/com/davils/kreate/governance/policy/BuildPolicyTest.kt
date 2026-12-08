@@ -27,7 +27,14 @@ private const val DISTRIBUTION: String =
 
 private const val WRAPPER: String = "$DISTRIBUTION\ndistributionSha256Sum=0b00b0ff\n"
 
-private val HARDENED: BuildState = BuildState(true, true, "STRICT", "STRICT", VERIFYING, WRAPPER)
+private val HARDENED: BuildState = BuildState(
+    hasExternalModules = true,
+    lockFilePresent = true,
+    lockMode = "STRICT",
+    verificationMode = "STRICT",
+    verificationMetadata = VERIFYING,
+    wrapperProperties = WRAPPER
+)
 
 private fun rulesOf(
     state: BuildState = HARDENED,

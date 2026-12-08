@@ -93,8 +93,15 @@ internal object AggregateWriters {
         }
         val unchecked = report.unchecked.map { path -> "- Not checked: ${ReportEscaping.markdown(path)}" }
         val title = "## Kreate assurance: ${report.status.name}"
-        val header = listOf(title, "", "| Project | Status | Blocking | Findings |")
-        val lines = header + "|---|---|---|---|" + rows + "" + unchecked
+        val lines = buildList {
+            add(title)
+            add("")
+            add("| Project | Status | Blocking | Findings |")
+            add("|---|---|---|---|")
+            addAll(rows)
+            add("")
+            addAll(unchecked)
+        }
         return lines.joinToString("\n", postfix = "\n")
     }
 

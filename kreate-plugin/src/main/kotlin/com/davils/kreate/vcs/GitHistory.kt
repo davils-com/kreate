@@ -119,8 +119,13 @@ internal class GitHistory(private val runner: ToolRunner, private val git: Strin
     }
 
     private fun run(vararg arguments: String): ToolResult {
+        val command = buildList {
+            add(git)
+            addAll(HARDENING)
+            addAll(arguments)
+        }
         val invocation = ToolInvocation(
-            arguments = listOf(git) + HARDENING + arguments,
+            arguments = command,
             workingDirectory = directory,
             environment = mapOf("GIT_TERMINAL_PROMPT" to "0", "LC_ALL" to "C"),
             timeout = GIT_TIMEOUT

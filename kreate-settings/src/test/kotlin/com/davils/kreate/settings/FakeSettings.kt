@@ -112,6 +112,7 @@ internal class FakeSettings(
         every { resolution.repositoriesMode } returns mode
         every { resolutionRepositories.configureEach(capture(resolutionExclusion)) } returns Unit
         every { resolutionRepositories.isEmpty() } returns true
+        every { resolutionRepositories.findByName(any()) } returns null
 
         val plugins = mockk<PluginManagementSpec>()
         every { plugins.repositories } returns pluginRepositories

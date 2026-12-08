@@ -58,13 +58,13 @@ class TrivyLicenseScanFunctionalTest : FunSpec({
         val copy = toolDirectory.resolve(SCANNED_COPY)
         val trivy = toolDirectory.resolve("trivy")
         trivy.writeText(
-            """
+            $$"""
             #!/bin/sh
             for target; do :; done
-            cp "${'$'}target" "${copy.absolutePath}"
-            while [ ${'$'}# -gt 0 ]; do
-                if [ "${'$'}1" = "--output" ]; then
-                    printf '{}' > "${'$'}2"
+            cp "$target" "$${copy.absolutePath}"
+            while [ $# -gt 0 ]; do
+                if [ "$1" = "--output" ]; then
+                    printf '{}' > "$2"
                 fi
                 shift
             done

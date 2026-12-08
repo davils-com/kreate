@@ -117,7 +117,7 @@ private fun utf8TextOf(bytes: ByteArray): String? {
     decoder.onUnmappableCharacter(CodingErrorAction.REPORT)
     return try {
         decoder.decode(ByteBuffer.wrap(bytes)).toString()
-    } catch (ignored: CharacterCodingException) {
+    } catch (_: CharacterCodingException) {
         null
     }
 }

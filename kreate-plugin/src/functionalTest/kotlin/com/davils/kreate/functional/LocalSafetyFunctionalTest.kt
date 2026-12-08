@@ -49,12 +49,12 @@ private fun pluginClasspathFiles(): String {
     return classpath.joinToString { "\"${File(it).invariantSeparatorsPath}\"" }
 }
 
-private fun appliedFromPluginClasspath(name: String): String {
+private fun appliedFromPluginClasspath(): String {
     val files = pluginClasspathFiles()
     return """
         |buildscript { dependencies { classpath(files($files)) } }
         |apply(plugin = "com.davils.kreate.settings")
-        |rootProject.name = "$name"
+        |rootProject.name = "nested"
         |""".trimMargin()
 }
 
@@ -149,10 +149,10 @@ class LocalSafetyFunctionalTest : FunSpec({
     fun fakeRemote(version: String): File = fakeRemoteIn(workspace, version)
 
     fun printTask(configuration: String): String =
-        """
+        $$"""
         tasks.register("printResolved") {
-            val files = $configuration.incoming.files
-            doLast { files.forEach { println("FILE ${'$'}{it.name}") } }
+            val files = $$configuration.incoming.files
+            doLast { files.forEach { println("FILE ${it.name}") } }
         }
         """.trimIndent()
 
@@ -441,7 +441,7 @@ class LocalSafetyFunctionalTest : FunSpec({
                 "build.gradle.kts",
                 """tasks.register<GradleBuild>("nested") { dir = file("nested"); tasks = listOf("help") }"""
             )
-            app.write("nested/settings.gradle.kts", PLUGIN_REPOSITORIES + appliedFromPluginClasspath("nested"))
+            app.write("nested/settings.gradle.kts", PLUGIN_REPOSITORIES + appliedFromPluginClasspath())
             app.write("nested/build.gradle.kts", "")
             app.admitLocalBuilds()
             val metadata = app.file("gradle/verification-metadata.xml")

@@ -74,6 +74,38 @@ class KlibApiValidationFunctionalTest : FunSpec({
             fixture.klibDump().readText() shouldContain "final class com.example/Sample"
         }
 
+        test("keeps the dumps of targets the host cannot build") {
+            val fixture = newFixture()
+            fixture.writeMultiplatformBuild(
+                """
+                ${KreateBuildFixture.platformBlock}
+
+                project {
+                    name = "Sample"
+                    description = "Fixture"
+
+                    apiValidation {
+                        enabled = true
+                        klib = true
+                    }
+                }
+                """.trimIndent(),
+                extra = """
+                    @OptIn(org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation::class)
+                    val keepsUnsupported = kotlin.abiValidation.keepLocallyUnsupportedTargets
+
+                    tasks.register("printKeepsUnsupported") {
+                        val keeps = keepsUnsupported
+                        doLast { println("keepsUnsupported=" + keeps.get()) }
+                    }
+                """.trimIndent()
+            )
+
+            val output = fixture.build("printKeepsUnsupported").output
+
+            output shouldContain "keepsUnsupported=true"
+        }
+
         test("passes the check against freshly written dumps") {
             val fixture = newFixture()
             fixture.writeApiValidationBuild()

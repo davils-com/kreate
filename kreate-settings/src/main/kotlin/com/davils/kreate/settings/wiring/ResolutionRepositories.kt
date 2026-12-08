@@ -43,11 +43,11 @@ private fun resolverOf(dependencies: ResolvableDependencies): ConfigurationResol
 
 private fun <T : Any> reflected(read: () -> T?): T? = try {
     read()
-} catch (ignored: InaccessibleObjectException) {
+} catch (_: InaccessibleObjectException) {
     null
-} catch (ignored: IllegalAccessException) {
+} catch (_: IllegalAccessException) {
     null
-} catch (ignored: SecurityException) {
+} catch (_: SecurityException) {
     null
 }
 

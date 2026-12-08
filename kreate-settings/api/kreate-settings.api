@@ -7,6 +7,7 @@ public abstract class com/davils/kreate/settings/KreateSettingsExtension {
 	public final fun getEnabled ()Lorg/gradle/api/provider/Property;
 	public final fun getRepositoryName ()Lorg/gradle/api/provider/Property;
 	public final fun localRepository (Lorg/gradle/api/artifacts/dsl/RepositoryHandler;)Lorg/gradle/api/artifacts/repositories/MavenArtifactRepository;
+	public final fun nativeToolchainRepository (Lorg/gradle/api/artifacts/dsl/RepositoryHandler;)Lorg/gradle/api/artifacts/repositories/IvyArtifactRepository;
 }
 
 public final class com/davils/kreate/settings/KreateSettingsPlugin : org/gradle/api/Plugin {

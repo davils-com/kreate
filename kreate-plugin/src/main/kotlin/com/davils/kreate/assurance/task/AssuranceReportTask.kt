@@ -37,13 +37,13 @@ import org.gradle.work.DisableCachingByDefault
 @DisableCachingByDefault(because = "The report depends on the day it is written")
 internal abstract class AssuranceReportTask : AssuranceEvaluationTask("Writes the assurance reports.") {
     @get:Input
-    public abstract val formats: SetProperty<ReportFormat>
+    abstract val formats: SetProperty<ReportFormat>
 
     @get:OutputDirectory
-    public abstract val outputDirectory: DirectoryProperty
+    abstract val outputDirectory: DirectoryProperty
 
     @TaskAction
-    public fun write() {
+    fun write() {
         val evaluation = try {
             evaluate()
         } catch (cause: AssuranceInputException) {

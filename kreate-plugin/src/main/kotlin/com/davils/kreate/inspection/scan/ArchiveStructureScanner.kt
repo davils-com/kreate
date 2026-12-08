@@ -40,10 +40,10 @@ internal class ArchiveStructureScanner(private val hits: MutableCollection<Hit>)
     }
 
     private fun checkPath(entry: ArchiveEntry) {
-        when (entry.pathIssue) {
-            ArchivePathIssue.ABSOLUTE -> hits += Hit("ABSOLUTE_PATH", entry.name)
-            ArchivePathIssue.TRAVERSAL -> hits += Hit("PATH_TRAVERSAL", entry.name)
-            ArchivePathIssue.CONTROL_CHARACTER -> hits += Hit("PATH_TRAVERSAL", entry.name)
+        hits += when (entry.pathIssue) {
+            ArchivePathIssue.ABSOLUTE -> Hit("ABSOLUTE_PATH", entry.name)
+            ArchivePathIssue.TRAVERSAL -> Hit("PATH_TRAVERSAL", entry.name)
+            ArchivePathIssue.CONTROL_CHARACTER -> Hit("PATH_TRAVERSAL", entry.name)
             null -> return
         }
     }

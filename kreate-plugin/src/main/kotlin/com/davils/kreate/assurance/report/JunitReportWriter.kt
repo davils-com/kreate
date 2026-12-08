@@ -26,7 +26,12 @@ internal object JunitReportWriter {
         val kept = evaluation.outcome.kept
         val suites = evaluation.documents.map { document -> suiteOf(document, kept) }
         val header = """<testsuites name="kreate assurance" tests="${testsOf(evaluation)}" failures="${kept.size}">"""
-        val lines = listOf(XML_DECLARATION, header) + suites + "</testsuites>"
+        val lines = buildList {
+            add(XML_DECLARATION)
+            add(header)
+            addAll(suites)
+            add("</testsuites>")
+        }
         return lines.joinToString("\n", postfix = "\n")
     }
 
@@ -45,7 +50,12 @@ internal object JunitReportWriter {
         val cases = findings.map(::caseOf).ifEmpty { listOf(cleanCaseOf(document)) }
         val errors = errorsOf(document)
         val header = """  <testsuite name="$name" tests="${cases.size}" failures="${findings.size}" errors="$errors">"""
-        return (listOf(header) + cases + "  </testsuite>").joinToString("\n")
+        val lines = buildList {
+            add(header)
+            addAll(cases)
+            add("  </testsuite>")
+        }
+        return lines.joinToString("\n")
     }
 
     private fun errorsOf(document: FindingDocument): Int {

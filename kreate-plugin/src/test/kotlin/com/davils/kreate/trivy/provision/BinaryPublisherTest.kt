@@ -33,9 +33,9 @@ import java.util.HexFormat
 
 private val PUBLISHED: ByteArray = "#!/bin/sh\necho trivy\n".toByteArray()
 
-private fun sha256(bytes: ByteArray): String {
+private fun publishedSha256(): String {
     val digest = MessageDigest.getInstance("SHA-256")
-    return HexFormat.of().formatHex(digest.digest(bytes))
+    return HexFormat.of().formatHex(digest.digest(PUBLISHED))
 }
 
 private fun fileKeyOf(file: Path): Any? {
@@ -77,7 +77,7 @@ class BinaryPublisherTest : FunSpec({
 
             digestFirst shouldBe true
             Files.readAllBytes(target) shouldBe PUBLISHED
-            digestOf(target) shouldBe sha256(PUBLISHED)
+            digestOf(target) shouldBe publishedSha256()
         }
     }
 
@@ -91,7 +91,7 @@ class BinaryPublisherTest : FunSpec({
             BinaryPublisher({}, ::refusingMove).publish(staged(directory), target) shouldBe target
 
             fileKeyOf(target) shouldBe before
-            digestOf(target) shouldBe sha256(PUBLISHED)
+            digestOf(target) shouldBe publishedSha256()
         }
 
         test("accepts the same binary that another build moved in at the same time") {
@@ -106,7 +106,7 @@ class BinaryPublisherTest : FunSpec({
             publisher.publish(staged(directory), target) shouldBe target
 
             Files.readAllBytes(target) shouldBe PUBLISHED
-            digestOf(target) shouldBe sha256(PUBLISHED)
+            digestOf(target) shouldBe publishedSha256()
             warnings.single() shouldContain "at the same time"
         }
 
@@ -130,7 +130,7 @@ class BinaryPublisherTest : FunSpec({
             BinaryPublisher({}).publish(staged(directory), target)
 
             Files.readAllBytes(target) shouldBe PUBLISHED
-            digestOf(target) shouldBe sha256(PUBLISHED)
+            digestOf(target) shouldBe publishedSha256()
         }
     }
 })

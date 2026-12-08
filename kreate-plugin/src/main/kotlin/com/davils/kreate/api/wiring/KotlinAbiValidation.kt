@@ -24,7 +24,6 @@ import org.gradle.api.Project
 import org.gradle.api.Task
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.kotlin.dsl.getByType
-import org.gradle.kotlin.dsl.register
 import org.gradle.language.base.plugins.LifecycleBasePlugin
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
@@ -60,6 +59,7 @@ internal fun Project.initializeKotlinAbiValidation(extension: ApiValidationExten
 @OptIn(ExperimentalAbiValidation::class)
 private fun KotlinAbiValidationExtension.configureFrom(extension: ApiValidationExtension) {
     referenceDumpDir.set(extension.apiDirectory)
+    keepLocallyUnsupportedTargets.set(true)
 
     val ignoredPackagePatterns = extension.ignoredPackages.map { packages ->
         packages.map { name -> name + SUBPACKAGE_WILDCARD }

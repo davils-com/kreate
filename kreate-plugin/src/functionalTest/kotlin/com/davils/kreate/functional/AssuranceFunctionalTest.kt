@@ -31,8 +31,8 @@ private fun documentWith(status: String, severity: String = "HIGH"): String = ""
     ]}
 """.trimIndent()
 
-private fun documentOf(vararg modules: String): String {
-    val findings = modules.map { module ->
+private fun twoModuleDocument(): String {
+    val findings = listOf("com.example:lib", "com.example:other").map { module ->
         """{"ruleId":"EXAMPLE_RULE","source":"external","severity":"HIGH","title":"An example","module":"$module"}"""
     }
     val listed = findings.joinToString(",")
@@ -142,7 +142,7 @@ class AssuranceFunctionalTest : FunSpec({
                     ignore("EXAMPLE_RULE") { reason = "Test only."; module = "com.example:other"; expires = "2999-01-31" }
                 """.trimIndent()
             )
-            fixture.write("findings.json", documentOf("com.example:lib", "com.example:other"))
+            fixture.write("findings.json", twoModuleDocument())
 
             val result = fixture.build("kreateAssurance")
 
@@ -155,7 +155,7 @@ class AssuranceFunctionalTest : FunSpec({
                     ignore("EXAMPLE_RULE") { reason = "Not reachable."; module = "com.example:lib"; expires = "2999-01-31" }
                 """.trimIndent()
             )
-            fixture.write("findings.json", documentOf("com.example:lib", "com.example:other"))
+            fixture.write("findings.json", twoModuleDocument())
 
             fixture.buildAndFail("kreateAssurance").output shouldContain "[FINDINGS]"
         }

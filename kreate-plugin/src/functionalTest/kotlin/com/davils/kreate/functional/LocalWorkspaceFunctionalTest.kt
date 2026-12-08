@@ -47,10 +47,10 @@ class LocalWorkspaceFunctionalTest : FunSpec({
         val wrapper = File(directory, "gradlew")
 
         wrapper.writeText(
-            """
+            $$"""
             #!/bin/sh
-            echo "$name |${'$'}(pwd)| ${'$'}*" >> "${invocationLog(workspaceDirectory).absolutePath}"
-            ${exitLine(succeeds)}
+            echo "$$name |$(pwd)| $*" >> "$${invocationLog(workspaceDirectory).absolutePath}"
+            $${exitLine(succeeds)}
             """.trimIndent() + "\n"
         )
         wrapper.setExecutable(true)

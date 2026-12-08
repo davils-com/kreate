@@ -46,29 +46,29 @@ internal abstract class AssurancePolicyCheck : FindingCollectTask(
     KreateTaskGroup.ASSURANCE
 ) {
     @get:Input
-    public abstract val notation: Property<String>
+    abstract val notation: Property<String>
 
     @get:InputFiles
     @get:PathSensitive(PathSensitivity.NONE)
-    public abstract val policyFiles: ConfigurableFileCollection
+    abstract val policyFiles: ConfigurableFileCollection
 
     @get:Input
-    public abstract val failures: ListProperty<String>
+    abstract val failures: ListProperty<String>
 
     @get:Input
-    public abstract val values: MapProperty<String, String>
+    abstract val values: MapProperty<String, String>
 
     @get:Input
-    public abstract val ignoreRules: ListProperty<IgnoreRuleInput>
+    abstract val ignoreRules: ListProperty<IgnoreRuleInput>
 
     @get:Input
-    public abstract val graphs: ListProperty<ResolvedGraph>
+    abstract val graphs: ListProperty<ResolvedGraph>
 
     @get:Input
-    public abstract val today: Property<String>
+    abstract val today: Property<String>
 
     @TaskAction
-    public fun check() {
+    fun check() {
         val source = notation.get()
         val file = policyFiles.files.firstOrNull { candidate -> candidate.isFile }
         if (file == null) return incomplete("The policy $source could not be read: ${failureText()}")

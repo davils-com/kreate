@@ -14,6 +14,8 @@ env:
   # Turn a missing tool into a failing test instead of a skipped one.
   KREATE_REQUIRE_CMAKE: "true"
   KREATE_REQUIRE_TRIVY: "true"
+  # Run the functional tests that link with the real Kotlin/Native toolchain.
+  KREATE_REQUIRE_NATIVE: "true"
 
 check:
   tasks: [verify]

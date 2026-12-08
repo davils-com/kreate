@@ -31,10 +31,10 @@ internal abstract class TrivyProvision @Inject constructor(
     private val exec: ExecOperations
 ) : KreateTask("Makes the pinned Trivy available, for example to warm a CI cache.", KreateTaskGroup.TRIVY) {
     @get:Nested
-    public abstract val tool: TrivyToolInput
+    abstract val tool: TrivyToolInput
 
     @TaskAction
-    public fun provision() {
+    fun provision() {
         val runner = ExecOperationsToolRunner(exec)
         val command = try {
             tool.provisioner(runner, temporaryDir, logger).provision()
