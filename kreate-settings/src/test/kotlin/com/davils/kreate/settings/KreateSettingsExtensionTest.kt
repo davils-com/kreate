@@ -73,7 +73,7 @@ class KreateSettingsExtensionTest : FunSpec({
             repository.name shouldBe "KotlinNativeToolchain"
             repository.url.toString() shouldBe "https://download.jetbrains.com/kotlin/native"
             val descriptor = (repository as DefaultIvyArtifactRepository).descriptor
-            descriptor.artifactPatterns shouldContainExactly listOf("[revision]/[artifact].[ext]", "[artifact].[ext]")
+            descriptor.artifactPatterns shouldContainExactly listOf("([classifier]/)[artifact].[ext]")
             project.repositories.toList() shouldContainExactly listOf(repository)
         }
 

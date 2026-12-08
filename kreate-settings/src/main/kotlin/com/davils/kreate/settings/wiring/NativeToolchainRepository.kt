@@ -20,18 +20,13 @@ import org.gradle.api.Action
 import org.gradle.api.artifacts.repositories.IvyArtifactRepository
 import java.io.Serializable
 
-private const val NESTED_ARCHIVE_PATTERN: String = "[revision]/[artifact].[ext]"
-
-private const val ROOT_ARCHIVE_PATTERN: String = "[artifact].[ext]"
+private const val ARCHIVE_PATTERN: String = "([classifier]/)[artifact].[ext]"
 
 internal class NativeToolchainRepository : Action<IvyArtifactRepository>, Serializable {
     override fun execute(repository: IvyArtifactRepository) {
         repository.name = NativeToolchainNames.REPOSITORY_NAME
         repository.setUrl(NativeToolchainNames.REPOSITORY_URL)
-        repository.patternLayout {
-            artifact(NESTED_ARCHIVE_PATTERN)
-            artifact(ROOT_ARCHIVE_PATTERN)
-        }
+        repository.patternLayout { artifact(ARCHIVE_PATTERN) }
         repository.metadataSources { artifact() }
     }
 
