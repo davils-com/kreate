@@ -53,10 +53,17 @@ private const val CENTRAL_NAME: Int = 46
 
 private fun directory(name: String): ByteArray = tarBlock(name, type = '5')
 
-private fun isCaseInsensitive(directory: Path): Boolean {
+private fun resolvesLinksBeforeParents(directory: Path): Boolean {
     val probe = Files.createTempFile(directory, "probe", ".txt")
     val upperCase = probe.resolveSibling(probe.name.uppercase())
-    return upperCase.exists()
+    return upperCase.exists() && hasPosixModes(directory)
+}
+
+private fun hasPosixModes(directory: Path): Boolean = "posix" in directory.fileSystem.supportedFileAttributeViews()
+
+private fun linkTargetOf(link: Path): String {
+    val target = Files.readSymbolicLink(link)
+    return target.joinToString("/")
 }
 
 private fun symbolicLink(name: String, target: String): ByteArray = tarBlock(name, type = '2', linkName = target)
@@ -113,7 +120,7 @@ class ArchiveExtractorTest : FunSpec({
             target.resolve("bin/tool").readText() shouldBe "run"
             target.resolve("README").readText() shouldBe "read"
             Files.isExecutable(target.resolve("bin/tool")).shouldBeTrue()
-            Files.isExecutable(target.resolve("README")).shouldBeFalse()
+            if (hasPosixModes(target)) Files.isExecutable(target.resolve("README")).shouldBeFalse()
             extraction.entries shouldBe 3
             extraction.bytes shouldBe 7L
         }
@@ -132,7 +139,7 @@ class ArchiveExtractorTest : FunSpec({
             extract(archive, target)
 
             target.resolve(longName).readText() shouldBe "long"
-            Files.readSymbolicLink(target.resolve("link")).toString() shouldBe longTarget
+            linkTargetOf(target.resolve("link")) shouldBe longTarget
         }
 
         test("reads the path and the link path of a PAX header") {
@@ -171,7 +178,7 @@ class ArchiveExtractorTest : FunSpec({
 
             extract(archive, target)
 
-            Files.readSymbolicLink(target.resolve("a/b/link")).toString() shouldBe "../c/file"
+            linkTargetOf(target.resolve("a/b/link")) shouldBe "../c/file"
             target.resolve("a/b/link").readText() shouldBe "inside"
         }
 
@@ -196,7 +203,7 @@ class ArchiveExtractorTest : FunSpec({
         }
 
         test("refuses a symbolic link that leaves the target through a link named in another case")
-            .config(enabledIf = { isCaseInsensitive(tempdir().toPath()) }) {
+            .config(enabledIf = { resolvesLinksBeforeParents(tempdir().toPath()) }) {
                 val archive = archiveOf(
                     directory("a/"),
                     symbolicLink("a/L", ".."),
@@ -214,7 +221,7 @@ class ArchiveExtractorTest : FunSpec({
 
             extract(archive, target)
 
-            Files.readSymbolicLink(target.resolve("a/link")).toString() shouldBe "../missing"
+            linkTargetOf(target.resolve("a/link")) shouldBe "../missing"
         }
 
         test("refuses an absolute symbolic link") {
