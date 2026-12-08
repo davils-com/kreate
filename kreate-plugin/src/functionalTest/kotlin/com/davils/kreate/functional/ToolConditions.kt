@@ -22,6 +22,8 @@ import java.io.File
 
 private const val WINDOWS_MARKER: String = "win"
 
+private const val NATIVE_TOOLCHAIN_VARIABLE: String = "KREATE_REQUIRE_NATIVE"
+
 private val WELL_KNOWN_DIRECTORIES: List<String> = listOf("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin")
 
 val requiresCmake: EnabledOrReasonIf = { requireTool("cmake", "KREATE_REQUIRE_CMAKE") }
@@ -29,6 +31,8 @@ val requiresCmake: EnabledOrReasonIf = { requireTool("cmake", "KREATE_REQUIRE_CM
 val requiresTrivy: EnabledOrReasonIf = { requireTool("trivy", "KREATE_REQUIRE_TRIVY") }
 
 val requiresPosixShell: EnabledOrReasonIf = { posixShell() }
+
+val requiresNativeToolchain: EnabledOrReasonIf = { nativeToolchainRequested() }
 
 fun isWindows(): Boolean {
     val operatingSystem = System.getProperty("os.name")
@@ -38,6 +42,13 @@ fun isWindows(): Boolean {
 private fun posixShell(): Enabled {
     if (isWindows()) return Enabled.disabled("The fixture's wrapper is a POSIX shell script.")
     return Enabled.enabled
+}
+
+private fun nativeToolchainRequested(): Enabled {
+    if (System.getenv(NATIVE_TOOLCHAIN_VARIABLE) != null) return Enabled.enabled
+    return Enabled.disabled(
+        "the Kotlin/Native toolchain downloads several hundred MB; set $NATIVE_TOOLCHAIN_VARIABLE to run it"
+    )
 }
 
 private fun requireTool(tool: String, requiredVariable: String): Enabled {

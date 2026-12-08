@@ -19,6 +19,7 @@ import com.davils.kreate.host.HostPlatform
 import com.davils.kreate.settings.NativeToolchainNames
 import com.davils.kreate.toolchain.ToolchainTaskNames
 import com.davils.kreate.toolchain.konan.KonanHost
+import com.davils.kreate.toolchain.task.NativeToolchainGuard
 import com.davils.kreate.toolchain.task.NativeToolchainInstall
 import org.gradle.api.Project
 import org.gradle.api.artifacts.component.ModuleComponentIdentifier
@@ -53,7 +54,8 @@ internal fun Project.installNativeToolchain() {
     if (currentHost == null) return
 
     val install = registerInstall(currentHost, repositoryMissing)
-    runBeforeNativeTools(install)
+    val guard = registerGuard(install)
+    runBeforeNativeTools(install, guard)
 }
 
 private fun Project.isToolchainRepositoryMissing(): Boolean {
@@ -79,20 +81,32 @@ private fun Project.registerInstall(host: KonanHost, repositoryMissing: Boolean)
     }
 }
 
+private fun Project.registerGuard(install: TaskProvider<NativeToolchainInstall>): TaskProvider<NativeToolchainGuard> {
+    val dependenciesDirectory = konanDependenciesDirectory()
+    return tasks.register(ToolchainTaskNames.GUARD, NativeToolchainGuard::class.java) {
+        this.dependenciesDirectory.set(dependenciesDirectory)
+        dependsOn(install)
+        mustRunAfter(tasks.matching { task -> task.name == DOWNLOAD_DISTRIBUTION_TASK })
+    }
+}
+
 private fun archiveNameOf(artifact: ResolvedArtifactResult): String {
     val component = artifact.id.componentIdentifier
     return (component as ModuleComponentIdentifier).module
 }
 
-private fun Project.runBeforeNativeTools(install: TaskProvider<NativeToolchainInstall>) {
+private fun Project.runBeforeNativeTools(
+    install: TaskProvider<NativeToolchainInstall>,
+    guard: TaskProvider<NativeToolchainGuard>
+) {
     tasks.matching { task -> task.name == DOWNLOAD_DISTRIBUTION_TASK }.configureEach { dependsOn(install) }
-    tasks.withType(CInteropProcess::class.java).configureEach { dependsOn(install) }
+    tasks.withType(CInteropProcess::class.java).configureEach { dependsOn(guard) }
     tasks.withType(KotlinNativeCompile::class.java).configureEach {
-        dependsOn(install)
+        dependsOn(guard)
         compilerOptions.freeCompilerArgs.add(AIRPLANE_MODE)
     }
     tasks.withType(KotlinNativeLink::class.java).configureEach {
-        dependsOn(install)
+        dependsOn(guard)
         toolOptions.freeCompilerArgs.add(AIRPLANE_MODE)
     }
 }

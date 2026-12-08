@@ -31,6 +31,8 @@ private const val DISTRIBUTION_PREFIX: String = "kreateNativeDistribution"
 
 private const val TOOLCHAIN_PREFIX: String = "kreateNativeToolchain"
 
+private const val DECLARATIONS_SUFFIX: String = "Declarations"
+
 private const val DISTRIBUTION_MODULE: String = "org.jetbrains.kotlin:kotlin-native-prebuilt"
 
 internal fun distributionConfigurationName(host: KonanHost): String = DISTRIBUTION_PREFIX + host.configurationSuffix
@@ -72,9 +74,11 @@ internal fun Project.registerToolchainSources(toolchain: ToolchainRequest) {
 private fun Project.registerDistribution(host: KonanHost, kotlinVersion: String) {
     val notation = "$DISTRIBUTION_MODULE:$kotlinVersion:${host.distributionClassifier}@${host.archiveExtension}"
     val distribution = dependencies.create(notation)
-    configurations.resolvable(distributionConfigurationName(host)) {
+    val name = distributionConfigurationName(host)
+    val declarations = configurations.dependencyScope(name + DECLARATIONS_SUFFIX) { dependencies.add(distribution) }
+    configurations.resolvable(name) {
         isTransitive = false
-        dependencies.add(distribution)
+        extendsFrom(declarations.get())
     }
 }
 
@@ -88,8 +92,12 @@ private fun Project.registerToolchain(
         val toolchainArchives = konan.toolchainOf(host, toolchain.targets)
         toolchainArchives.map { archive -> handler.create(toolchainNotation(archive, host, toolchain.kotlinVersion)) }
     }
-    configurations.resolvable(toolchainConfigurationName(host)) {
-        isTransitive = false
+    val name = toolchainConfigurationName(host)
+    val declarations = configurations.dependencyScope(name + DECLARATIONS_SUFFIX) {
         if (!toolchain.repositoryMissing) dependencies.addAllLater(archives.map<List<Dependency>> { it })
+    }
+    configurations.resolvable(name) {
+        isTransitive = false
+        extendsFrom(declarations.get())
     }
 }
