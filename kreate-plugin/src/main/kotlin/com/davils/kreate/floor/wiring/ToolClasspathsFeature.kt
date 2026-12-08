@@ -31,8 +31,12 @@ private val TOOL_CONFIGURATION_PREFIXES: List<String> = listOf(
     "kotlinCompilerPluginClasspath",
     "kotlinBuildToolsApiClasspath",
     "kotlinKlibCommonizerClasspath",
-    "kotlinNativeCompilerPluginClasspath"
+    "kotlinNativeCompilerPluginClasspath",
+    "swiftExportClasspath"
 )
+
+internal fun isToolClasspath(name: String): Boolean =
+    TOOL_CONFIGURATION_PREFIXES.any { prefix -> name.startsWith(prefix) }
 
 internal object ToolClasspathsFeature : KreateFeature {
     override val phase: FeaturePhase = FeaturePhase.LOCKING
@@ -43,9 +47,8 @@ internal object ToolClasspathsFeature : KreateFeature {
         val rules = floors.map { floor -> VersionFloorRule(floor.group, floor.version, floor.excluded) }
         val action = VersionFloorAction(rules)
 
-        val toolConfigurations = project.configurations.matching { configuration ->
-            TOOL_CONFIGURATION_PREFIXES.any { prefix -> configuration.name.startsWith(prefix) }
-        }
+        val configurations = project.configurations
+        val toolConfigurations = configurations.matching { configuration -> isToolClasspath(configuration.name) }
         toolConfigurations.configureEach { resolutionStrategy.eachDependency(action) }
     }
 }

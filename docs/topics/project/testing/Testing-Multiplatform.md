@@ -142,7 +142,9 @@ With `nonJvmTargets = true`, %product%
 - makes the suite task, `unitTest`, run their tests, such as `jsNodeTest` and `wasmJsNodeTest`;
 - applies the Kotest Gradle plugin and KSP when Kotest is enabled, because Kotest finds specs
   outside the JVM through a symbol processor. Both come with %product% and match its default Kotest
-  version.
+  version. A project with a Kotlin/Native target gets KSP as soon as it declares the target,
+  because the Kotlin plugin hands a native compilation to its compiler plugins before the project
+  is evaluated.
 
 The same specs then run on every target, and `src/jvmUnitTest/kotlin` keeps what only the JVM can
 test. No `dependsOn` edge is added, so the default hierarchy stays intact; the directory is shared

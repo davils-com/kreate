@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 5.8.1 - 2026-12-08
+
+Two gaps of the native support of 5.8.0 showed up when Kore moved to the native targets: the tests of a native target
+ran nothing and still passed, and a version floor did not reach the Swift export tool of an Apple target. Every
+repository with a Kotlin/Native target should move to 5.8.1.
+
+### Fixed
+
+- **The Kotest specs of a native target run.** Kreate applied KSP together with its other features after the project
+  was evaluated, but the Kotlin plugin hands a native compilation to its compiler plugins earlier, so KSP never saw
+  the test compilation of a native target. The symbol processor of Kotest did not run, the test binary held no specs,
+  and its run reported a single skipped test. Kreate now applies KSP as soon as a project declares a Kotlin/Native
+  target, and the processor that the Kotest plugin adds late reaches the processor classpath of the test
+  compilation, so `kspTestKotlin<Target>` writes the entry point and every spec of the shared source set runs.
+  A project with a native target therefore gets KSP even when Kotest is off; without a processor, KSP does nothing.
+- **A native run without tests fails.** A Kotlin/Native test binary without registered tests reports one skipped
+  test, which `failOnNoDiscoveredTests` did not count as an empty run. With `failOnNoDiscoveredTests = true`, a native
+  test task now fails when it ran no test although its target has test sources, and names the likely causes.
+- **Version floors reach the Swift export tool.** The Kotlin plugin resolves `swiftExportClasspath` for an Apple target
+  such as `macosArm64`, and Kreate left it out of the tool classpaths, so a floor in `toolClasspaths` could not lift a
+  vulnerable dependency of it, such as `io.opentelemetry:opentelemetry-api`. The configuration is now a tool
+  classpath like the compiler classpaths.
+
 ## 5.8.0 - 2026-12-08
 
 Kreate moves to Kotlin 2.5.0 and brings the Kotlin Gradle plugin 2.5.0 onto the build classpath of every project that

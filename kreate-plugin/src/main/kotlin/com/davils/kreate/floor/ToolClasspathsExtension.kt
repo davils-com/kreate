@@ -24,7 +24,7 @@ import javax.inject.Inject
  * Raises the dependencies of the tools a build runs to versions without known vulnerabilities.
  *
  * A floor applies to the classpaths of the tools Kreate wires up: Dokka, Detekt, Kover and the
- * compiler, plugin and BouncyCastle classpaths of the Kotlin Gradle plugin. It never touches the
+ * compiler, plugin, BouncyCastle and Swift export classpaths of the Kotlin Gradle plugin. It never touches the
  * compile or runtime classpath of the project and only ever raises a version, never lowers it. The
  * raised classpaths are locked and scanned like every other configuration.
  *

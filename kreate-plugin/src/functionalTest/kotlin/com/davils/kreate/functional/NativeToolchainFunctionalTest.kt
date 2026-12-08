@@ -119,6 +119,81 @@ private val KOTLIN_TARGETS_BUILD: String = """
     }
 """.trimIndent() + "\n" + PRINT_USER_HOME.trimIndent()
 
+private val KOTEST_TARGETS_BUILD: String = """
+    plugins {
+        id("org.jetbrains.kotlin.multiplatform")
+        id("com.davils.kreate")
+    }
+
+    group = "com.example"
+
+    kreate {
+        ${KreateBuildFixture.platformBlock}
+
+        platform {
+            multiplatform {
+                targets {
+                    jvm = true
+                    native = setOf(com.davils.kreate.platform.NativeTarget.LINUX_X64)
+                }
+            }
+        }
+
+        project {
+            tests {
+                enabled = true
+                failOnNoDiscoveredTests = true
+
+                kotest {
+                    enabled = true
+                }
+
+                suites {
+                    named("unitTest") {
+                        nonJvmTargets = true
+                    }
+                    named("integrationTest") {
+                        enabled = false
+                    }
+                }
+            }
+        }
+    }
+""".trimIndent()
+
+private const val SAMPLE_SPEC: String = """
+package com.example
+
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.shouldBe
+
+class SampleTest : FunSpec({
+    test("counts the characters") {
+        Sample().length("kreate") shouldBe 6
+    }
+
+    test("counts nothing in empty text") {
+        Sample().length("") shouldBe 0
+    }
+})
+"""
+
+private const val EMPTY_SPEC_FILE: String = """
+package com.example
+
+fun noSpecHere(): Int = Sample().length("kreate")
+"""
+
+private val MARKUP: Regex = Regex("<[^>]*>")
+
+private val WHITESPACE: Regex = Regex("\\s+")
+
+private fun KreateBuildFixture.reportSummaryOf(task: String): String {
+    val html = file("build/reports/tests/$task/index.html").readText()
+    val text = html.replace(MARKUP, " ")
+    return text.replace(WHITESPACE, " ")
+}
+
 private fun includeOf(projectPath: String): String {
     if (projectPath.isEmpty()) return ""
     return "include(\":$projectPath\")"
@@ -144,6 +219,15 @@ class NativeToolchainFunctionalTest : FunSpec({
 
     fun verifiedBuild(build: String, projectPath: String = ""): KreateBuildFixture =
         newBuild("kreateSettings.nativeToolchainRepository(this)", build, projectPath)
+
+    fun kotestBuild(spec: String): KreateBuildFixture {
+        val fixture = KreateBuildFixture.createIn(workspace)
+        fixture.write("settings.gradle.kts", settingsWith("kreateSettings.nativeToolchainRepository(this)"))
+        fixture.write("build.gradle.kts", KOTEST_TARGETS_BUILD)
+        fixture.writeKotlin("commonMain", "com/example/Sample.kt", SAMPLE)
+        fixture.writeKotlin("commonUnitTest", "com/example/SampleTest.kt", spec)
+        return fixture
+    }
 
     fun KreateBuildFixture.kreateDataDirectory(task: String): File {
         val output = build(task).output
@@ -238,6 +322,36 @@ class NativeToolchainFunctionalTest : FunSpec({
 
                 result.output shouldContain "Configuration cache entry reused"
                 result.shouldHaveFetchedNothingItself(dataDirectory)
+            }
+    }
+
+    context("a suite shared with a native target") {
+        test("runs the Kotest specs of the shared source set on linuxX64")
+            .config(
+                enabledOrReasonIf = requiresLinuxNativeTests,
+                tags = setOf(Slow),
+                timeout = TOOLCHAIN_DOWNLOAD_TIMEOUT
+            ) {
+                val fixture = kotestBuild(SAMPLE_SPEC)
+
+                val result = fixture.build("linuxX64Test")
+
+                result.task(":kspTestKotlinLinuxX64")?.outcome shouldBe TaskOutcome.SUCCESS
+                result.task(":linuxX64Test")?.outcome shouldBe TaskOutcome.SUCCESS
+                fixture.reportSummaryOf("linuxX64Test") shouldContain "linuxX64Test.com.example.SampleTest 2 0 0"
+            }
+
+        test("fails a linuxX64 run that executes no test although the target has test sources")
+            .config(
+                enabledOrReasonIf = requiresLinuxNativeTests,
+                tags = setOf(Slow),
+                timeout = TOOLCHAIN_DOWNLOAD_TIMEOUT
+            ) {
+                val fixture = kotestBuild(EMPTY_SPEC_FILE)
+
+                val result = fixture.buildAndFail("linuxX64Test")
+
+                result.output shouldContain "ran no test"
             }
     }
 })
