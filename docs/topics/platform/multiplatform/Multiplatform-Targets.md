@@ -1,8 +1,9 @@
 # Multiplatform targets
 
-<link-summary>Declare the JVM, JavaScript and Wasm targets from the kreate block.</link-summary>
+<link-summary>Declare the JVM, JavaScript, Wasm and Kotlin/Native targets from the kreate block.</link-summary>
 
-<card-summary>jvm, js and wasmJs from conventions, and Node.js from the settings.</card-summary>
+<card-summary>jvm, js, wasmJs and native from conventions, with Node.js and a verified Kotlin/Native toolchain from
+the settings.</card-summary>
 
 ```kotlin
 plugins {
@@ -19,6 +20,7 @@ kreate {
                 jvm = true
                 js = setOf(WebEnvironment.NODE)
                 wasmJs = setOf(WebEnvironment.NODE)
+                native = setOf(NativeTarget.LINUX_X64, NativeTarget.MACOS_ARM64, NativeTarget.MINGW_X64)
             }
         }
     }
@@ -39,6 +41,7 @@ and publishing see them like targets declared in `kotlin { }`.
 | `jvm`    | `false` | `jvm()` |
 | `js`     | empty   | `js { }` with the IR compiler, one call per environment |
 | `wasmJs` | empty   | `wasmJs { }`, one call per environment |
+| `native` | empty   | `linuxX64()`, `macosArm64()` and `mingwX64()`, one call per target |
 
 `WebEnvironment.NODE` calls `nodejs()`, `WebEnvironment.BROWSER` calls `browser()`. The klib of a
 library is the same for both, so a library that only tests on Node.js still works in the browser.
@@ -49,6 +52,85 @@ the one target. A value set outside the `targets { }` block, such as `targets.jv
 up only after the build script is evaluated, too late for compiler plugins, so keep the block. A
 project with the Kotlin JVM plugin that asks for targets fails the build; a project without a Kotlin
 plugin ignores them.
+
+## Kotlin/Native targets
+
+`NativeTarget.LINUX_X64`, `NativeTarget.MACOS_ARM64` and `NativeTarget.MINGW_X64` declare Linux on
+x86_64, macOS on Apple silicon and Windows on x86_64 through MinGW. Every host compiles the klibs of
+all three, but the tests of a target run only on a host of the same operating system, and
+`macosArm64` links only where Xcode is installed. API validation keeps the klib dump of a target the
+host cannot build, so a check on Linux or Windows passes against a dump recorded on macOS and the
+reverse. Kover measures the JVM only; native code has no coverage.
+
+### The verified toolchain
+
+The Kotlin/Native compiler downloads LLVM, the sysroots, libffi and lldb on its first run, past
+Gradle's dependency verification. %product% closes that gap for every project with a native target,
+whether %product% or `kotlin { }` declared the target: Gradle resolves the archives the compiler would
+download, checks them against `gradle/verification-metadata.xml` and records them in the locks, and
+%product% extracts them before the compiler starts. The compiler then runs with `airplaneMode`, so it
+never downloads anything itself.
+
+The archives come from a repository the settings declare. Add it where the build declares its other
+repositories; the helper comes with the `com.davils.kreate.settings` plugin:
+
+```kotlin
+plugins {
+    id("com.davils.kreate.settings") version "%version%"
+}
+
+dependencyResolutionManagement {
+    repositoriesMode = RepositoriesMode.FAIL_ON_PROJECT_REPOS
+
+    repositories {
+        mavenCentral()
+        kreateSettings.nativeToolchainRepository(this)
+    }
+}
+```
+
+It declares an Ivy repository on `https://download.jetbrains.com/kotlin/native` inside
+`exclusiveContent`: it serves the group `kotlin-native-toolchain` and nothing else. The verified
+toolchain has no opt-out. Without the repository the project still configures, so IDE sync and tasks
+that compile nothing keep working, but `kreateNativeToolchainInstall` fails and names the line to add.
+
+After adding a native target, record the checksums and the locks once:
+
+```bash
+./gradlew kreateResolveAndLockAll --write-locks --write-verification-metadata pgp,sha256
+```
+
+One run on any host records the compiler distribution and the toolchain of all three hosts, so a CI
+leg on another host finds every entry it needs.
+
+### Where the toolchain lives
+
+%product% installs the toolchain into `kreate/konan` in the Gradle user home, apart from the
+`~/.konan` that other builds fill with archives nobody verified. Set the Gradle property
+`konan.data.dir` to move it; %product% keeps a value the build sets and installs there instead.
+`kreateNativeToolchainInstall` hashes every archive on each run and extracts only what changed. It
+holds a lock on the directory, so two builds that share it install one after the other.
+
+### The guard
+
+`kreateNativeToolchainGuard` runs after the Kotlin plugin prepared its distribution and before every
+native compile, link and cinterop task. It fails the build when the dependencies directory lists an
+archive %product% did not install, or when the compiler's download cache holds a file. Either means
+the compiler fetched part of its toolchain itself, past dependency verification.
+
+### Hosts
+
+%product% installs the toolchain on macOS on ARM64, Linux on x86_64 and Windows on x86_64, the hosts
+Kotlin/Native supports. On any other host it installs nothing; the configurations still resolve, so
+the locks stay complete.
+
+### What the advisories do not cover
+
+The toolchain archives are verified by checksum and locked, but the
+[assurance gate](Assurance-Overview.md) leaves them out of its advisory and inspection sources: they
+carry no upstream identity that an advisory database could match. Vulnerabilities in LLVM, the gcc and
+glibc sysroot, msys2, libffi and lldb are therefore not tracked. A Kotlin update brings a new
+toolchain; update Kotlin to pick up its fixes.
 
 ## Node.js and Yarn from the settings
 
@@ -150,5 +232,6 @@ multi-project build, where the Kotlin plugin registers them.
         <a href="Platform-Overview.md">Platform overview</a>
         <a href="Platform-Java-Modules.md">Java modules</a>
         <a href="Testing-Multiplatform.md">Multiplatform testing</a>
+        <a href="Multiplatform-Troubleshooting.md">Multiplatform troubleshooting</a>
     </category>
 </seealso>
