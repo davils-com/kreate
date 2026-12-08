@@ -88,7 +88,9 @@ or when tests depend on external state that Gradle cannot track as a task input.
 
 When `true`, any test task that starts but finds zero tests to run fails the build immediately.
 This guards against misconfigured source sets or missing test class patterns that would otherwise
-silently pass.
+silently pass. The test binary of a Kotlin/Native target reports a run without tests as one
+skipped test, so a native test task of the suite that shares its tests with the other targets also
+fails when it ran no test although its target has test sources.
 
 ```kotlin
 tests {

@@ -223,7 +223,9 @@ public abstract class TestSuiteExtension @Inject constructor(
     /**
      * Whether an empty suite fails the build.
      *
-     * Inherited from the enclosing `tests { }` block.
+     * Inherited from the enclosing `tests { }` block. On a Kotlin/Native target that shares this
+     * suite, a run that executes no test fails as well while the target has test sources, because
+     * its test binary reports such a run as one skipped test instead of none.
      *
      * @since 3.0.0
      */
