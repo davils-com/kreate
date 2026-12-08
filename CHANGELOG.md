@@ -5,6 +5,21 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 5.8.2 - 2026-12-08
+
+The verified Kotlin/Native toolchain of 5.8.0 locked the wrong LLVM for every host but the one that wrote the locks, so
+a build on macOS or Windows failed against locks written on Linux. Every repository with a Kotlin/Native target should
+move to 5.8.2 and write its locks and verification metadata again.
+
+### Fixed
+
+- **Every host gets the LLVM its compiler uses.** Each distribution of Kotlin/Native points the LLVM of its own host
+  at the build for users, `llvm-…-essentials-…`, and the LLVM of every other host at the build for developers,
+  `llvm-…-dev-…`. Kreate read the distribution of the host it ran on for all three hosts, so locks and checksums
+  written on Linux named the developer builds for macOS and Windows, which those hosts never resolve. Kreate now takes
+  the build for users for every host, as the distribution of that host does, so locks written on one host hold on
+  the others.
+
 ## 5.8.1 - 2026-12-08
 
 Two gaps of the native support of 5.8.0 showed up when Kore moved to the native targets: the tests of a native target
