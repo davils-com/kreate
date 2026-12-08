@@ -26,9 +26,10 @@ is no plain number, such as a range, is left alone.
 
 Floors apply to the configurations whose name starts with `dokka`, `detekt`, `kover`,
 `kotlinBouncyCastleConfiguration`, `kotlinCompilerClasspath`, `kotlinCompilerPluginClasspath`,
-`kotlinBuildToolsApiClasspath`, `kotlinKlibCommonizerClasspath` or
-`kotlinNativeCompilerPluginClasspath`. The compile and runtime classpaths of the project are never
-touched. Refresh the locks after adding a floor.
+`kotlinBuildToolsApiClasspath`, `kotlinKlibCommonizerClasspath`,
+`kotlinNativeCompilerPluginClasspath` or `swiftExportClasspath`, which the Kotlin plugin creates
+for an Apple target such as `macosArm64`. The compile and runtime classpaths of the project are
+never touched. Refresh the locks after adding a floor.
 
 <seealso>
     <category ref="project">

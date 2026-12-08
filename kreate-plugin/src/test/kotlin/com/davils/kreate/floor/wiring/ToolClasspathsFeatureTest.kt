@@ -80,6 +80,17 @@ class ToolClasspathsFeatureTest : FunSpec({
             floors.first().excluded shouldBe setOf("jackson-annotations")
         }
 
+        test("reaches the Swift export tool of an Apple target and the other tools of the Kotlin plugin") {
+            isToolClasspath("swiftExportClasspathResolvable") shouldBe true
+            isToolClasspath("kotlinCompilerClasspath") shouldBe true
+            isToolClasspath("kotlinNativeCompilerPluginClasspath") shouldBe true
+        }
+
+        test("leaves the compile and runtime classpaths of the project alone") {
+            isToolClasspath("jvmRuntimeClasspath") shouldBe false
+            isToolClasspath("macosArm64CompileKlibraries") shouldBe false
+        }
+
         test("needs a group and a numeric version") {
             evaluatedKreateProject(workspace.freshDirectory(), "org.jetbrains.kotlin.jvm") { kreate ->
                 val classpaths = kreate.project.toolClasspaths
