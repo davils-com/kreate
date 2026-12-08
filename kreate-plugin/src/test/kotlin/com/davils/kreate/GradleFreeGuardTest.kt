@@ -96,7 +96,8 @@ private val GRADLE_FREE_PACKAGES: List<String> = listOf(
     "standard/inventory",
     "standard/fetch",
     "standard/drift",
-    "standard/provider"
+    "standard/provider",
+    "toolchain/konan"
 )
 
 private val GRADLE_FREE_TOOLING_TYPES: List<String> = listOf(
