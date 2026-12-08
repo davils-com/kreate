@@ -53,6 +53,12 @@ private const val CENTRAL_NAME: Int = 46
 
 private fun directory(name: String): ByteArray = tarBlock(name, type = '5')
 
+private fun isCaseInsensitive(directory: Path): Boolean {
+    val probe = Files.createTempFile(directory, "probe", ".txt")
+    val upperCase = probe.resolveSibling(probe.name.uppercase())
+    return upperCase.exists()
+}
+
 private fun symbolicLink(name: String, target: String): ByteArray = tarBlock(name, type = '2', linkName = target)
 
 private fun hardLink(name: String, target: String): ByteArray = tarBlock(name, type = '1', linkName = target)
@@ -187,6 +193,28 @@ class ArchiveExtractorTest : FunSpec({
             shouldThrow<ArchiveException.Malformed> { extract(archive, targetDirectory()) }
 
             outputLeftOver() shouldBe emptyList()
+        }
+
+        test("refuses a symbolic link that leaves the target through a link named in another case")
+            .config(enabledIf = { isCaseInsensitive(tempdir().toPath()) }) {
+                val archive = archiveOf(
+                    directory("a/"),
+                    symbolicLink("a/L", ".."),
+                    symbolicLink("b", "a/l/..")
+                )
+
+                shouldThrow<ArchiveException.Malformed> { extract(archive, targetDirectory()) }
+
+                outputLeftOver() shouldBe emptyList()
+            }
+
+        test("keeps a dangling symbolic link that points inside the target") {
+            val archive = archiveOf(directory("a/"), symbolicLink("a/link", "../missing"))
+            val target = targetDirectory()
+
+            extract(archive, target)
+
+            Files.readSymbolicLink(target.resolve("a/link")).toString() shouldBe "../missing"
         }
 
         test("refuses an absolute symbolic link") {

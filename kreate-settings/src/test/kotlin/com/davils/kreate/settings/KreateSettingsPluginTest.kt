@@ -305,6 +305,19 @@ class KreateSettingsPluginTest : FunSpec({
             }
         }
 
+        test("points every project at the Kreate data directory of Kotlin/Native before its plugins apply") {
+            val fake = applied(extension(), fakeProviders())
+
+            fake.evaluate()
+
+            val action = beforeProjectActions(fake).single { it is NativeToolchainDeclarationAction }
+            val builder = ProjectBuilder.builder()
+            val project = builder.withProjectDir(workspace.freshDirectory("project")).build()
+            action.execute(project)
+            val expected = File(project.gradle.gradleUserHomeDir, "kreate/konan").absolutePath
+            project.extensions.extraProperties.get("konan.data.dir") shouldBe expected
+        }
+
         test("does nothing when the repository switched local mode off") {
             val disabled = extension()
             disabled.enabled.set(false)

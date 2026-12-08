@@ -15,24 +15,16 @@
  */
 package com.davils.kreate.toolchain.wiring
 
+import com.davils.kreate.settings.NativeToolchainNames
 import org.gradle.api.Project
 import java.io.File
 
-internal const val KONAN_DATA_DIRECTORY_PROPERTY: String = "konan.data.dir"
-
-private const val KREATE_KONAN_DIRECTORY: String = "kreate/konan"
-
 private const val DEPENDENCIES_DIRECTORY: String = "dependencies"
 
-internal fun Project.useKreateKonanDataDirectory() {
-    if (findProperty(KONAN_DATA_DIRECTORY_PROPERTY) != null) return
-
-    val directory = File(gradle.gradleUserHomeDir, KREATE_KONAN_DIRECTORY)
-    extensions.extraProperties[KONAN_DATA_DIRECTORY_PROPERTY] = directory.absolutePath
-}
-
 internal fun Project.konanDependenciesDirectory(): File {
-    val dataDirectory = findProperty(KONAN_DATA_DIRECTORY_PROPERTY)
-        ?: File(gradle.gradleUserHomeDir, KREATE_KONAN_DIRECTORY)
-    return File(dataDirectory.toString(), DEPENDENCIES_DIRECTORY)
+    val ownProperty = extensions.extraProperties.properties[NativeToolchainNames.DATA_DIRECTORY_PROPERTY]
+    val gradleProperty = providers.gradleProperty(NativeToolchainNames.DATA_DIRECTORY_PROPERTY).orNull
+    val defaultDirectory = File(gradle.gradleUserHomeDir, NativeToolchainNames.DATA_DIRECTORY)
+    val dataDirectory = ownProperty?.toString() ?: gradleProperty ?: defaultDirectory.absolutePath
+    return File(dataDirectory, DEPENDENCIES_DIRECTORY)
 }

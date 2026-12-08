@@ -29,14 +29,22 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
+import java.nio.file.StandardOpenOption
+import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 import kotlin.io.path.createDirectories
 import kotlin.io.path.exists
 import kotlin.io.path.readLines
 import kotlin.io.path.readText
 import kotlin.io.path.writeBytes
 import kotlin.io.path.writeText
+
+private const val LOCK_WAIT_PROBE_MILLIS: Long = 300
+
+private const val INSTALL_TIMEOUT_SECONDS: Long = 30
 
 class ToolchainInstallerTest : FunSpec({
     lateinit var workspace: Path
@@ -124,10 +132,30 @@ class ToolchainInstallerTest : FunSpec({
         dependencies.resolve("foreign-1/bin").createDirectories()
         dependencies.resolve(".extracted").writeText("foreign-1\n")
 
-        installer().install(listOf(archive("llvm-1", "clang")))
+        val removed = installer().install(listOf(archive("llvm-1", "clang")))
 
+        removed shouldContainExactly listOf("foreign-1")
         dependencies.resolve("foreign-1").exists() shouldBe false
         extracted() shouldContainExactly listOf("llvm-1")
+    }
+
+    test("waits for an installation of the same JVM that holds the lock") {
+        dependencies.createDirectories()
+        val lockFile = dependencies.resolve(".kreate-install.lock")
+        val channel = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE)
+        val held = channel.lock()
+        val waiting = Executors.newSingleThreadExecutor()
+        val installation = waiting.submit { installer().install(listOf(archive("llvm-1", "clang"))) }
+
+        Thread.sleep(LOCK_WAIT_PROBE_MILLIS)
+        val finishedWhileLocked = installation.isDone
+        held.release()
+        channel.close()
+        installation.get(INSTALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        waiting.shutdown()
+
+        finishedWhileLocked shouldBe false
+        tool("llvm-1") shouldBe "clang"
     }
 
     test("never deletes outside the dependencies directory for a hostile .extracted") {

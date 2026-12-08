@@ -56,7 +56,6 @@ internal object KreateFeatures {
     val ALL: List<KreateFeature> = listOf(
         PluginsFeature,
         TargetsFeature,
-        NativeToolchainFeature,
         RepositoriesFeature,
         DependencyLockingFeature,
         ToolClasspathsFeature,
@@ -75,6 +74,7 @@ internal object KreateFeatures {
         CoverageFeature,
         PlatformFeature,
         CInteropFeature,
+        NativeToolchainFeature,
         JniFeature,
         TrivyFeature,
         AdvisoryFeature,

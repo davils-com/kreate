@@ -574,9 +574,11 @@ Registered in every project with a Kotlin/Native target, however the target was 
         <td><code>kreateNativeToolchainInstall</code></td>
         <td>
             Extracts the toolchain archives that Gradle resolved and verified into the Kotlin/Native
-            data directory, before the Kotlin plugin prepares its distribution. Fails without the
-            repository of <code>kreateSettings.nativeToolchainRepository(this)</code>. Never up to
-            date: it hashes every archive on each run and extracts only what changed.
+            data directory, before the Kotlin plugin prepares its distribution. Fails without
+            <code>com.davils.kreate.settings</code> and the repository of
+            <code>kreateSettings.nativeToolchainRepository(this)</code>, and on a host other than macOS
+            on ARM64, Linux on x86_64 and Windows on x86_64. Never up to date: it hashes every archive
+            on each run and extracts only what changed.
         </td>
         <td><code>dependencies</code> in the Kotlin/Native data directory</td>
     </tr>
@@ -585,6 +587,14 @@ Registered in every project with a Kotlin/Native target, however the target was 
         <td>
             Runs before every native compile, link and cinterop task and fails when the compiler
             downloaded part of its toolchain itself. Never up to date.
+        </td>
+        <td>None</td>
+    </tr>
+    <tr>
+        <td><code>kreateNativeToolchainAudit</code></td>
+        <td>
+            Checks the same after every native compile, link and cinterop task, so a download
+            during them fails the build that made it. Never up to date.
         </td>
         <td>None</td>
     </tr>

@@ -23,6 +23,8 @@ import java.nio.file.Path
 import java.nio.file.StandardOpenOption
 import java.nio.file.attribute.PosixFilePermission
 
+private const val PARENT_SEGMENT: String = ".."
+
 private const val POSIX_VIEW: String = "posix"
 
 private const val KEPT_MODE_BITS: Int = 0x1ED
@@ -76,7 +78,18 @@ internal class ArchiveWriter(private val root: Path) {
     fun finish(): ArchiveExtraction {
         checkLinks()
         symbolicLinks.forEach { (name, target) -> createSymbolicLink(name, target) }
+        symbolicLinks.keys.forEach { name -> checkResolvedLink(pathOf(name)) }
         return ArchiveExtraction(entries, bytes)
+    }
+
+    private fun checkResolvedLink(link: Path) {
+        val target = link.parent.resolve(Files.readSymbolicLink(link))
+        val existing = generateSequence(target) { path -> path.parent }.first { path -> Files.exists(path) }
+        val missing = (existing.nameCount until target.nameCount).map { index -> target.getName(index).toString() }
+        val leavesThroughMissing = PARENT_SEGMENT in missing
+        if (leavesThroughMissing || !existing.toRealPath().startsWith(realRoot)) {
+            throw ArchiveException.Malformed("A symbolic link in the archive resolves outside the target.")
+        }
     }
 
     private fun checkLinks() {

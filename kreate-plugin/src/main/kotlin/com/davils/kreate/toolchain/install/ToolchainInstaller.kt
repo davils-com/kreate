@@ -20,6 +20,8 @@ import com.davils.kreate.archive.ArchiveExtractor
 import com.davils.kreate.toolchain.konan.isSafeArchiveSegment
 import java.io.IOException
 import java.nio.channels.FileChannel
+import java.nio.channels.FileLock
+import java.nio.channels.OverlappingFileLockException
 import java.nio.file.Files
 import java.nio.file.LinkOption
 import java.nio.file.Path
@@ -36,18 +38,36 @@ private const val PREVIOUS_DIRECTORY: String = ".previous"
 
 private const val LOCK_FILE: String = ".kreate-install.lock"
 
+private const val LOCK_RETRY_MILLIS: Long = 100
+
 internal class ToolchainInstaller(private val dependencies: Path, private val extractor: ArchiveExtractor) {
-    fun install(archives: List<ResolvedArchive>) {
+    fun install(archives: List<ResolvedArchive>): List<String> {
         Files.createDirectories(dependencies)
         val lockFile = dependencies.resolve(LOCK_FILE)
-        FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { channel ->
-            channel.lock().use { installHoldingLock(archives) }
+        return FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE).use { channel ->
+            lockWaiting(channel).use { installHoldingLock(archives) }
         }
     }
 
-    private fun installHoldingLock(archives: List<ResolvedArchive>) {
+    private fun lockWaiting(channel: FileChannel): FileLock {
+        var lock: FileLock? = null
+        while (lock == null) {
+            lock = channel.lockUnlessThisJvmHoldsIt()
+            if (lock == null) Thread.sleep(LOCK_RETRY_MILLIS)
+        }
+        return lock
+    }
+
+    private fun FileChannel.lockUnlessThisJvmHoldsIt(): FileLock? =
+        try {
+            lock()
+        } catch (_: OverlappingFileLockException) {
+            null
+        }
+
+    private fun installHoldingLock(archives: List<ResolvedArchive>): List<String> {
         var installed = InstalledToolchain.read(dependencies).presentIn(dependencies)
-        removeForeign(installed)
+        val removed = removeForeign(installed)
         installed.write(dependencies)
 
         archives.filterNot(installed::matches).forEach { archive ->
@@ -55,12 +75,14 @@ internal class ToolchainInstaller(private val dependencies: Path, private val ex
             installed = installed.with(archive)
             installed.write(dependencies)
         }
+        return removed
     }
 
-    private fun removeForeign(installed: InstalledToolchain) {
+    private fun removeForeign(installed: InstalledToolchain): List<String> {
         val listed = InstalledToolchain.linesOf(dependencies.resolve(EXTRACTED_LIST))
         val foreign = listed.filter { name -> name !in installed.names && isSafeArchiveSegment(name) }
         foreign.forEach { name -> deleteIfPresent(dependencies.resolve(name)) }
+        return foreign
     }
 
     private fun extract(archive: ResolvedArchive) {

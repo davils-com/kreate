@@ -18,9 +18,17 @@ package com.davils.kreate.settings.wiring
 import com.davils.kreate.settings.NativeToolchainNames
 import org.gradle.api.IsolatedAction
 import org.gradle.api.Project
+import java.io.File
 
 internal class NativeToolchainDeclarationAction(private val declared: Boolean) : IsolatedAction<Project> {
     override fun execute(target: Project) {
-        target.extensions.extraProperties.set(NativeToolchainNames.SETTINGS_DECLARATION_PROPERTY, declared.toString())
+        val properties = target.extensions.extraProperties
+        properties.set(NativeToolchainNames.SETTINGS_DECLARATION_PROPERTY, declared.toString())
+
+        val chosenDirectory = target.providers.gradleProperty(NativeToolchainNames.DATA_DIRECTORY_PROPERTY)
+        if (chosenDirectory.isPresent) return
+
+        val directory = File(target.gradle.gradleUserHomeDir, NativeToolchainNames.DATA_DIRECTORY)
+        properties.set(NativeToolchainNames.DATA_DIRECTORY_PROPERTY, directory.absolutePath)
     }
 }

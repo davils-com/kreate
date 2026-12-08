@@ -91,8 +91,9 @@ dependencyResolutionManagement {
 
 It declares an Ivy repository on `https://download.jetbrains.com/kotlin/native` inside
 `exclusiveContent`: it serves the group `kotlin-native-toolchain` and nothing else. The verified
-toolchain has no opt-out. Without the repository the project still configures, so IDE sync and tasks
-that compile nothing keep working, but `kreateNativeToolchainInstall` fails and names the line to add.
+toolchain has no opt-out, and it needs the settings plugin, which also chooses the data directory
+below. Without the plugin or the repository the project still configures, so IDE sync and tasks that
+compile nothing keep working, but `kreateNativeToolchainInstall` fails and names what to add.
 
 After adding a native target, record the checksums and the locks once:
 
@@ -106,23 +107,31 @@ leg on another host finds every entry it needs.
 ### Where the toolchain lives
 
 %product% installs the toolchain into `kreate/konan` in the Gradle user home, apart from the
-`~/.konan` that other builds fill with archives nobody verified. Set the Gradle property
-`konan.data.dir` to move it; %product% keeps a value the build sets and installs there instead.
-`kreateNativeToolchainInstall` hashes every archive on each run and extracts only what changed. It
-holds a lock on the directory, so two builds that share it install one after the other.
+`~/.konan` that other builds fill with archives nobody verified. The Kotlin plugin reads its data
+directory from `konan.data.dir` once, while it is applied, so the settings plugin sets that property on
+every project before any plugin of the project applies. Set `konan.data.dir` as a Gradle property, in
+`gradle.properties` or with `-P`, to move the directory; %product% keeps that value and installs there
+instead.
 
-### The guard
+`kreateNativeToolchainInstall` hashes every archive on each run and extracts only what changed. It
+removes a directory the compiler listed in the data directory without %product% having installed it,
+and says so in a warning. It holds a lock on the directory, so two builds that share it install one
+after the other.
+
+### The guard and the audit
 
 `kreateNativeToolchainGuard` runs after the Kotlin plugin prepared its distribution and before every
-native compile, link and cinterop task. It fails the build when the dependencies directory lists an
-archive %product% did not install, or when the compiler's download cache holds a file. Either means
-the compiler fetched part of its toolchain itself, past dependency verification.
+native compile, link and cinterop task; `kreateNativeToolchainAudit` checks again after them. Each
+fails the build when the dependencies directory lists an archive %product% did not install, or when
+the compiler's download cache holds a file. Either means the compiler fetched part of its toolchain
+itself, past dependency verification, and the message names what to delete.
 
 ### Hosts
 
-%product% installs the toolchain on macOS on ARM64, Linux on x86_64 and Windows on x86_64, the hosts
-Kotlin/Native supports. On any other host it installs nothing; the configurations still resolve, so
-the locks stay complete.
+%product% installs the toolchain on macOS on ARM64, Linux on x86_64 and Windows on x86_64. On any
+other host, such as macOS on Intel, `kreateNativeToolchainInstall` fails, so no native task runs with a
+toolchain nobody verified; build the native targets on one of the three hosts. The configurations
+still resolve on every host, so the locks stay complete.
 
 ### What the advisories do not cover
 

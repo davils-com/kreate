@@ -17,6 +17,7 @@ package com.davils.kreate.functional
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import io.kotest.matchers.string.shouldNotContain
@@ -29,6 +30,10 @@ import kotlin.time.Duration.Companion.minutes
 private const val INSTALL_TASK: String = "kreateNativeToolchainInstall"
 
 private const val GUARD_TASK: String = "kreateNativeToolchainGuard"
+
+private const val AUDIT_TASK: String = "kreateNativeToolchainAudit"
+
+private const val DISTRIBUTION_PREFIX: String = "kotlin-native-prebuilt"
 
 private val TOOLCHAIN_DOWNLOAD_TIMEOUT: Duration = 60.minutes
 
@@ -64,6 +69,15 @@ private fun settingsWith(repositories: String): String =
     rootProject.name = "sample"
     """.trimIndent()
 
+private const val USER_HOME_MARKER: String = "USER_HOME="
+
+private const val PRINT_USER_HOME: String = """
+    tasks.register("printUserHome") {
+        val userHome = gradle.gradleUserHomeDir.absolutePath
+        doLast { println("USER_HOME=" + userHome) }
+    }
+"""
+
 private val KREATE_TARGETS_BUILD: String = """
     plugins {
         id("org.jetbrains.kotlin.multiplatform")
@@ -86,7 +100,7 @@ private val KREATE_TARGETS_BUILD: String = """
             }
         }
     }
-""".trimIndent()
+""".trimIndent() + "\n" + PRINT_USER_HOME.trimIndent()
 
 private val KOTLIN_TARGETS_BUILD: String = """
     plugins {
@@ -103,43 +117,66 @@ private val KOTLIN_TARGETS_BUILD: String = """
     kreate {
         ${KreateBuildFixture.platformBlock}
     }
-""".trimIndent()
+""".trimIndent() + "\n" + PRINT_USER_HOME.trimIndent()
+
+private fun includeOf(projectPath: String): String {
+    if (projectPath.isEmpty()) return ""
+    return "include(\":$projectPath\")"
+}
+
+private fun directoryOf(projectPath: String): String {
+    if (projectPath.isEmpty()) return ""
+    return "$projectPath/"
+}
 
 class NativeToolchainFunctionalTest : FunSpec({
     val workspace = kreateWorkspace()
-    val konanDirectory = workspace.resolve("konan")
-    val konanArgument = "-Pkonan.data.dir=${konanDirectory.absolutePath}"
 
-    fun newBuild(repositories: String, build: String): KreateBuildFixture {
+    fun newBuild(repositories: String, build: String, projectPath: String = ""): KreateBuildFixture {
         val fixture = KreateBuildFixture.createIn(workspace)
-        fixture.write("settings.gradle.kts", settingsWith(repositories))
-        fixture.write("build.gradle.kts", build)
-        fixture.writeKotlin("commonMain", "com/example/Sample.kt", SAMPLE)
-        fixture.writeKotlin("commonTest", "com/example/SampleCheck.kt", SAMPLE_CHECK)
+        fixture.write("settings.gradle.kts", settingsWith(repositories) + "\n" + includeOf(projectPath))
+        val prefix = directoryOf(projectPath)
+        fixture.write("${prefix}build.gradle.kts", build)
+        fixture.write("${prefix}src/commonMain/kotlin/com/example/Sample.kt", SAMPLE)
+        fixture.write("${prefix}src/commonTest/kotlin/com/example/SampleCheck.kt", SAMPLE_CHECK)
         return fixture
     }
 
-    fun verifiedBuild(build: String): KreateBuildFixture =
-        newBuild("kreateSettings.nativeToolchainRepository(this)", build)
+    fun verifiedBuild(build: String, projectPath: String = ""): KreateBuildFixture =
+        newBuild("kreateSettings.nativeToolchainRepository(this)", build, projectPath)
 
-    fun downloadCache(): List<String> {
-        val cache = File(konanDirectory, "dependencies/cache")
+    fun KreateBuildFixture.kreateDataDirectory(task: String): File {
+        val output = build(task).output
+        val line = output.lines().first { candidate -> candidate.startsWith(USER_HOME_MARKER) }
+        return File(line.removePrefix(USER_HOME_MARKER), "kreate/konan")
+    }
+
+    fun downloadCacheOf(dataDirectory: File): List<String> {
+        val cache = File(dataDirectory, "dependencies/cache")
         val entries = cache.listFiles().orEmpty()
         val names = entries.map(File::getName)
         return names.filterNot { name -> name == CACHE_LOCK }
     }
 
-    fun BuildResult.shouldHaveFetchedNothingItself() {
+    fun distributionsIn(dataDirectory: File): List<String> {
+        val entries = dataDirectory.listFiles().orEmpty()
+        val names = entries.map(File::getName)
+        return names.filter { name -> name.startsWith(DISTRIBUTION_PREFIX) }
+    }
+
+    fun BuildResult.shouldHaveFetchedNothingItself(dataDirectory: File, taskPrefix: String = ":") {
         output shouldNotContain COMPILER_DOWNLOAD
-        task(":$GUARD_TASK")?.outcome shouldBe TaskOutcome.SUCCESS
-        downloadCache().shouldBeEmpty()
+        task("$taskPrefix$GUARD_TASK")?.outcome shouldBe TaskOutcome.SUCCESS
+        task("$taskPrefix$AUDIT_TASK")?.outcome shouldBe TaskOutcome.SUCCESS
+        downloadCacheOf(dataDirectory).shouldBeEmpty()
+        distributionsIn(dataDirectory).shouldNotBeEmpty()
     }
 
     context("a native project without the toolchain repository") {
         test("configures and lists tasks without the toolchain repository") {
             val fixture = newBuild(repositories = "", build = KREATE_TARGETS_BUILD)
 
-            val output = fixture.build("tasks", "--all", konanArgument).output
+            val output = fixture.build("tasks", "--all").output
 
             output shouldContain INSTALL_TASK
             output shouldContain GUARD_TASK
@@ -148,55 +185,59 @@ class NativeToolchainFunctionalTest : FunSpec({
         test("fails the install without the toolchain repository and names the helper") {
             val fixture = newBuild(repositories = "", build = KREATE_TARGETS_BUILD)
 
-            val result = fixture.buildAndFail(INSTALL_TASK, konanArgument)
+            val result = fixture.buildAndFail(INSTALL_TASK)
 
             result.output shouldContain "kreateSettings.nativeToolchainRepository(this)"
         }
     }
 
     context("a native project with the toolchain repository") {
-        test("compiles linuxX64 and mingwX64 with nothing downloaded by the compiler")
+        test("compiles linuxX64 and mingwX64 in the Kreate data directory with nothing downloaded by the compiler")
             .config(
                 enabledOrReasonIf = requiresNativeToolchain,
                 tags = setOf(Slow),
                 timeout = TOOLCHAIN_DOWNLOAD_TIMEOUT
             ) {
                 val fixture = verifiedBuild(KREATE_TARGETS_BUILD)
+                val dataDirectory = fixture.kreateDataDirectory("printUserHome")
 
-                val result = fixture.build("linkDebugTestLinuxX64", "linkDebugTestMingwX64", konanArgument)
+                val result = fixture.build("linkDebugTestLinuxX64", "linkDebugTestMingwX64")
 
                 result.task(":linkDebugTestLinuxX64")?.outcome shouldBe TaskOutcome.SUCCESS
                 result.task(":linkDebugTestMingwX64")?.outcome shouldBe TaskOutcome.SUCCESS
-                result.shouldHaveFetchedNothingItself()
+                result.shouldHaveFetchedNothingItself(dataDirectory)
             }
 
-        test("verifies a project whose targets come from kotlin { }")
+        test("verifies a subproject whose targets come from kotlin { }")
             .config(
                 enabledOrReasonIf = requiresNativeToolchain,
                 tags = setOf(Slow),
                 timeout = TOOLCHAIN_DOWNLOAD_TIMEOUT
             ) {
-                val fixture = verifiedBuild(KOTLIN_TARGETS_BUILD)
+                val fixture = verifiedBuild(KOTLIN_TARGETS_BUILD, projectPath = "lib")
+                val dataDirectory = fixture.kreateDataDirectory(":lib:printUserHome")
 
-                val result = fixture.build("linkDebugTestLinuxX64", konanArgument)
+                val result = fixture.build(":lib:linkDebugTestLinuxX64")
 
-                result.task(":linkDebugTestLinuxX64")?.outcome shouldBe TaskOutcome.SUCCESS
-                result.shouldHaveFetchedNothingItself()
+                result.task(":lib:linkDebugTestLinuxX64")?.outcome shouldBe TaskOutcome.SUCCESS
+                result.shouldHaveFetchedNothingItself(dataDirectory, taskPrefix = ":lib:")
             }
 
-        test("reuses the configuration cache on the second run")
+        test("installs into the konan.data.dir the build sets and reuses the configuration cache")
             .config(
                 enabledOrReasonIf = requiresNativeToolchain,
                 tags = setOf(Slow),
                 timeout = TOOLCHAIN_DOWNLOAD_TIMEOUT
             ) {
                 val fixture = verifiedBuild(KREATE_TARGETS_BUILD)
-                fixture.build("compileKotlinLinuxX64", konanArgument)
+                val dataDirectory = workspace.resolve("own-konan")
+                val dataArgument = "-Pkonan.data.dir=${dataDirectory.absolutePath}"
+                fixture.build("compileKotlinLinuxX64", dataArgument)
 
-                val result = fixture.build("compileKotlinLinuxX64", konanArgument)
+                val result = fixture.build("compileKotlinLinuxX64", dataArgument)
 
                 result.output shouldContain "Configuration cache entry reused"
-                result.shouldHaveFetchedNothingItself()
+                result.shouldHaveFetchedNothingItself(dataDirectory)
             }
     }
 })

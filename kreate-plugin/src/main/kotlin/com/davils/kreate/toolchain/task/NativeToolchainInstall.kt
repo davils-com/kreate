@@ -43,9 +43,17 @@ private val TOOLCHAIN_LIMITS: ArchiveLimits = ArchiveLimits(
 
 private const val MISSING_REPOSITORY: String =
     "The project has a Kotlin/Native target, but the build declares no repository for its toolchain, so " +
-        "Gradle cannot verify LLVM, the sysroots, libffi and lldb before the compiler uses them. Declare it in " +
-        "settings.gradle.kts, inside dependencyResolutionManagement { repositories { } }: " +
-        "kreateSettings.nativeToolchainRepository(this)"
+        "Gradle cannot verify LLVM, the sysroots, libffi and lldb before the compiler uses them. Apply the " +
+        "plugin com.davils.kreate.settings in settings.gradle.kts and declare the repository inside " +
+        "dependencyResolutionManagement { repositories { } }: kreateSettings.nativeToolchainRepository(this)"
+
+private const val UNSUPPORTED_HOST: String =
+    "Kreate verifies the Kotlin/Native toolchain only on macOS on ARM64, Linux on x86_64 and Windows on " +
+        "x86_64. This host is none of them, so the compiler would download its toolchain unverified, and no " +
+        "native task runs here. Build the native targets on one of those hosts."
+
+private const val REMOVED_FOREIGN: String = "Removed %s from %s: the Kotlin/Native compiler had downloaded " +
+    "them itself, past dependency verification."
 
 @UntrackedTask(because = "It installs into the Kotlin/Native data directory, which it checks on every run")
 internal abstract class NativeToolchainInstall : KreateTask(
@@ -54,6 +62,9 @@ internal abstract class NativeToolchainInstall : KreateTask(
 ) {
     @get:Input
     abstract val repositoryMissing: Property<Boolean>
+
+    @get:Input
+    abstract val hostSupported: Property<Boolean>
 
     @get:Internal
     abstract val archiveNames: ListProperty<String>
@@ -66,6 +77,7 @@ internal abstract class NativeToolchainInstall : KreateTask(
 
     @TaskAction
     fun install() {
+        if (!hostSupported.get()) throw GradleException(UNSUPPORTED_HOST)
         if (repositoryMissing.get()) throw GradleException(MISSING_REPOSITORY)
 
         val names = archiveNames.get()
@@ -76,7 +88,9 @@ internal abstract class NativeToolchainInstall : KreateTask(
             ResolvedArchive(name, path, Sha256.hexOf(path))
         }
         val dependencies = dependenciesDirectory.get().asFile.toPath()
-        ToolchainInstaller(dependencies, ArchiveExtractor(TOOLCHAIN_LIMITS)).install(archives)
+        val installer = ToolchainInstaller(dependencies, ArchiveExtractor(TOOLCHAIN_LIMITS))
+        val removed = installer.install(archives)
+        if (removed.isNotEmpty()) logger.warn(REMOVED_FOREIGN.format(removed.joinToString(", "), dependencies))
         logger.info("Kotlin/Native toolchain: ${archives.size} verified archive(s) in $dependencies")
     }
 }

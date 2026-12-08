@@ -12,9 +12,10 @@ applies it, so those projects compile with Kotlin 2.5.0. Read the notes under Up
 
 Kreate declares the Kotlin/Native targets `linuxX64`, `macosArm64` and `mingwX64` and closes the gap a native
 build had: the compiler no longer downloads its toolchain past dependency verification. **A project with a
-Kotlin/Native target now needs `kreateSettings.nativeToolchainRepository(this)` in the repositories of its settings,
-and its checksums and locks written once more**; without the repository its native build fails and names the line to
-add.
+Kotlin/Native target now needs the settings plugin `com.davils.kreate.settings` with
+`kreateSettings.nativeToolchainRepository(this)` in the repositories of its settings, and its checksums and locks
+written once more**; without them its native build fails and names what to add. Native tasks run only on macOS on
+ARM64, Linux on x86_64 and Windows on x86_64.
 
 ### Upgrading
 
@@ -47,9 +48,11 @@ add.
   `kotlin { }`, Gradle resolves LLVM, the sysroots, libffi and lldb that `konan.properties` names, verifies them
   against `gradle/verification-metadata.xml` and records them in the locks, for macOS on ARM64, Linux on x86_64 and
   Windows on x86_64 at once. `kreateNativeToolchainInstall` extracts them, with bounded TAR and ZIP reading that
-  refuses entries outside their directory, into `kreate/konan` in the Gradle user home or into `konan.data.dir`, and
-  the compiler runs in `airplaneMode`. `kreateNativeToolchainGuard` fails the build when the compiler fetched
-  anything itself. The toolchain archives are verified and locked, but the assurance gate does not track their
+  refuses entries and links outside their directory, into `kreate/konan` in the Gradle user home, which the settings
+  plugin hands to the Kotlin plugin, or into the Gradle property `konan.data.dir`, and the compiler runs in
+  `airplaneMode`. `kreateNativeToolchainGuard` before the native tasks and `kreateNativeToolchainAudit` after them
+  fail the build when the compiler fetched anything itself. Targets that Kreate's C interoperation declares are
+  covered too. The toolchain archives are verified and locked, but the assurance gate does not track their
   vulnerabilities.
 - **The toolchain repository.** `kreateSettings.nativeToolchainRepository(repositories)` of
   `com.davils.kreate.settings` declares the repository of the toolchain inside `exclusiveContent`.

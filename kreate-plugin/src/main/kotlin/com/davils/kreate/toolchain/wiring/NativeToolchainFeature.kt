@@ -21,7 +21,7 @@ import com.davils.kreate.feature.KreateFeature
 import org.gradle.api.Project
 
 internal object NativeToolchainFeature : KreateFeature {
-    override val phase: FeaturePhase = FeaturePhase.TARGETS
+    override val phase: FeaturePhase = FeaturePhase.PLATFORM
 
     override fun apply(project: Project, extension: KreateExtension) {
         project.installNativeToolchain()

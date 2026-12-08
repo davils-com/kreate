@@ -38,4 +38,12 @@ public object ToolchainTaskNames {
      * @since 5.8.0
      */
     public const val GUARD: String = "kreateNativeToolchainGuard"
+
+    /**
+     * Runs after the native compile, link and cinterop tasks and fails the build when the
+     * Kotlin/Native compiler downloaded anything itself while they ran.
+     *
+     * @since 5.8.0
+     */
+    public const val AUDIT: String = "kreateNativeToolchainAudit"
 }

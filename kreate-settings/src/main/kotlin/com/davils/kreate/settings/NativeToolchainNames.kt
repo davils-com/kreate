@@ -54,4 +54,21 @@ public object NativeToolchainNames {
      * @since 5.8.0
      */
     public const val SETTINGS_DECLARATION_PROPERTY: String = "kreate.nativeToolchainRepository.declared"
+
+    /**
+     * The property the Kotlin Gradle plugin reads the Kotlin/Native data directory from. The settings
+     * plugin sets it as an extra property of every project before the project's plugins apply, unless
+     * the build sets it as a Gradle property.
+     *
+     * @since 5.8.0
+     */
+    public const val DATA_DIRECTORY_PROPERTY: String = "konan.data.dir"
+
+    /**
+     * The Kotlin/Native data directory Kreate installs the verified toolchain into, relative to the
+     * Gradle user home.
+     *
+     * @since 5.8.0
+     */
+    public const val DATA_DIRECTORY: String = "kreate/konan"
 }
