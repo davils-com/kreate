@@ -60,7 +60,7 @@ class KonanPropertiesTest : FunSpec({
         test("lists the toolchain of Linux") {
             fixture().toolchainOf(KonanHost.LINUX_X64, ALL_TARGETS) shouldContainExactly listOf(
                 root("libffi-3.2.1-2-linux-x86-64"),
-                ToolchainArchive("llvm-21-x86_64-linux-dev-116", "resources/llvm/21-x86_64-linux"),
+                ToolchainArchive("llvm-21-x86_64-linux-essentials-116", "resources/llvm/21-x86_64-linux"),
                 root("lldb-4-linux"),
                 root(MINGW_TOOLCHAIN),
                 root(GCC_TOOLCHAIN)
@@ -70,7 +70,7 @@ class KonanPropertiesTest : FunSpec({
         test("lists the toolchain of Windows") {
             fixture().toolchainOf(KonanHost.MINGW_X64, ALL_TARGETS) shouldContainExactly listOf(
                 root("libffi-3.3-windows-x64-1"),
-                ToolchainArchive("llvm-21-x86_64-windows-dev-150", "resources/llvm/21-x86_64-windows"),
+                ToolchainArchive("llvm-21-x86_64-windows-essentials-150", "resources/llvm/21-x86_64-windows"),
                 root("lldb-2-windows"),
                 root(MINGW_TOOLCHAIN),
                 root(GCC_TOOLCHAIN)
@@ -82,6 +82,36 @@ class KonanPropertiesTest : FunSpec({
 
             archives.map { it.name } shouldNotContain GCC_TOOLCHAIN
             archives.map { it.name } shouldNotContain MINGW_TOOLCHAIN
+        }
+
+        test("lists the LLVM for users of every host, as the distribution of that host does") {
+            val properties = propertiesOf(
+                """
+                    llvmHome.linux_x64 = ${'$'}llvm.linux_x64.user
+                    llvmHome.macos_arm64 = ${'$'}llvm.macos_arm64.dev
+                    llvm.linux_x64.dev = llvm-21-x86_64-linux-dev-116
+                    llvm.linux_x64.user = llvm-21-x86_64-linux-essentials-116
+                    llvm.macos_arm64.dev = llvm-21-aarch64-macos-dev-97
+                    llvm.macos_arm64.user = llvm-21-aarch64-macos-essentials-97
+                """.trimIndent()
+            )
+
+            properties.toolchainOf(KonanHost.LINUX_X64, emptySet()) shouldBe
+                listOf(root("llvm-21-x86_64-linux-essentials-116"))
+            properties.toolchainOf(KonanHost.MACOS_ARM64, emptySet()) shouldBe
+                listOf(root("llvm-21-aarch64-macos-essentials-97"))
+        }
+
+        test("keeps the LLVM for developers when no build for users exists") {
+            val properties = propertiesOf(
+                """
+                    llvmHome.mingw_x64 = ${'$'}llvm.mingw_x64.dev
+                    llvm.mingw_x64.dev = llvm-21-x86_64-windows-dev-150
+                """.trimIndent()
+            )
+
+            properties.toolchainOf(KonanHost.MINGW_X64, emptySet()) shouldBe
+                listOf(root("llvm-21-x86_64-windows-dev-150"))
         }
 
         test("never lists Xcode content") {
