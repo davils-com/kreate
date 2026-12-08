@@ -22,6 +22,8 @@ import java.io.File
 
 private const val WINDOWS_MARKER: String = "win"
 
+private const val LINUX_MARKER: String = "linux"
+
 private const val NATIVE_TOOLCHAIN_VARIABLE: String = "KREATE_REQUIRE_NATIVE"
 
 private val WELL_KNOWN_DIRECTORIES: List<String> = listOf("/opt/homebrew/bin", "/usr/local/bin", "/usr/bin")
@@ -33,6 +35,8 @@ val requiresTrivy: EnabledOrReasonIf = { requireTool("trivy", "KREATE_REQUIRE_TR
 val requiresPosixShell: EnabledOrReasonIf = { posixShell() }
 
 val requiresNativeToolchain: EnabledOrReasonIf = { nativeToolchainRequested() }
+
+val requiresLinuxNativeTests: EnabledOrReasonIf = { linuxNativeTestsRequested() }
 
 fun isWindows(): Boolean {
     val operatingSystem = System.getProperty("os.name")
@@ -49,6 +53,13 @@ private fun nativeToolchainRequested(): Enabled {
     return Enabled.disabled(
         "the Kotlin/Native toolchain downloads several hundred MB; set $NATIVE_TOOLCHAIN_VARIABLE to run it"
     )
+}
+
+private fun linuxNativeTestsRequested(): Enabled {
+    val operatingSystem = System.getProperty("os.name")
+    val isLinux = operatingSystem.lowercase().contains(LINUX_MARKER)
+    if (!isLinux) return Enabled.disabled("the tests of the linuxX64 target run only on a Linux host")
+    return nativeToolchainRequested()
 }
 
 private fun requireTool(tool: String, requiredVariable: String): Enabled {
