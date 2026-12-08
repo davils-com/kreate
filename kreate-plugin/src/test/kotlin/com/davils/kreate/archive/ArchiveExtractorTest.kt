@@ -47,6 +47,10 @@ private const val READABLE: Int = 0x1A4
 
 private const val NAME_FIELD: Int = 100
 
+private const val CENTRAL_SIZE: Int = 24
+
+private const val CENTRAL_NAME: Int = 46
+
 private fun directory(name: String): ByteArray = tarBlock(name, type = '5')
 
 private fun symbolicLink(name: String, target: String): ByteArray = tarBlock(name, type = '2', linkName = target)
@@ -64,6 +68,16 @@ class ArchiveExtractorTest : FunSpec({
         archive.writeBytes(gzip(tarArchive(*parts)))
         return archive
     }
+
+    fun zipArchiveOf(bytes: ByteArray): Path {
+        val archives = workspace.resolve("archives").createDirectories()
+        val archive = Files.createTempFile(archives, "archive", ".zip")
+        archive.writeBytes(bytes)
+        return archive
+    }
+
+    fun extractZip(archive: Path, target: Path, limits: ArchiveLimits = ArchiveLimits()): ArchiveExtraction =
+        ArchiveExtractor(limits).extractZip(archive, target)
 
     fun targetDirectory(): Path {
         val output = workspace.resolve("output").createDirectories()
@@ -245,6 +259,75 @@ class ArchiveExtractorTest : FunSpec({
             shouldThrow<ArchiveException.LimitExceeded> {
                 TarArchiveReader(ArchiveBudget(limits)).readAll(ByteArrayInputStream(tarArchive(tarFile("l", content))))
             }
+        }
+    }
+
+    context("ZIP archives") {
+        test("extracts a ZIP archive") {
+            val archive = zipArchiveOf(
+                zipOf("lib/" to ByteArray(0), "bin/tool.exe" to "x".toByteArray(), "README" to "yz".toByteArray())
+            )
+            val target = targetDirectory()
+
+            val extraction = extractZip(archive, target)
+
+            target.resolve("lib").isDirectory() shouldBe true
+            target.resolve("bin/tool.exe").readText() shouldBe "x"
+            target.resolve("README").readText() shouldBe "yz"
+            extraction.entries shouldBe 3
+            extraction.bytes shouldBe 3L
+        }
+
+        listOf("../evil", "/etc/evil").forEach { name ->
+            test("refuses the ZIP entry $name, which leaves the target") {
+                val archive = zipArchiveOf(zipOf(name to "x".toByteArray()))
+
+                shouldThrow<ArchiveException.Malformed> { extractZip(archive, targetDirectory()) }
+
+                outputLeftOver() shouldBe emptyList()
+            }
+        }
+
+        test("stops a ZIP archive at the byte limit") {
+            val archive = zipArchiveOf(zipOf("big" to ByteArray(8 * KIB)))
+
+            shouldThrow<ArchiveException.LimitExceeded> {
+                extractZip(archive, targetDirectory(), ArchiveLimits(maxExtractedBytes = 4L * KIB))
+            }
+
+            outputLeftOver() shouldBe emptyList()
+        }
+
+        test("stops a ZIP archive at the entry limit") {
+            val archive = zipArchiveOf(zipOf("a" to ByteArray(1), "b" to ByteArray(1)))
+
+            shouldThrow<ArchiveException.LimitExceeded> {
+                extractZip(archive, targetDirectory(), ArchiveLimits(maxEntries = 1))
+            }
+        }
+
+        mapOf("smaller" to 2, "larger" to 4 * KIB).forEach { (comparison, declaredSize) ->
+            test("refuses a ZIP whose entry size is $comparison than its content") {
+                val bytes = zipOf("lying" to ByteArray(KIB) { index -> index.toByte() })
+                val archive = zipArchiveOf(bytes.withInt(bytes.centralHeader() + CENTRAL_SIZE, declaredSize))
+
+                shouldThrow<ArchiveException.Malformed> { extractZip(archive, targetDirectory()) }
+
+                outputLeftOver() shouldBe emptyList()
+            }
+        }
+
+        test("refuses a ZIP that names an entry twice") {
+            val bytes = zipOf("a" to byteArrayOf(1), "b" to byteArrayOf(2))
+            val archive = zipArchiveOf(bytes.withByte(bytes.centralHeader(1) + CENTRAL_NAME, 'a'.code))
+
+            shouldThrow<ArchiveException.Malformed> { extractZip(archive, targetDirectory()) }
+        }
+
+        test("refuses bytes that are not a ZIP archive") {
+            val archive = zipArchiveOf("not a zip".toByteArray())
+
+            shouldThrow<ArchiveException.Malformed> { extractZip(archive, targetDirectory()) }
         }
     }
 

@@ -20,12 +20,17 @@ import java.io.IOException
 import java.io.InputStream
 import java.nio.file.Files
 import java.nio.file.Path
+import java.util.zip.ZipEntry
+import java.util.zip.ZipException
+import java.util.zip.ZipFile
 import kotlin.io.path.ExperimentalPathApi
 import kotlin.io.path.deleteRecursively
 
 private const val STAGING_SUFFIX: String = "-extracting-"
 
 private const val RETIRED_SUFFIX: String = "-replaced-"
+
+private const val ZIP_FILE_MODE: Int = 0x1A4
 
 internal class ArchiveExtractor(private val limits: ArchiveLimits) {
     fun extractTarGz(archive: Path, target: Path): ArchiveExtraction = extractInto(target) { writer ->
@@ -34,6 +39,15 @@ internal class ArchiveExtractor(private val limits: ArchiveLimits) {
             reader.forEachStreamedGzipEntry(BufferedInputStream(raw)) { header, content ->
                 write(writer, header, content)
             }
+        }
+    }
+
+    fun extractZip(archive: Path, target: Path): ArchiveExtraction = extractInto(target) { writer ->
+        val budget = ArchiveBudget(limits)
+        try {
+            ZipFile(archive.toFile()).use { zip -> writeZipEntries(zip, writer, budget) }
+        } catch (cause: ZipException) {
+            throw ArchiveException.Malformed("The ZIP archive could not be read: $cause", cause)
         }
     }
 
@@ -59,6 +73,28 @@ internal class ArchiveExtractor(private val limits: ArchiveLimits) {
             ArchiveEntryKind.SYMBOLIC_LINK -> writer.symbolicLink(header.name, linkTargetOf(header))
             ArchiveEntryKind.HARD_LINK -> writer.hardLink(header.name, linkTargetOf(header))
             ArchiveEntryKind.SPECIAL -> throw ArchiveException.Malformed("The archive holds a device or a pipe.")
+        }
+    }
+
+    private fun writeZipEntries(zip: ZipFile, writer: ArchiveWriter, budget: ArchiveBudget) {
+        val names = mutableSetOf<String>()
+        val entries = zip.entries()
+        entries.asSequence().forEach { entry ->
+            budget.chargeEntry()
+            if (!names.add(entry.name)) throw ArchiveException.Malformed("The ZIP archive names an entry twice.")
+            writeZipEntry(zip, entry, writer, budget)
+        }
+    }
+
+    private fun writeZipEntry(zip: ZipFile, entry: ZipEntry, writer: ArchiveWriter, budget: ArchiveBudget) {
+        if (entry.isDirectory) {
+            writer.directory(entry.name)
+            return
+        }
+
+        budget.chargeBytes(entry.size)
+        zip.getInputStream(entry).use { stream ->
+            writer.file(entry.name, ZIP_FILE_MODE, DeclaredSizeContent(stream, entry.size))
         }
     }
 
