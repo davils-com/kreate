@@ -65,6 +65,14 @@ public abstract class MultiplatformTargetsExtension @Inject constructor(
     public val wasmJs: SetProperty<WebEnvironment> =
         factory.setProperty(WebEnvironment::class.java).convention(emptySet())
 
+    /**
+     * The Kotlin/Native targets. Empty by default, which declares none.
+     *
+     * @since 5.8.0
+     */
+    public val native: SetProperty<NativeTarget> =
+        factory.setProperty(NativeTarget::class.java).convention(emptySet())
+
     @Transient
     private var declaration: Action<MultiplatformTargetsExtension>? = null
 

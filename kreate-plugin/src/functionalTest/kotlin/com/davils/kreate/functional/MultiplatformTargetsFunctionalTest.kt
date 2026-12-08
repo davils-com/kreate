@@ -92,6 +92,36 @@ class MultiplatformTargetsFunctionalTest : FunSpec({
         return fixture
     }
 
+    fun KreateBuildFixture.writeNativeTargetsBuild() {
+        write(
+            "build.gradle.kts",
+            """
+            plugins {
+                id("org.jetbrains.kotlin.multiplatform")
+                id("com.davils.kreate")
+            }
+
+            group = "com.example"
+
+            kreate {
+                ${KreateBuildFixture.platformBlock}
+
+                platform {
+                    multiplatform {
+                        targets {
+                            native = setOf(
+                                com.davils.kreate.platform.NativeTarget.LINUX_X64,
+                                com.davils.kreate.platform.NativeTarget.MACOS_ARM64,
+                                com.davils.kreate.platform.NativeTarget.MINGW_X64
+                            )
+                        }
+                    }
+                }
+            }
+            """.trimIndent()
+        )
+    }
+
     fun KreateBuildFixture.writeTargetsBuild(kreateBlock: String = "", extra: String = "") {
         write(
             "build.gradle.kts",
@@ -139,6 +169,17 @@ class MultiplatformTargetsFunctionalTest : FunSpec({
             output shouldNotContain "jsBrowserTest"
         }
 
+        test("declares the native targets the kreate block asks for") {
+            val fixture = newBuild()
+            fixture.writeNativeTargetsBuild()
+
+            val output = fixture.build("tasks", "--all").output
+
+            output shouldContain "compileKotlinLinuxX64"
+            output shouldContain "compileKotlinMacosArm64"
+            output shouldContain "compileKotlinMingwX64"
+        }
+
         test("compiles every target from the settings repositories alone") {
             val fixture = newBuild()
             fixture.writeTargetsBuild()
@@ -182,6 +223,28 @@ class MultiplatformTargetsFunctionalTest : FunSpec({
             val output = fixture.build("kreateTrivySecretScan", "kotlinStoreYarnLock", "--dry-run").output
 
             output.indexOf(":kotlinStoreYarnLock") shouldBeLessThan output.indexOf(":kreateTrivySecretScan")
+        }
+
+        test("fails when a project with the Kotlin JVM plugin asks for native targets") {
+            val fixture = newBuild()
+            fixture.writeSettings()
+            fixture.writeBuild(
+                kreateBlock = """
+                    ${KreateBuildFixture.platformBlock}
+
+                    platform {
+                        multiplatform {
+                            targets {
+                                native = setOf(com.davils.kreate.platform.NativeTarget.LINUX_X64)
+                            }
+                        }
+                    }
+                """.trimIndent()
+            )
+
+            val result = fixture.buildAndFail("help")
+
+            result.output shouldContain "asks Kreate for multiplatform targets"
         }
 
         test("fails when a project with the Kotlin JVM plugin asks for targets") {
