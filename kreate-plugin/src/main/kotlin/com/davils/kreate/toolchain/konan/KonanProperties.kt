@@ -32,7 +32,13 @@ private const val ROOT_DIRECTORY: String = ""
 
 private const val DEPENDENCIES_KEY: String = "dependencies"
 
-private val HOST_KEYS: List<String> = listOf("llvmHome", "libffiDir", DEPENDENCIES_KEY)
+private const val LLVM_HOME_KEY: String = "llvmHome"
+
+private const val DEVELOPER_SUFFIX: String = ".dev"
+
+private const val USER_SUFFIX: String = ".user"
+
+private val HOST_KEYS: List<String> = listOf(LLVM_HOME_KEY, "libffiDir", DEPENDENCIES_KEY)
 
 private val WHITESPACE: Regex = Regex("\\s+")
 
@@ -47,7 +53,17 @@ internal class KonanProperties(private val properties: Properties) {
 
     private fun archiveNamesOf(key: String): List<String> {
         val value = properties.getProperty(key) ?: return emptyList()
-        return tokensOf(value).flatMap { token -> resolve(token, visiting = setOf(key)) }
+        val tokens = tokensOf(value).map { token -> userBuildOf(key, token) }
+        return tokens.flatMap { token -> resolve(token, visiting = setOf(key)) }
+    }
+
+    private fun userBuildOf(key: String, token: String): String {
+        val isDeveloperBuild = token.startsWith(REFERENCE_PREFIX) && token.endsWith(DEVELOPER_SUFFIX)
+        if (!key.startsWith(LLVM_HOME_KEY) || !isDeveloperBuild) return token
+        val userToken = token.removeSuffix(DEVELOPER_SUFFIX) + USER_SUFFIX
+        val userKey = userToken.removePrefix(REFERENCE_PREFIX)
+        if (properties.getProperty(userKey) == null) return token
+        return userToken
     }
 
     private fun resolve(token: String, visiting: Set<String>): List<String> {
