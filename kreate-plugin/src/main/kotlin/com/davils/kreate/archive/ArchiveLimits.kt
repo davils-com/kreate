@@ -19,11 +19,15 @@ package com.davils.kreate.archive
 internal data class ArchiveLimits(
     val maxExtractedBytes: Long = DEFAULT_MAX_EXTRACTED_BYTES,
     val maxEntries: Int = DEFAULT_MAX_ENTRIES,
-    val maxNestingDepth: Int = DEFAULT_MAX_NESTING_DEPTH
+    val maxNestingDepth: Int = DEFAULT_MAX_NESTING_DEPTH,
+    val maxBufferedBytes: Int = DEFAULT_MAX_BUFFERED_BYTES,
+    val maxHeaderBytes: Int = DEFAULT_MAX_HEADER_BYTES
 ) {
     companion object {
         const val DEFAULT_MAX_EXTRACTED_BYTES: Long = 512L * 1024 * 1024
         const val DEFAULT_MAX_ENTRIES: Int = 65_535
         const val DEFAULT_MAX_NESTING_DEPTH: Int = 4
+        const val DEFAULT_MAX_BUFFERED_BYTES: Int = 512 * 1024 * 1024
+        const val DEFAULT_MAX_HEADER_BYTES: Int = 64 * 1024
     }
 }

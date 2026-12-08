@@ -24,7 +24,7 @@ import com.davils.kore.core.budget.WorkBudget
 private const val ENTRIES: String = "archive entries"
 private const val EXTRACTED_BYTES: String = "extracted archive bytes"
 
-internal class ArchiveBudget(private val limits: ArchiveLimits = ArchiveLimits()) {
+internal class ArchiveBudget(val limits: ArchiveLimits = ArchiveLimits()) {
     private val entryBudget = WorkBudget(maximum = limits.maxEntries.toLong(), limit = ENTRIES)
     private val byteBudget = WorkBudget(maximum = limits.maxExtractedBytes, limit = EXTRACTED_BYTES)
     private var nestingDepth: Int = 0
