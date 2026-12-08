@@ -59,6 +59,7 @@ internal fun Project.initializeKotlinAbiValidation(extension: ApiValidationExten
 @OptIn(ExperimentalAbiValidation::class)
 private fun KotlinAbiValidationExtension.configureFrom(extension: ApiValidationExtension) {
     referenceDumpDir.set(extension.apiDirectory)
+    keepLocallyUnsupportedTargets.set(true)
 
     val ignoredPackagePatterns = extension.ignoredPackages.map { packages ->
         packages.map { name -> name + SUBPACKAGE_WILDCARD }
