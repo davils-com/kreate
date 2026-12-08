@@ -21,6 +21,7 @@ import com.davils.kreate.gradle.GradlePluginId
 import com.davils.kreate.gradle.KotlinPluginId
 import com.davils.kreate.local.wiring.excludeLocalVersions
 import com.davils.kreate.platform.wiring.declareTargetsWhileEvaluated
+import com.davils.kreate.testing.wiring.applySymbolProcessingForNative
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.create
@@ -32,7 +33,9 @@ import org.gradle.kotlin.dsl.create
  * been evaluated, so that each feature reads the configuration the consumer declared. On a Kotlin
  * Multiplatform project it applies `maven-publish` as soon as the Kotlin plugin is applied, because the
  * Kotlin plugin creates its publications only for a `maven-publish` applied while the build script is
- * evaluated.
+ * evaluated. For the same reason it applies KSP as soon as a Kotlin/Native target is declared: the
+ * Kotlin plugin hands the compilations of a native target to its compiler plugins before the build
+ * script has been evaluated, so KSP applied later would never process them.
  *
  * @since 4.0.0
  */
@@ -47,7 +50,10 @@ public class KreatePlugin : Plugin<Project> {
         val extension = project.extensions.create<KreateExtension>(EXTENSION_NAME)
         project.excludeLocalVersions()
         val pluginManager = project.pluginManager
-        pluginManager.withPlugin(KotlinPluginId.MULTIPLATFORM) { pluginManager.apply(GradlePluginId.MAVEN_PUBLISH) }
+        pluginManager.withPlugin(KotlinPluginId.MULTIPLATFORM) {
+            pluginManager.apply(GradlePluginId.MAVEN_PUBLISH)
+            project.applySymbolProcessingForNative()
+        }
         extension.platform.multiplatform.targets.declareWith { project.declareTargetsWhileEvaluated(this) }
         project.afterEvaluate { KreateFeatures.applyAll(this, extension) }
     }

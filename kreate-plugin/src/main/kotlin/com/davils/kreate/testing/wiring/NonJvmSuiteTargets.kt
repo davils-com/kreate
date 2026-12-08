@@ -82,6 +82,7 @@ private fun Project.shareWith(target: KotlinTarget, suite: TestSuiteExtension, s
     addSuiteDependencies(suite, testSourceSet.name)
     addKotestBundle(suite, implementationName(testSourceSet.name), SuitePlatform.NON_JVM)
     if (suite.kotest.enabled.get()) acceptGeneratedKotestEntry(target)
+    if (suite.kotest.enabled.get()) feedSymbolProcessorsOfTests(target)
 }
 
 private fun acceptGeneratedKotestEntry(target: KotlinTarget) {
