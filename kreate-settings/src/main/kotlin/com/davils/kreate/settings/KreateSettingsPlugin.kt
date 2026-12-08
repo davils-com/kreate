@@ -27,6 +27,7 @@ import com.davils.kreate.settings.wiring.LocalModeState
 import com.davils.kreate.settings.wiring.LocalResolutionAction
 import com.davils.kreate.settings.wiring.LocalRouteAction
 import com.davils.kreate.settings.wiring.LocalStateWrite
+import com.davils.kreate.settings.wiring.NativeToolchainDeclarationAction
 import com.davils.kreate.settings.wiring.announceLocalMode
 import com.davils.kreate.settings.wiring.checkLocalOrigins
 import com.davils.kreate.settings.wiring.checkSettingsClasspath
@@ -132,6 +133,7 @@ public class KreateSettingsPlugin : Plugin<Settings> {
             settings.shareWorkspaceMembers()
             settings.shareLocalRepositoryRoute(state)
             settings.installLocalResolution(extension, state)
+            settings.shareToolchainDeclaration()
         }
     }
 }
@@ -149,6 +151,12 @@ private fun Settings.shareLocalRepositoryRoute(state: LocalModeState) {
     val route = state.routeIn(this)
     val isActive = state.mode is LocalMode.Active
     gradle.lifecycle.beforeProject(LocalRouteAction(route.name, isActive))
+}
+
+private fun Settings.shareToolchainDeclaration() {
+    val repositories = dependencyResolutionManagement.repositories
+    val declared = repositories.findByName(NativeToolchainNames.REPOSITORY_NAME) != null
+    gradle.lifecycle.beforeProject(NativeToolchainDeclarationAction(declared))
 }
 
 private fun Settings.installLocalResolution(extension: KreateSettingsExtension, state: LocalModeState) {

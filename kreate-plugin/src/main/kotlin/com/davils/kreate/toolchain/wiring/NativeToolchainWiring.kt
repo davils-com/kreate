@@ -1,0 +1,98 @@
+/*
+ * Copyright 2026 Davils
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.davils.kreate.toolchain.wiring
+
+import com.davils.kreate.host.HostPlatform
+import com.davils.kreate.settings.NativeToolchainNames
+import com.davils.kreate.toolchain.ToolchainTaskNames
+import com.davils.kreate.toolchain.konan.KonanHost
+import com.davils.kreate.toolchain.task.NativeToolchainInstall
+import org.gradle.api.Project
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedArtifactResult
+import org.gradle.api.tasks.TaskProvider
+import org.jetbrains.kotlin.gradle.plugin.getKotlinPluginVersion
+import org.jetbrains.kotlin.gradle.tasks.CInteropProcess
+import org.jetbrains.kotlin.gradle.tasks.KotlinNativeCompile
+import org.jetbrains.kotlin.gradle.tasks.KotlinNativeLink
+
+private const val DOWNLOAD_DISTRIBUTION_TASK: String = "downloadKotlinNativeDistribution"
+
+private const val INSTALLATION_SERVICE: String = "kreateNativeToolchainInstallation"
+
+private const val AIRPLANE_MODE: String = "-Xoverride-konan-properties=airplaneMode=true"
+
+private const val NOT_DECLARED: String = "false"
+
+internal fun Project.installNativeToolchain() {
+    val targets = nativeTargetNames()
+    if (targets.isEmpty()) return
+
+    val currentHost = KonanHost.forPlatform(HostPlatform.current())
+    val repositoryMissing = isToolchainRepositoryMissing()
+    val request = ToolchainRequest(
+        kotlinVersion = getKotlinPluginVersion(),
+        targets = targets,
+        readingHost = currentHost ?: KonanHost.LINUX_X64,
+        repositoryMissing = repositoryMissing
+    )
+    registerToolchainSources(request)
+    if (currentHost == null) return
+
+    val install = registerInstall(currentHost, repositoryMissing)
+    runBeforeNativeTools(install)
+}
+
+private fun Project.isToolchainRepositoryMissing(): Boolean {
+    val settingsDeclaration = extensions.extraProperties.properties[NativeToolchainNames.SETTINGS_DECLARATION_PROPERTY]
+    val declaredInProject = repositories.findByName(NativeToolchainNames.REPOSITORY_NAME) != null
+    return settingsDeclaration?.toString() == NOT_DECLARED && !declaredInProject
+}
+
+private fun Project.registerInstall(host: KonanHost, repositoryMissing: Boolean): TaskProvider<NativeToolchainInstall> {
+    val installation = gradle.sharedServices.registerIfAbsent(INSTALLATION_SERVICE, ToolchainInstallation::class.java) {
+        maxParallelUsages.set(1)
+    }
+    val toolchain = configurations.named(toolchainConfigurationName(host))
+    val artifacts = toolchain.flatMap { configuration -> configuration.incoming.artifacts.resolvedArtifacts }
+    val dependenciesDirectory = konanDependenciesDirectory()
+
+    return tasks.register(ToolchainTaskNames.INSTALL, NativeToolchainInstall::class.java) {
+        this.repositoryMissing.set(repositoryMissing)
+        archiveNames.set(artifacts.map { resolved -> resolved.map(::archiveNameOf) })
+        archiveFiles.set(artifacts.map { resolved -> resolved.map { artifact -> artifact.file } })
+        this.dependenciesDirectory.set(dependenciesDirectory)
+        usesService(installation)
+    }
+}
+
+private fun archiveNameOf(artifact: ResolvedArtifactResult): String {
+    val component = artifact.id.componentIdentifier
+    return (component as ModuleComponentIdentifier).module
+}
+
+private fun Project.runBeforeNativeTools(install: TaskProvider<NativeToolchainInstall>) {
+    tasks.matching { task -> task.name == DOWNLOAD_DISTRIBUTION_TASK }.configureEach { dependsOn(install) }
+    tasks.withType(CInteropProcess::class.java).configureEach { dependsOn(install) }
+    tasks.withType(KotlinNativeCompile::class.java).configureEach {
+        dependsOn(install)
+        compilerOptions.freeCompilerArgs.add(AIRPLANE_MODE)
+    }
+    tasks.withType(KotlinNativeLink::class.java).configureEach {
+        dependsOn(install)
+        toolOptions.freeCompilerArgs.add(AIRPLANE_MODE)
+    }
+}

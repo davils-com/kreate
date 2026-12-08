@@ -1251,6 +1251,12 @@ public abstract class com/davils/kreate/testing/TestsReportExtension {
 	public final fun getXml ()Lorg/gradle/api/provider/Property;
 }
 
+public final class com/davils/kreate/toolchain/ToolchainTaskNames {
+	public static final field GUARD Ljava/lang/String;
+	public static final field INSTALL Ljava/lang/String;
+	public static final field INSTANCE Lcom/davils/kreate/toolchain/ToolchainTaskNames;
+}
+
 public abstract class com/davils/kreate/trivy/TrivyDirectoryScanExtension {
 	public fun <init> (Lorg/gradle/api/model/ObjectFactory;)V
 	public final fun getEnabled ()Lorg/gradle/api/provider/Property;

@@ -31,15 +31,26 @@ internal class TarArchiveReader(private val budget: ArchiveBudget) {
     }
 
     fun forEachStreamedEntry(archive: InputStream, action: (TarHeader, InputStream) -> Unit) {
-        try {
-            readEntries(archive, action)
-        } catch (cause: IOException) {
-            throw ArchiveException.Malformed("The tar archive could not be read: $cause", cause)
+        scan(archive) { header, content ->
+            action(header, content)
+            true
         }
     }
 
     fun forEachStreamedGzipEntry(archive: InputStream, action: (TarHeader, InputStream) -> Unit) {
         gunzipped(archive) { stream -> forEachStreamedEntry(stream, action) }
+    }
+
+    fun findGzipEntry(archive: InputStream, matches: (TarHeader) -> Boolean): ArchiveEntry? {
+        var found: ArchiveEntry? = null
+        gunzipped(archive) { stream ->
+            scan(stream) { header, content ->
+                val isMatch = header.kind == ArchiveEntryKind.FILE && matches(header)
+                if (isMatch) found = inMemory(header, content)
+                !isMatch
+            }
+        }
+        return found
     }
 
     fun readAll(archive: InputStream): List<ArchiveEntry> = buildList { forEachEntry(archive, ::add) }
@@ -52,14 +63,22 @@ internal class TarArchiveReader(private val budget: ArchiveBudget) {
         }
     }
 
-    private fun readEntries(archive: InputStream, action: (TarHeader, InputStream) -> Unit) {
+    private fun scan(archive: InputStream, action: (TarHeader, InputStream) -> Boolean) {
+        try {
+            readEntries(archive, action)
+        } catch (cause: IOException) {
+            throw ArchiveException.Malformed("The tar archive could not be read: $cause", cause)
+        }
+    }
+
+    private fun readEntries(archive: InputStream, action: (TarHeader, InputStream) -> Boolean) {
         var overrides = TarOverrides.NONE
         var block = readBlock(archive)
         while (!isZeroBlock(block)) {
             budget.chargeEntry()
             val header = TarHeader.parse(block)
             budget.chargeBytes(header.size)
-            overrides = readExtensionOrEntry(archive, header, overrides, action)
+            overrides = readExtensionOrEntry(archive, header, overrides, action) ?: return
             block = readBlock(archive)
         }
 
@@ -72,13 +91,21 @@ internal class TarArchiveReader(private val budget: ArchiveBudget) {
         archive: InputStream,
         header: TarHeader,
         overrides: TarOverrides,
-        action: (TarHeader, InputStream) -> Unit
-    ): TarOverrides {
+        action: (TarHeader, InputStream) -> Boolean
+    ): TarOverrides? {
         val extension = header.extension
         if (extension != null) return overrides.with(extension, readExtension(archive, header))
+        return readEntry(archive, overrides.appliedTo(header), action)
+    }
 
+    private fun readEntry(
+        archive: InputStream,
+        header: TarHeader,
+        action: (TarHeader, InputStream) -> Boolean
+    ): TarOverrides? {
         val content = TarEntryContent(archive, header.size)
-        action(overrides.appliedTo(header), content)
+        if (!action(header, content)) return null
+
         content.skipRemaining()
         skipPadding(archive, header.size)
         return TarOverrides.NONE

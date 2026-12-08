@@ -355,6 +355,27 @@ class TarArchiveReaderTest : FunSpec({
         }
     }
 
+    context("finding one entry") {
+        test("reads the first matching entry and stops before the rest of the archive") {
+            val matching = tarFile("dist/konan/konan.properties", "found".toByteArray())
+            val archive = gzip(tarFile("dist/bin/tool", ByteArray(BLOCK)) + matching + tarBlock("cut", size = 4096))
+
+            val entry = TarArchiveReader(ArchiveBudget()).findGzipEntry(ByteArrayInputStream(archive)) { header ->
+                header.name.endsWith("konan.properties")
+            }
+
+            entry?.bytes?.toString(Charsets.UTF_8) shouldBe "found"
+        }
+
+        test("finds nothing in an archive without a matching entry") {
+            val archive = gzip(tarArchive(tarFile("dist/bin/tool", ByteArray(1))))
+
+            val reader = TarArchiveReader(ArchiveBudget())
+
+            reader.findGzipEntry(ByteArrayInputStream(archive)) { false }.shouldBeNull()
+        }
+    }
+
     test("hands every entry to the action in archive order") {
         val names = mutableListOf<String>()
 

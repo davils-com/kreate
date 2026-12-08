@@ -34,8 +34,6 @@ private const val DEPENDENCIES_KEY: String = "dependencies"
 
 private val HOST_KEYS: List<String> = listOf("llvmHome", "libffiDir", DEPENDENCIES_KEY)
 
-private val UNSAFE_SEGMENTS: Set<String> = setOf(".", "..")
-
 private val WHITESPACE: Regex = Regex("\\s+")
 
 internal class KonanProperties(private val properties: Properties) {
@@ -80,9 +78,7 @@ internal class KonanProperties(private val properties: Properties) {
     }
 
     private fun requireSafeSegment(segment: String): String {
-        val safeCharacters = segment.all { character -> character.isLetterOrDigit() || character in "._-" }
-        val isSafe = segment.isNotEmpty() && safeCharacters && segment !in UNSAFE_SEGMENTS
-        require(isSafe) { "konan.properties names an archive with an unsafe name or location." }
+        require(isSafeArchiveSegment(segment)) { "konan.properties names an archive with an unsafe name or location." }
         return segment
     }
 

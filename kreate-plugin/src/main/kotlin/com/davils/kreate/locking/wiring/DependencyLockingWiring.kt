@@ -23,6 +23,7 @@ import com.davils.kreate.locking.DependencyLockingTaskNames
 import com.davils.kreate.task.KreateTaskGroup
 import com.davils.kreate.testing.suite.enabledSuites
 import com.davils.kreate.testing.suite.lowerCamelCaseName
+import com.davils.kreate.toolchain.wiring.nativeToolchainConfigurations
 import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
@@ -76,7 +77,8 @@ private fun Project.lockClasspaths(lockedClasspaths: Set<String>) {
 internal fun Project.multiplatformClasspaths(): Set<String> {
     val multiplatform = extensions.findByType(KotlinMultiplatformExtension::class.java) ?: return emptySet()
 
-    return multiplatform.targets.flatMapTo(mutableSetOf()) { target -> classpathsOfTarget(target) }
+    val classpaths = multiplatform.targets.flatMapTo(mutableSetOf()) { target -> classpathsOfTarget(target) }
+    return classpaths + nativeToolchainConfigurations()
 }
 
 private fun classpathsOfTarget(target: KotlinTarget): List<String> {

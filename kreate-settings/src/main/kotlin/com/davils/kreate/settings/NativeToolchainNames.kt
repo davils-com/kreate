@@ -46,4 +46,12 @@ public object NativeToolchainNames {
      * @since 5.8.0
      */
     public const val REPOSITORY_URL: String = "https://download.jetbrains.com/kotlin/native"
+
+    /**
+     * The extra property of every project that tells whether the settings declare the toolchain
+     * repository, `true` or `false`; absent when the settings plugin is not applied.
+     *
+     * @since 5.8.0
+     */
+    public const val SETTINGS_DECLARATION_PROPERTY: String = "kreate.nativeToolchainRepository.declared"
 }

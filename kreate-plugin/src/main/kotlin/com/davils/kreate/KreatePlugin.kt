@@ -21,6 +21,7 @@ import com.davils.kreate.gradle.GradlePluginId
 import com.davils.kreate.gradle.KotlinPluginId
 import com.davils.kreate.local.wiring.excludeLocalVersions
 import com.davils.kreate.platform.wiring.declareTargetsWhileEvaluated
+import com.davils.kreate.toolchain.wiring.useKreateKonanDataDirectory
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.kotlin.dsl.create
@@ -46,6 +47,7 @@ public class KreatePlugin : Plugin<Project> {
     override fun apply(project: Project) {
         val extension = project.extensions.create<KreateExtension>(EXTENSION_NAME)
         project.excludeLocalVersions()
+        project.useKreateKonanDataDirectory()
         val pluginManager = project.pluginManager
         pluginManager.withPlugin(KotlinPluginId.MULTIPLATFORM) { pluginManager.apply(GradlePluginId.MAVEN_PUBLISH) }
         extension.platform.multiplatform.targets.declareWith { project.declareTargetsWhileEvaluated(this) }

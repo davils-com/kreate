@@ -46,6 +46,7 @@ import com.davils.kreate.provenance.wiring.ProvenanceFeature
 import com.davils.kreate.publish.wiring.PublishFeature
 import com.davils.kreate.standard.wiring.StandardsFeature
 import com.davils.kreate.testing.wiring.TestingFeature
+import com.davils.kreate.toolchain.wiring.NativeToolchainFeature
 import com.davils.kreate.trivy.wiring.TrivyFeature
 import com.davils.kreate.workspace.wiring.WorkspaceFeature
 import io.kotest.core.spec.style.FunSpec
@@ -88,6 +89,7 @@ class KreateFeaturesTest : FunSpec({
             KreateFeatures.ordered() shouldBe listOf(
                 PluginsFeature,
                 TargetsFeature,
+                NativeToolchainFeature,
                 RepositoriesFeature,
                 DependencyLockingFeature,
                 ToolClasspathsFeature,

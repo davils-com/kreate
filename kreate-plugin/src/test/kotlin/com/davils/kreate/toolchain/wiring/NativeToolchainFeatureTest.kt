@@ -1,0 +1,145 @@
+/*
+ * Copyright 2026 Davils
+ *
+ * Licensed under the Apache License, Version 2.0 (the "License");
+ * you may not use this file except in compliance with the License.
+ * You may obtain a copy of the License at
+ *
+ *     http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS,
+ * WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+ * See the License for the specific language governing permissions and
+ * limitations under the License.
+ */
+package com.davils.kreate.toolchain.wiring
+
+import com.davils.kreate.KreateExtension
+import com.davils.kreate.freshDirectory
+import com.davils.kreate.locking.wiring.multiplatformClasspaths
+import com.davils.kreate.toolchain.ToolchainTaskNames
+import com.davils.kreate.toolchain.konan.KonanHost
+import com.davils.kreate.toolchain.konan.ToolchainArchive
+import com.davils.kreate.toolchain.task.NativeToolchainInstall
+import com.davils.kreate.trivy.wiring.productionConfigurations
+import io.kotest.assertions.throwables.shouldThrow
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.engine.spec.tempdir
+import io.kotest.matchers.collections.shouldContainAll
+import io.kotest.matchers.collections.shouldContainExactlyInAnyOrder
+import io.kotest.matchers.shouldBe
+import io.kotest.matchers.string.shouldContain
+import org.gradle.api.GradleException
+import org.gradle.api.Project
+import org.gradle.api.internal.project.ProjectInternal
+import org.gradle.testfixtures.ProjectBuilder
+import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import java.io.File
+
+private const val DATA_DIRECTORY_PROPERTY: String = "konan.data.dir"
+
+private const val DECLARATION_PROPERTY: String = "kreate.nativeToolchainRepository.declared"
+
+private val TOOLCHAIN_CONFIGURATIONS: List<String> = listOf(
+    "kreateNativeDistributionMacosArm64",
+    "kreateNativeDistributionLinuxX64",
+    "kreateNativeDistributionMingwX64",
+    "kreateNativeToolchainMacosArm64",
+    "kreateNativeToolchainLinuxX64",
+    "kreateNativeToolchainMingwX64"
+)
+
+class NativeToolchainFeatureTest : FunSpec({
+    val workspace = tempdir()
+
+    fun project(native: Boolean, configure: Project.() -> Unit = {}): Project {
+        val builder = ProjectBuilder.builder()
+        builder.withProjectDir(workspace.freshDirectory("project"))
+        val project = builder.build()
+        project.configure()
+        project.useKreateKonanDataDirectory()
+        project.pluginManager.apply("org.jetbrains.kotlin.multiplatform")
+        val kotlin = project.extensions.getByType(KotlinMultiplatformExtension::class.java)
+        kotlin.jvm()
+        if (native) kotlin.linuxX64()
+        (project as ProjectInternal).evaluate()
+        val extension = project.extensions.create("kreate", KreateExtension::class.java)
+        NativeToolchainFeature.apply(project, extension)
+        return project
+    }
+
+    fun toolchainConfigurationsOf(project: Project): List<String> =
+        project.configurations.names.filter { name -> name.startsWith("kreateNative") }
+
+    context("configurations") {
+        test("creates the toolchain and distribution configurations of every host for a project with a native target") {
+            val project = project(native = true)
+
+            toolchainConfigurationsOf(project) shouldContainExactlyInAnyOrder TOOLCHAIN_CONFIGURATIONS
+            project.nativeToolchainConfigurations() shouldContainExactlyInAnyOrder TOOLCHAIN_CONFIGURATIONS
+        }
+
+        test("creates nothing for a project without native targets") {
+            val project = project(native = false)
+
+            toolchainConfigurationsOf(project) shouldBe emptyList()
+            project.tasks.findByName(ToolchainTaskNames.INSTALL) shouldBe null
+        }
+
+        test("adds the toolchain configurations to the locks") {
+            project(native = true).multiplatformClasspaths() shouldContainAll TOOLCHAIN_CONFIGURATIONS
+        }
+
+        test("keeps the toolchain configurations out of the production configurations of the assurance sources") {
+            val production = project(native = true).productionConfigurations()
+
+            production.filter { name -> name.startsWith("kreateNative") } shouldBe emptyList()
+        }
+
+        test("names a toolchain archive by its name, the Kotlin version and its remote directory") {
+            val nested = ToolchainArchive("llvm-21-x86_64-windows-dev-150", "resources/llvm/21-x86_64-windows")
+            val root = ToolchainArchive("lldb-4-linux", "")
+
+            toolchainNotation(nested, KonanHost.MINGW_X64, "2.4.21") shouldBe
+                "kotlin-native-toolchain:llvm-21-x86_64-windows-dev-150:2.4.21:resources/llvm/21-x86_64-windows@zip"
+            toolchainNotation(root, KonanHost.LINUX_X64, "2.4.21") shouldBe
+                "kotlin-native-toolchain:lldb-4-linux:2.4.21@tar.gz"
+        }
+    }
+
+    context("the data directory") {
+        test("sets konan.data.dir to the Kreate directory unless the project sets it") {
+            val project = project(native = true)
+
+            val expected = File(project.gradle.gradleUserHomeDir, "kreate/konan").absolutePath
+            project.findProperty(DATA_DIRECTORY_PROPERTY) shouldBe expected
+        }
+
+        test("keeps a konan.data.dir the project sets") {
+            val project = project(native = true) { extensions.extraProperties[DATA_DIRECTORY_PROPERTY] = "/own/konan" }
+
+            project.findProperty(DATA_DIRECTORY_PROPERTY) shouldBe "/own/konan"
+        }
+    }
+
+    context("the install task") {
+        test("orders the install before downloadKotlinNativeDistribution") {
+            val project = project(native = true)
+            val download = project.tasks.getByName("downloadKotlinNativeDistribution")
+
+            val dependencies = download.taskDependencies.getDependencies(download).map { task -> task.name }
+
+            dependencies shouldContainAll listOf(ToolchainTaskNames.INSTALL)
+        }
+
+        test("fails the install without the toolchain repository and names the helper") {
+            val project = project(native = true) { extensions.extraProperties[DECLARATION_PROPERTY] = "false" }
+            val install = project.tasks.getByName(ToolchainTaskNames.INSTALL) as NativeToolchainInstall
+
+            val failure = shouldThrow<GradleException> { install.install() }
+
+            failure.message.orEmpty() shouldContain "kreateSettings.nativeToolchainRepository(this)"
+        }
+    }
+})
