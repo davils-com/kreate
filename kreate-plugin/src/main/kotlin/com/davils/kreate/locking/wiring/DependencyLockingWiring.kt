@@ -29,6 +29,9 @@ import org.gradle.api.artifacts.Configuration
 import org.gradle.api.artifacts.dsl.LockMode
 import org.gradle.api.artifacts.result.UnresolvedDependencyResult
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
+import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
+import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 
 private const val COMPILE_CLASSPATH_SUFFIX = "CompileClasspath"
 private const val RUNTIME_CLASSPATH_SUFFIX = "RuntimeClasspath"
@@ -70,10 +73,23 @@ private fun Project.lockClasspaths(lockedClasspaths: Set<String>) {
     registerResolveAndLockAll { configurationName -> configurationName in lockedClasspaths }
 }
 
-private fun Project.multiplatformClasspaths(): Set<String> {
+internal fun Project.multiplatformClasspaths(): Set<String> {
     val multiplatform = extensions.findByType(KotlinMultiplatformExtension::class.java) ?: return emptySet()
 
-    return multiplatform.targets.flatMapTo(mutableSetOf()) { target -> classpathsOf(target.name) }
+    return multiplatform.targets.flatMapTo(mutableSetOf()) { target -> classpathsOfTarget(target) }
+}
+
+private fun classpathsOfTarget(target: KotlinTarget): List<String> {
+    if (target is KotlinNativeTarget) return nativeClasspathsOf(target)
+    return classpathsOf(target.name)
+}
+
+private fun nativeClasspathsOf(target: KotlinNativeTarget): List<String> {
+    val lockedCompilations = setOf(KotlinCompilation.MAIN_COMPILATION_NAME, KotlinCompilation.TEST_COMPILATION_NAME)
+    val compilations = target.compilations.filter { compilation -> compilation.name in lockedCompilations }
+    return compilations.flatMap { compilation ->
+        listOfNotNull(compilation.compileDependencyConfigurationName, compilation.runtimeDependencyConfigurationName)
+    }
 }
 
 private fun Project.testSuiteClasspaths(extension: KreateExtension): Set<String> {
