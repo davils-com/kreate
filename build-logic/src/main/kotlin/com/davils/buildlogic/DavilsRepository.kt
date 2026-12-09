@@ -29,6 +29,8 @@ private const val BASIC_AUTHENTICATION_NAME: String = "basic"
 
 private const val MARKER_PUBLICATION: String = "PluginMarker"
 
+private const val DAVILS_UPLOAD_SUFFIX: String = "To${Project.Repository.NAME}Repository"
+
 fun davilsRepositoryUrl(version: String): String {
     if (version.endsWith(SNAPSHOT_SUFFIX)) return Project.Repository.SNAPSHOTS_URL
     return Project.Repository.RELEASES_URL
@@ -57,7 +59,8 @@ fun registerDavilsRepository(project: GradleProject, version: String) {
 
     val uploads = project.tasks.withType(PublishToMavenRepository::class.java)
     val problem = localUploadProblem(version) ?: davilsLoginProblem(username, password)
-    uploads.configureEach { doFirst(RequireDavilsLogin(problem)) }
+    val davilsUploads = uploads.named { name -> name.endsWith(DAVILS_UPLOAD_SUFFIX) }
+    davilsUploads.configureEach { doFirst(RequireDavilsLogin(problem)) }
 
     val markerUploads = uploads.matching { upload -> upload.name.contains(MARKER_PUBLICATION) }
     val artifactUploads = uploads.matching { upload -> !upload.name.contains(MARKER_PUBLICATION) }
