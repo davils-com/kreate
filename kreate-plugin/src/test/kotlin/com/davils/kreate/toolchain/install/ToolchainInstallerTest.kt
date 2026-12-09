@@ -29,6 +29,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.collections.shouldContainExactly
 import io.kotest.matchers.shouldBe
+import kotlinx.coroutines.runInterruptible
 import java.nio.channels.FileChannel
 import java.nio.file.Files
 import java.nio.file.Path
@@ -121,7 +122,11 @@ class ToolchainInstallerTest : FunSpec({
     test("extracts an archive again whose directory is gone") {
         val archive = archive("llvm-1", "clang")
         installer().install(listOf(archive))
-        listOf("llvm-1/bin/tool", "llvm-1/bin", "llvm-1").forEach { path -> Files.delete(dependencies.resolve(path)) }
+        runInterruptible {
+            listOf("llvm-1/bin/tool", "llvm-1/bin", "llvm-1").forEach { path ->
+                Files.delete(dependencies.resolve(path))
+            }
+        }
 
         installer().install(listOf(archive))
 
@@ -142,17 +147,20 @@ class ToolchainInstallerTest : FunSpec({
     test("waits for an installation of the same JVM that holds the lock") {
         dependencies.createDirectories()
         val lockFile = dependencies.resolve(".kreate-install.lock")
-        val channel = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE)
-        val held = channel.lock()
-        val waiting = Executors.newSingleThreadExecutor()
-        val installation = waiting.submit { installer().install(listOf(archive("llvm-1", "clang"))) }
+        val finishedWhileLocked = runInterruptible {
+            val channel = FileChannel.open(lockFile, StandardOpenOption.CREATE, StandardOpenOption.WRITE)
+            val held = channel.lock()
+            val waiting = Executors.newSingleThreadExecutor()
+            val installation = waiting.submit { installer().install(listOf(archive("llvm-1", "clang"))) }
 
-        Thread.sleep(LOCK_WAIT_PROBE_MILLIS)
-        val finishedWhileLocked = installation.isDone
-        held.release()
-        channel.close()
-        installation.get(INSTALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-        waiting.shutdown()
+            Thread.sleep(LOCK_WAIT_PROBE_MILLIS)
+            val finished = installation.isDone
+            held.release()
+            channel.close()
+            installation.get(INSTALL_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            waiting.shutdown()
+            finished
+        }
 
         finishedWhileLocked shouldBe false
         tool("llvm-1") shouldBe "clang"
@@ -188,7 +196,7 @@ class ToolchainInstallerTest : FunSpec({
     }
 
     test("refuses an archive that does not hold the directory of its name") {
-        val file = Files.createTempFile(workspace, "llvm", ".tar.gz")
+        val file = runInterruptible { Files.createTempFile(workspace, "llvm", ".tar.gz") }
         file.writeBytes(gzip(tarArchive(tarFile("other/tool", "x".toByteArray()))))
 
         shouldThrow<ArchiveException.Malformed> {

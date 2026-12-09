@@ -86,9 +86,9 @@ class KonanPropertiesTest : FunSpec({
 
         test("lists the LLVM for users of every host, as the distribution of that host does") {
             val properties = propertiesOf(
-                """
-                    llvmHome.linux_x64 = ${'$'}llvm.linux_x64.user
-                    llvmHome.macos_arm64 = ${'$'}llvm.macos_arm64.dev
+                $$"""
+                    llvmHome.linux_x64 = $llvm.linux_x64.user
+                    llvmHome.macos_arm64 = $llvm.macos_arm64.dev
                     llvm.linux_x64.dev = llvm-21-x86_64-linux-dev-116
                     llvm.linux_x64.user = llvm-21-x86_64-linux-essentials-116
                     llvm.macos_arm64.dev = llvm-21-aarch64-macos-dev-97
@@ -104,8 +104,8 @@ class KonanPropertiesTest : FunSpec({
 
         test("keeps the LLVM for developers when no build for users exists") {
             val properties = propertiesOf(
-                """
-                    llvmHome.mingw_x64 = ${'$'}llvm.mingw_x64.dev
+                $$"""
+                    llvmHome.mingw_x64 = $llvm.mingw_x64.dev
                     llvm.mingw_x64.dev = llvm-21-x86_64-windows-dev-150
                 """.trimIndent()
             )
@@ -124,7 +124,7 @@ class KonanPropertiesTest : FunSpec({
     context("references") {
         test("keeps the first path segment of a reference") {
             val properties = propertiesOf(
-                "gcc.linux_x64 = toolchain-1\ndependencies.linux_x64 = ${'$'}gcc.linux_x64/x86_64-unknown-linux-gnu"
+                $$"gcc.linux_x64 = toolchain-1\ndependencies.linux_x64 = $gcc.linux_x64/x86_64-unknown-linux-gnu"
             )
 
             properties.toolchainOf(KonanHost.LINUX_X64, emptySet()) shouldContain root("toolchain-1")
@@ -139,7 +139,7 @@ class KonanPropertiesTest : FunSpec({
         }
 
         test("refuses a reference that names itself") {
-            val properties = propertiesOf("dependencies.linux_x64 = ${'$'}loop\nloop = ${'$'}loop")
+            val properties = propertiesOf($$"dependencies.linux_x64 = $loop\nloop = $loop")
 
             val failure = shouldThrow<IllegalArgumentException> {
                 properties.toolchainOf(KonanHost.LINUX_X64, emptySet())
@@ -149,7 +149,7 @@ class KonanPropertiesTest : FunSpec({
         }
 
         test("refuses a reference to a missing property") {
-            val properties = propertiesOf("dependencies.linux_x64 = ${'$'}missing")
+            val properties = propertiesOf($$"dependencies.linux_x64 = $missing")
 
             shouldThrow<IllegalArgumentException> { properties.toolchainOf(KonanHost.LINUX_X64, emptySet()) }
         }

@@ -59,8 +59,8 @@ internal fun Project.installNativeToolchain(currentHost: KonanHost? = KonanHost.
 }
 
 private fun Project.isToolchainRepositoryMissing(): Boolean {
-    val settingsDeclaration = extensions.extraProperties.properties[NativeToolchainNames.SETTINGS_DECLARATION_PROPERTY]
-    if (settingsDeclaration == null) return true
+    val settingsDeclaration =
+        extensions.extraProperties.properties[NativeToolchainNames.SETTINGS_DECLARATION_PROPERTY] ?: return true
 
     val declaredInSettings = settingsDeclaration.toString() == DECLARED
     val declaredInProject = repositories.findByName(NativeToolchainNames.REPOSITORY_NAME) != null

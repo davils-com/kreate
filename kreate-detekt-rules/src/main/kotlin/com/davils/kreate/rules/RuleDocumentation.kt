@@ -18,4 +18,5 @@ package com.davils.kreate.rules
 
 import java.net.URI
 
-internal val RULE_DOCUMENTATION: URI = URI("https://davils-com.github.io/kreate/detekt-rules.html")
+internal val RULE_DOCUMENTATION: URI =
+    URI("https://github.com/davils-com/kreate/blob/main/kreate-detekt-rules/README.md")

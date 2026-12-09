@@ -3,7 +3,7 @@ version: 2
 # The Kotlin version is never updated by Dependabot. It is not an ordinary dependency: it governs
 # the language Kreate's own sources are written in, the API level consumers are compiled against,
 # and the Gradle plugin surface every module builds on. Raising it is a deliberate, coordinated
-# change — see docs/topics/Compatibility.md — not something to merge from a bot that has only
+# change — see "Compatibility" in README.md — not something to merge from a bot that has only
 # checked that resolution still succeeds.
 #
 # The patterns are anchored on the group with an explicit colon on purpose. A bare

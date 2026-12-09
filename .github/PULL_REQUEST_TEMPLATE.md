@@ -18,7 +18,7 @@
 - [ ] `./gradlew apiDump` was run and `kreate-plugin/api/kreate-plugin.api` is committed,
       if the public API changed
 - [ ] `CHANGELOG.md` has an entry under the unreleased heading
-- [ ] The Writerside documentation under `docs/topics/` matches the new behaviour
+- [ ] `README.md` and `kreate-detekt-rules/README.md` match the new behaviour
 
 ## Breaking changes
 

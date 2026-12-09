@@ -30,6 +30,7 @@ import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.file.shouldExist
 import io.kotest.matchers.file.shouldNotExist
 import io.kotest.matchers.string.shouldContain
+import kotlinx.coroutines.runInterruptible
 import org.gradle.testfixtures.ProjectBuilder
 import java.io.File
 import java.nio.file.Files
@@ -104,7 +105,7 @@ class LocalCleanTest : FunSpec({
                 precious.writeText("keep")
                 writeLocalLibrary(state, library("core"))
                 val published = installed(repository, "core", VERSION)
-                Files.createSymbolicLink(published.resolve("link").toPath(), outside.toPath())
+                runInterruptible { Files.createSymbolicLink(published.resolve("link").toPath(), outside.toPath()) }
 
                 cleanTask(state, repository, sweepAll = false, isCi = false).clean()
 
@@ -122,7 +123,7 @@ class LocalCleanTest : FunSpec({
                 writeLocalLibrary(state, library("core"))
                 val published = moduleDirectory(repository, LocalModule(GROUP, "core"), VERSION)
                 published.parentFile.mkdirs()
-                Files.createSymbolicLink(published.toPath(), outside.toPath())
+                runInterruptible { Files.createSymbolicLink(published.toPath(), outside.toPath()) }
 
                 cleanTask(state, repository, sweepAll = false, isCi = false).clean()
 

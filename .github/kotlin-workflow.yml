@@ -27,6 +27,9 @@ check:
     - ":kreate-plugin:koverHtmlReport"
     - ":kreate-plugin:koverLog"
     - ":selfcheck:kreateAssurance"
+  # Every runner runs the whole of verify: the host tests that kotlin-workflow picks by default
+  # are named at the root, and a task name given at the root does not reach the included builds.
+  secondary-tasks: [verify]
   # The example consumer, end to end.
   invocations:
     - [":example:run"]
@@ -37,16 +40,20 @@ check:
 
 policy:
   # Pull requests stay on Linux. develop, main and a tag add Windows, so a platform problem shows
-  # before a release. macOS is left out: GitHub regularly starts no macOS runner for this
-  # organisation, and a job that waits for one holds back the snapshot and every later run.
+  # before a release. develop and main also check on macOS, as kotlin-workflow's optional runner:
+  # the snapshot does not wait for it, and a run GitHub starts no macOS runner for stays green. A
+  # tag stays on Linux and Windows until the macOS leg has passed on develop for a while; a tag
+  # needs every runner it names.
   push-develop:
     stages: [check, snapshot]
-    os: [ubuntu-latest, windows-latest]
+    os: [ubuntu-latest, windows-latest, macos-latest]
+    optional-os: [macos-latest]
     overrides:
       check:
         reproducible: { enabled: true }
   push-main:
-    os: [ubuntu-latest, windows-latest]
+    os: [ubuntu-latest, windows-latest, macos-latest]
+    optional-os: [macos-latest]
     overrides:
       check:
         reproducible: { enabled: true }
@@ -115,12 +122,6 @@ release:
     project-dir: .github/smoke
     tasks: [detekt]
     args: ["-PkreateVersion={version}"]
-
-docs:
-  engine: writerside
-  writerside:
-    instance: docs/d
-    docker-version: "2026.04.8711"
 
 benchmark:
   tasks: [":example:kreateBenchmarkCheck"]

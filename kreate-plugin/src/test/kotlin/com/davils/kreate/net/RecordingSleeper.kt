@@ -19,12 +19,10 @@ package com.davils.kreate.net
 import java.time.Duration
 
 class RecordingSleeper : Sleeper {
-    private val recorded: MutableList<Duration> = mutableListOf()
-
     val delays: List<Duration>
-        get() = recorded
+        field: MutableList<Duration> = mutableListOf()
 
     override fun sleep(duration: Duration) {
-        recorded.add(duration)
+        delays.add(duration)
     }
 }

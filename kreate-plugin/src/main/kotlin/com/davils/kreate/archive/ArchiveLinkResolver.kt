@@ -44,8 +44,7 @@ internal class ArchiveLinkResolver(private val links: Map<String, String>) {
         }
 
         private fun followLink(): Boolean {
-            val linked = links[resolved.joinToString(ARCHIVE_SEPARATOR)]
-            if (linked == null) return true
+            val linked = links[resolved.joinToString(ARCHIVE_SEPARATOR)] ?: return true
 
             hops++
             resolved.removeLast()

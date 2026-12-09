@@ -25,7 +25,7 @@ on:
   workflow_dispatch:
     inputs:
       stages:
-        description: Comma separated stages to run instead of the policy, such as check,docs
+        description: Comma separated stages to run instead of the policy, such as check,security
         type: string
         default: ''
       dry-run:
@@ -46,14 +46,13 @@ jobs:
     name: Pipeline
     if: github.repository == 'davils-com/kreate'
     # A released commit of davils-com/kotlin-workflow. Dependabot moves it forward.
-    uses: davils-com/kotlin-workflow/.github/workflows/pipeline.yml@b6ae92e7f0d4411b963b966f374ac6a230a1a260 # v1.2.3
+    uses: davils-com/kotlin-workflow/.github/workflows/pipeline.yml@b26323a4c9a66b5a6c34d9ab686297ce9f539e46 # v2.0.1
     permissions:
       contents: write
       actions: write
       security-events: write
       id-token: write
       attestations: write
-      pages: write
       pull-requests: read
     with:
       stages: ${{ inputs.stages }}

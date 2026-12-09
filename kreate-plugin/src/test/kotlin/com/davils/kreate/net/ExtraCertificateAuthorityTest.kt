@@ -20,6 +20,7 @@ import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.nulls.shouldNotBeNull
 import io.kotest.matchers.string.shouldContain
+import kotlinx.coroutines.runInterruptible
 import java.nio.file.Files
 
 class ExtraCertificateAuthorityTest : FunSpec({
@@ -36,14 +37,16 @@ class ExtraCertificateAuthorityTest : FunSpec({
     }
 
     test("refuses a file without a certificate") {
-        val empty = Files.createTempFile("kreate-empty", ".pem")
+        val empty = runInterruptible { Files.createTempFile("kreate-empty", ".pem") }
 
         shouldThrow<NetworkException.Misconfigured> { ExtraCertificateAuthority.sslContext(empty) }
     }
 
     test("refuses a corrupt certificate") {
-        val corrupt = Files.createTempFile("kreate-corrupt", ".pem")
-        Files.writeString(corrupt, "-----BEGIN CERTIFICATE-----\nnot base64 !!\n-----END CERTIFICATE-----\n")
+        val corrupt = runInterruptible {
+            val file = Files.createTempFile("kreate-corrupt", ".pem")
+            Files.writeString(file, "-----BEGIN CERTIFICATE-----\nnot base64 !!\n-----END CERTIFICATE-----\n")
+        }
 
         shouldThrow<NetworkException.Misconfigured> { ExtraCertificateAuthority.sslContext(corrupt) }
     }

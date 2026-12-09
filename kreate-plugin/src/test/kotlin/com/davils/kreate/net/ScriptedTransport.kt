@@ -21,13 +21,11 @@ import java.util.concurrent.CopyOnWriteArrayList
 internal class ScriptedTransport(
     private val script: (TransportRequest) -> TransportResponse
 ) : HttpTransport {
-    private val recorded: MutableList<TransportRequest> = CopyOnWriteArrayList()
-
     val requests: List<TransportRequest>
-        get() = recorded
+        field: MutableList<TransportRequest> = CopyOnWriteArrayList()
 
     override fun send(request: TransportRequest): TransportResponse {
-        recorded.add(request)
+        requests.add(request)
         return script(request)
     }
 
