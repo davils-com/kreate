@@ -168,7 +168,8 @@ workflow file and sets everything else in `.github/kotlin-workflow.yml`: it veri
 commit on the operating systems you name, sends the findings of Detekt and of the assurance gate to
 code scanning, publishes a snapshot from the development branch and a signed, attested release from
 a tag, and records the locks and checksums of a Dependabot pull request. Its
-[documentation](https://davils-com.github.io/kotlin-workflow/) lists every setting.
+[defaults](https://github.com/davils-com/kotlin-workflow/blob/main/actions/plan/defaults.yml) list
+and explain every setting.
 
 ### Publishing findings to code scanning
 
