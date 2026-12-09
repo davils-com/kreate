@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 5.8.3 - 2026-12-09
+
+The native support of 5.8.0 still wrote locks that held only on the host that wrote them: the Kotest processor was
+declared for the tests of the native target of that host alone. Every repository with a Kotlin/Native target should
+move to 5.8.3 and write its locks again.
+
+### Fixed
+
+- **The locks of a native project hold on every host.** The Kotest Gradle plugin declares its symbol processor only
+  for the native target whose tests run on the current host, so `kspLinuxX64Test` named Kotest on Linux,
+  `kspMacosArm64Test` on macOS and `kspMingwX64Test` on Windows, and locks written on one host failed on the others.
+  Kreate now declares the processor for the tests of every native target, so every host resolves the same processor
+  class paths.
+
 ## 5.8.2 - 2026-12-08
 
 The verified Kotlin/Native toolchain of 5.8.0 locked the wrong LLVM for every host but the one that wrote the locks, so
