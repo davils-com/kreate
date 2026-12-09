@@ -25,6 +25,11 @@ style:
     active: false
   MaxLineLength:
     maxLineLength: 120
+  # The example is a console application: printing its result is what main does.
+  ForbiddenMethodCall:
+    methods:
+      - value: 'kotlin.io.print'
+        reason: 'print leaves the line open; write whole lines with println.'
 
 complexity:
   LabeledExpression:
