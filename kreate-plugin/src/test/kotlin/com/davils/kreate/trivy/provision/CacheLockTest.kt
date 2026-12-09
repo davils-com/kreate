@@ -21,6 +21,7 @@ import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import kotlinx.coroutines.runInterruptible
 import java.nio.file.Files
 import java.nio.file.Path
 import java.time.Duration
@@ -61,7 +62,7 @@ class CacheLockTest : FunSpec({
             }
         }
         start.countDown()
-        holders.forEach { holder -> holder.get(WAIT_SECONDS, TimeUnit.SECONDS) }
+        runInterruptible { holders.forEach { holder -> holder.get(WAIT_SECONDS, TimeUnit.SECONDS) } }
         pool.shutdown()
 
         mostInside.get() shouldBe 1
@@ -73,7 +74,7 @@ class CacheLockTest : FunSpec({
         CacheLock.holding(directory) { Files.createDirectories(directory) }
 
         CacheLock.lockFileOf(directory) shouldBe directory.resolveSibling("Linux-64bit.lock")
-        Files.list(directory).use { entries -> entries.count() } shouldBe 0
+        runInterruptible { Files.list(directory).use { entries -> entries.count() } } shouldBe 0
     }
 
     test("gives up on a holder that does not finish") {
@@ -87,13 +88,13 @@ class CacheLockTest : FunSpec({
                 release.await()
             }
         }
-        held.await()
+        runInterruptible { held.await() }
 
         val failure = shouldThrow<TrivyUnavailableException> {
             CacheLock.holding(directory, Duration.ofMillis(HOLD_MILLIS * 10)) {}
         }
         release.countDown()
-        holder.get(WAIT_SECONDS, TimeUnit.SECONDS)
+        runInterruptible { holder.get(WAIT_SECONDS, TimeUnit.SECONDS) }
         pool.shutdown()
 
         failure.message.orEmpty() shouldContain "Another build"

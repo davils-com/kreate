@@ -37,10 +37,8 @@ class LoopbackServer private constructor(
 ) : AutoCloseable {
     private val executor: ExecutorService = Executors.newCachedThreadPool()
 
-    private val recorded: MutableList<RecordedRequest> = CopyOnWriteArrayList()
-
     val requests: List<RecordedRequest>
-        get() = recorded
+        field: MutableList<RecordedRequest> = CopyOnWriteArrayList()
 
     init {
         server.executor = executor
@@ -87,7 +85,7 @@ class LoopbackServer private constructor(
     private fun record(exchange: HttpExchange) {
         val body = exchange.requestBody.readAllBytes()
         val path = exchange.requestURI.toString()
-        recorded.add(RecordedRequest(exchange.requestMethod, path, exchange.requestHeaders.toMap(), body))
+        requests.add(RecordedRequest(exchange.requestMethod, path, exchange.requestHeaders.toMap(), body))
     }
 
     companion object {

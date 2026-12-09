@@ -19,13 +19,11 @@ package com.davils.kreate.tooling
 internal class FakeToolRunner(
     private val respond: (ToolInvocation) -> ToolResult
 ) : ToolRunner {
-    private val recorded: MutableList<ToolInvocation> = mutableListOf()
-
     val invocations: List<ToolInvocation>
-        get() = recorded
+        field: MutableList<ToolInvocation> = mutableListOf()
 
     override fun run(invocation: ToolInvocation): ToolResult {
-        recorded.add(invocation)
+        invocations.add(invocation)
         return respond(invocation)
     }
 

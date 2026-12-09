@@ -22,7 +22,6 @@ import com.davils.kreate.toolchain.konan.KonanProperties
 import com.davils.kreate.toolchain.konan.NativeTargetName
 import com.davils.kreate.toolchain.konan.ToolchainArchive
 import org.gradle.api.Project
-import org.gradle.api.artifacts.Dependency
 import org.gradle.api.provider.Provider
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
@@ -63,11 +62,11 @@ internal fun Project.registerToolchainSources(toolchain: ToolchainRequest) {
     KonanHost.entries.forEach { host -> registerDistribution(host, toolchain.kotlinVersion) }
 
     val distribution = configurations.named(distributionConfigurationName(toolchain.readingHost))
-    val konan = lazy {
+    val konan by lazy {
         val archive = distribution.get().singleFile
         KonanDistribution.propertiesOf(archive.toPath())
     }
-    val properties = provider { konan.value }
+    val properties = provider { konan }
     KonanHost.entries.forEach { host -> registerToolchain(host, toolchain, properties) }
 }
 
@@ -94,7 +93,7 @@ private fun Project.registerToolchain(
     }
     val name = toolchainConfigurationName(host)
     val declarations = configurations.dependencyScope(name + DECLARATIONS_SUFFIX) {
-        if (!toolchain.repositoryMissing) dependencies.addAllLater(archives.map<List<Dependency>> { it })
+        if (!toolchain.repositoryMissing) dependencies.addAllLater(archives.map { it })
     }
     configurations.resolvable(name) {
         isTransitive = false

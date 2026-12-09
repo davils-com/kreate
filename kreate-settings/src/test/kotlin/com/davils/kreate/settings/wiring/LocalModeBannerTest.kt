@@ -79,7 +79,7 @@ class LocalModeBannerTest : FunSpec({
 
     fun announce(vararg libraries: LocalLibrary) {
         val mode = LocalMode.Active(LocalWorkspace(libraries.toList()))
-        mockk<Settings>().announceLocalMode(mode, repository)
+        announceLocalMode(mode, repository)
     }
 
     fun publishedAgo(elapsed: Duration): String {

@@ -68,7 +68,7 @@ private fun linkTargetOf(link: Path): String {
 
 private fun symbolicLink(name: String, target: String): ByteArray = tarBlock(name, type = '2', linkName = target)
 
-private fun hardLink(name: String, target: String): ByteArray = tarBlock(name, type = '1', linkName = target)
+private fun hardLink(target: String): ByteArray = tarBlock("copy", type = '1', linkName = target)
 
 class ArchiveExtractorTest : FunSpec({
     lateinit var workspace: Path
@@ -243,7 +243,7 @@ class ArchiveExtractorTest : FunSpec({
 
     context("hard links") {
         test("creates a hard link to an entry extracted before it") {
-            val archive = archiveOf(tarFile("original", "same".toByteArray()), hardLink("copy", "original"))
+            val archive = archiveOf(tarFile("original", "same".toByteArray()), hardLink("original"))
             val target = targetDirectory()
 
             extract(archive, target)
@@ -254,7 +254,7 @@ class ArchiveExtractorTest : FunSpec({
 
         listOf("../outside", "/etc/passwd", "missing").forEach { linkTarget ->
             test("refuses a hard link to $linkTarget") {
-                val archive = archiveOf(hardLink("copy", linkTarget))
+                val archive = archiveOf(hardLink(linkTarget))
 
                 shouldThrow<ArchiveException.Malformed> { extract(archive, targetDirectory()) }
 

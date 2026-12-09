@@ -30,6 +30,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import kotlinx.coroutines.runInterruptible
 import org.gradle.api.Action
 import org.gradle.api.GradleException
 import org.gradle.api.artifacts.ArtifactView
@@ -173,7 +174,7 @@ class LocalOriginCheckTest : FunSpec({
     test("finds a local version behind a symbolic link to the local repository") {
         val target = workspace.freshDirectory("m2-target")
         val link = File(workspace.freshDirectory("links"), "m2")
-        Files.createSymbolicLink(link.toPath(), target.toPath())
+        runInterruptible { Files.createSymbolicLink(link.toPath(), target.toPath()) }
         val local = module(LOCAL)
         val served = dependencies(listOf(local), mapOf(local to listOf(installed(target).canonicalFile)))
 

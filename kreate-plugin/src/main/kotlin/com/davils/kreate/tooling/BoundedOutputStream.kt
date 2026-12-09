@@ -33,6 +33,10 @@ internal class BoundedOutputStream(private val maxBytes: Int) : OutputStream() {
         retained.write(byte)
     }
 
+    override fun write(bytes: ByteArray) {
+        write(bytes, 0, bytes.size)
+    }
+
     @Synchronized
     override fun write(bytes: ByteArray, offset: Int, length: Int) {
         val room = maxBytes - retained.size()

@@ -14,11 +14,8 @@
  * limitations under the License.
  */
 
-@file:OptIn(DavilsInternal::class)
-
 package com.davils.kreate.archive
 
-import com.davils.kore.core.annotation.DavilsInternal
 import com.davils.kore.core.budget.WorkBudget
 
 private const val ENTRIES: String = "archive entries"

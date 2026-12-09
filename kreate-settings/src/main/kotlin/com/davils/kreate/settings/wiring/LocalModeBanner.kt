@@ -37,7 +37,7 @@ private const val AGE_WIDTH: Int = 14
 
 private const val SINGLE_LIBRARY: Int = 1
 
-internal fun Settings.announceLocalMode(mode: LocalMode.Active, repository: File) {
+internal fun announceLocalMode(mode: LocalMode.Active, repository: File) {
     val logger = Logging.getLogger(Settings::class.java)
     val libraries = mode.workspace.libraries
 

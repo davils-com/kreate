@@ -33,8 +33,10 @@ import io.ktor.http.isSuccess
 import io.ktor.util.toMap
 import io.ktor.utils.io.ByteReadChannel
 import io.ktor.utils.io.readBuffer
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
 import kotlinx.io.readByteArray
 import java.io.IOException
@@ -127,16 +129,18 @@ internal class KtorHttpTransport(
     }
 
     private suspend fun writeBounded(request: TransportRequest, channel: ByteReadChannel, target: Path): Long =
-        Files.newOutputStream(target).use { output ->
-            var received = 0L
-            while (!channel.isClosedForRead) {
-                val packet = channel.readBuffer(DOWNLOAD_CHUNK_BYTES)
-                val chunk = packet.readByteArray()
-                received += chunk.size
-                if (received > request.maxBytes) throw tooLarge(request)
-                output.write(chunk)
+        withContext(Dispatchers.IO) {
+            Files.newOutputStream(target).use { output ->
+                var received = 0L
+                while (!channel.isClosedForRead) {
+                    val packet = channel.readBuffer(DOWNLOAD_CHUNK_BYTES)
+                    val chunk = packet.readByteArray()
+                    received += chunk.size
+                    if (received > request.maxBytes) throw tooLarge(request)
+                    output.write(chunk)
+                }
+                received
             }
-            received
         }
 
     private fun checkComplete(request: TransportRequest, received: Long, bodyLength: Long?) {
