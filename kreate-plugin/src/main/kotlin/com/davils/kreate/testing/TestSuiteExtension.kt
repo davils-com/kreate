@@ -278,6 +278,20 @@ public abstract class TestSuiteExtension @Inject constructor(
         factory.listProperty(String::class.java).convention(emptyList())
 
     /**
+     * Additional arguments for the Node.js process that runs this suite's tests on a JavaScript or
+     * Wasm target, such as `--max-old-space-size=4096`.
+     *
+     * Applies only while [nonJvmTargets] is `true`, to the test tasks of the `js` and `wasmJs`
+     * targets. Empty by default, which leaves Node.js at its own defaults, among them a heap limit
+     * that follows the memory of the host: tests that pass on a workstation can run out of heap on a
+     * smaller CI runner.
+     *
+     * @since 5.9.0
+     */
+    public val nodeJsArgs: ListProperty<String> =
+        factory.listProperty(String::class.java).convention(emptyList())
+
+    /**
      * Console logging for this suite.
      *
      * Every value is inherited from the enclosing `tests { }` block unless set here.

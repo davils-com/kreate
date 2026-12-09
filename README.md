@@ -229,7 +229,7 @@ Versions up to 4.1.0 are on Maven Central.
 // build.gradle.kts
 plugins {
     kotlin("jvm") version "2.5.0"
-    id("com.davils.kreate") version "5.8.3"
+    id("com.davils.kreate") version "5.9.0"
 }
 ```
 

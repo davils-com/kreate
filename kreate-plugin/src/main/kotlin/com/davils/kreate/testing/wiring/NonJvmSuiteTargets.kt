@@ -30,6 +30,7 @@ import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
 import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinTargetWithTests
+import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
 import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
 
 private const val REDUNDANT_VISIBILITY_ACCEPTED: String = "-Xwarning-level=REDUNDANT_VISIBILITY_MODIFIER:disabled"
@@ -51,6 +52,12 @@ internal fun Project.shareSuiteWithNonJvmTargets(
     val testRuns = targets.flatMap { target -> target.testRuns.filterIsInstance<ExecutionTaskHolder<*>>() }
     val testTasks = testRuns.map { run -> run.executionTask }
     tasksBySuite[suite.name]?.configure { dependsOn(testTasks) }
+    passNodeJsArgs(suite)
+}
+
+private fun Project.passNodeJsArgs(suite: TestSuiteExtension) {
+    val nodeTests = tasks.withType(KotlinJsTest::class.java)
+    nodeTests.configureEach { nodeJsArgs.addAll(suite.nodeJsArgs.get()) }
 }
 
 internal fun nonJvmTestNamesTakenOver(

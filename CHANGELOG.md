@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 5.9.0 - 2026-12-09
+
+A suite that shares its tests with the JavaScript and Wasm targets can now hand arguments to Node.js, such as a larger
+heap for tests that hold large inputs on a CI runner with little memory.
+
+### Added
+
+- **`nodeJsArgs` hands arguments to the Node.js process of the JavaScript and Wasm tests.** The new suite property
+  reaches every `KotlinJsTest` task of the project, such as `jsNodeTest` and `wasmJsNodeTest`, while the suite sets
+  `nonJvmTargets`. Node.js sizes its heap after the memory of the host, so tests that pass on a workstation could run
+  out of heap on a smaller runner, and neither `jvmArgs` nor `environment` reached Node.js. A suite now sets
+  `nodeJsArgs = listOf("--max-old-space-size=4096")` instead.
+
 ## 5.8.3 - 2026-12-09
 
 The native support of 5.8.0 still wrote locks that held only on the host that wrote them: the Kotest processor was

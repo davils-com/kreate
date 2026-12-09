@@ -418,6 +418,38 @@ class MultiplatformTargetsFunctionalTest : FunSpec({
             fixture.reportSummaryOf("wasmJsNodeTest") shouldContain "wasmJsNodeTest.com.example.SampleTest 2 0 0"
         }
 
+        test("hands the Node.js arguments of the suite to the Wasm tests").config(tags = setOf(Slow)) {
+            val fixture = newBuild()
+            fixture.writeKotlin(
+                "commonUnitTest",
+                "com/example/SampleTest.kt",
+                """
+                package com.example
+
+                import io.kotest.core.spec.style.FunSpec
+                import io.kotest.matchers.shouldBe
+
+                class SampleTest : FunSpec({
+                    test("counts the characters") {
+                        Sample().length("kreate") shouldBe 6
+                    }
+                })
+                """.trimIndent()
+            )
+            fixture.writeSharedSuiteBuild(
+                suites = """
+                    named("unitTest") {
+                        nodeJsArgs = listOf("--kreate-node-option-that-does-not-exist")
+                    }
+                """.trimIndent()
+            )
+
+            val result = fixture.buildAndFail("wasmJsNodeTest")
+
+            result.task(":wasmJsNodeTest")?.outcome shouldBe TaskOutcome.FAILED
+            result.output shouldContain "--kreate-node-option-that-does-not-exist"
+        }
+
         test("refuses a second suite that shares its tests with the other targets") {
             val fixture = newBuild()
             fixture.writeSharedSuiteBuild(
