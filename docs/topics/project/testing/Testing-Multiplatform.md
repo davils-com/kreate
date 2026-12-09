@@ -144,7 +144,9 @@ With `nonJvmTargets = true`, %product%
   outside the JVM through a symbol processor. Both come with %product% and match its default Kotest
   version. A project with a Kotlin/Native target gets KSP as soon as it declares the target,
   because the Kotlin plugin hands a native compilation to its compiler plugins before the project
-  is evaluated.
+  is evaluated. %product% declares the Kotest processor for the tests of every native target itself,
+  because the Kotest plugin only declares it for the target whose tests run on the current host;
+  that way the dependency locks are the same on Linux, macOS and Windows.
 
 The same specs then run on every target, and `src/jvmUnitTest/kotlin` keeps what only the JVM can
 test. No `dependsOn` edge is added, so the default hierarchy stays intact; the directory is shared

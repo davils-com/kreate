@@ -119,7 +119,7 @@ private val KOTLIN_TARGETS_BUILD: String = """
     }
 """.trimIndent() + "\n" + PRINT_USER_HOME.trimIndent()
 
-private val KOTEST_TARGETS_BUILD: String = """
+private fun kotestTargetsBuild(nativeTargets: String): String = """
     plugins {
         id("org.jetbrains.kotlin.multiplatform")
         id("com.davils.kreate")
@@ -134,7 +134,7 @@ private val KOTEST_TARGETS_BUILD: String = """
             multiplatform {
                 targets {
                     jvm = true
-                    native = setOf(com.davils.kreate.platform.NativeTarget.LINUX_X64)
+                    native = setOf($nativeTargets)
                 }
             }
         }
@@ -160,6 +160,15 @@ private val KOTEST_TARGETS_BUILD: String = """
         }
     }
 """.trimIndent()
+
+private const val LINUX_X64: String = "com.davils.kreate.platform.NativeTarget.LINUX_X64"
+
+private const val EVERY_NATIVE_TARGET: String =
+    "$LINUX_X64, com.davils.kreate.platform.NativeTarget.MACOS_ARM64, com.davils.kreate.platform.NativeTarget.MINGW_X64"
+
+private const val KOTEST_PROCESSOR: String = "io.kotest:kotest-framework-symbol-processor:"
+
+private val NATIVE_TEST_PROCESSING: List<String> = listOf("kspLinuxX64Test", "kspMacosArm64Test", "kspMingwX64Test")
 
 private const val SAMPLE_SPEC: String = """
 package com.example
@@ -220,10 +229,10 @@ class NativeToolchainFunctionalTest : FunSpec({
     fun verifiedBuild(build: String, projectPath: String = ""): KreateBuildFixture =
         newBuild("kreateSettings.nativeToolchainRepository(this)", build, projectPath)
 
-    fun kotestBuild(spec: String): KreateBuildFixture {
+    fun kotestBuild(spec: String, nativeTargets: String = LINUX_X64): KreateBuildFixture {
         val fixture = KreateBuildFixture.createIn(workspace)
         fixture.write("settings.gradle.kts", settingsWith("kreateSettings.nativeToolchainRepository(this)"))
-        fixture.write("build.gradle.kts", KOTEST_TARGETS_BUILD)
+        fixture.write("build.gradle.kts", kotestTargetsBuild(nativeTargets))
         fixture.writeKotlin("commonMain", "com/example/Sample.kt", SAMPLE)
         fixture.writeKotlin("commonUnitTest", "com/example/SampleTest.kt", spec)
         return fixture
@@ -353,5 +362,15 @@ class NativeToolchainFunctionalTest : FunSpec({
 
                 result.output shouldContain "ran no test"
             }
+
+        test("declares the Kotest processor for the tests of every native target, whatever the host") {
+            val fixture = kotestBuild(SAMPLE_SPEC, EVERY_NATIVE_TARGET)
+
+            NATIVE_TEST_PROCESSING.forEach { configuration ->
+                val result = fixture.build("dependencies", "--configuration", configuration)
+
+                result.output shouldContain KOTEST_PROCESSOR
+            }
+        }
     }
 })
