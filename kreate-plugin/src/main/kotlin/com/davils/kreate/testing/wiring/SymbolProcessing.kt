@@ -31,6 +31,8 @@ private const val COMPILE_PREFIX: String = "compile"
 
 private const val PROCESSOR_CLASSPATH_SUFFIX: String = "ProcessorClasspath"
 
+private const val KOTEST_PROCESSOR: String = "io.kotest:kotest-framework-symbol-processor"
+
 internal fun Project.applySymbolProcessingForNative() {
     val kotlin = extensions.getByType<KotlinMultiplatformExtension>()
     val nativeTargets = kotlin.targets.withType<KotlinNativeTarget>()
@@ -41,8 +43,17 @@ internal fun Project.feedSymbolProcessorsOfTests(target: KotlinTarget) {
     val test = target.compilations.getByName(KotlinCompilation.TEST_COMPILATION_NAME)
     val processingTask = test.compileKotlinTaskName.replaceFirst(COMPILE_PREFIX, KSP_PREFIX)
     val processorClasspath = configurations.findByName(processingTask + PROCESSOR_CLASSPATH_SUFFIX) ?: return
-    val sourceSetName = test.defaultSourceSet.name
-    val declaredName = KSP_PREFIX + sourceSetName.replaceFirstChar(Char::uppercaseChar)
-    val declared = configurations.findByName(declaredName) ?: return
+    val declared = configurations.findByName(processorsDeclaredFor(test)) ?: return
     processorClasspath.extendsFrom(declared)
+}
+
+internal fun Project.declareKotestProcessorOfTests(target: KotlinTarget, kotestVersion: String) {
+    if (target !is KotlinNativeTarget) return
+    val test = target.compilations.getByName(KotlinCompilation.TEST_COMPILATION_NAME)
+    dependencies.add(processorsDeclaredFor(test), "$KOTEST_PROCESSOR:$kotestVersion")
+}
+
+private fun processorsDeclaredFor(compilation: KotlinCompilation<*>): String {
+    val sourceSetName = compilation.defaultSourceSet.name
+    return KSP_PREFIX + sourceSetName.replaceFirstChar(Char::uppercaseChar)
 }

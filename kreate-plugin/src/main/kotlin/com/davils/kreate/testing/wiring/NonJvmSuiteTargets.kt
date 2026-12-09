@@ -83,6 +83,7 @@ private fun Project.shareWith(target: KotlinTarget, suite: TestSuiteExtension, s
     addKotestBundle(suite, implementationName(testSourceSet.name), SuitePlatform.NON_JVM)
     if (suite.kotest.enabled.get()) acceptGeneratedKotestEntry(target)
     if (suite.kotest.enabled.get()) feedSymbolProcessorsOfTests(target)
+    if (suite.kotest.enabled.get()) declareKotestProcessorOfTests(target, suite.kotest.version.get())
     if (suite.failOnNoDiscoveredTests.get()) refuseEmptyNativeRuns(target, testSourceSet.kotlin)
 }
 
