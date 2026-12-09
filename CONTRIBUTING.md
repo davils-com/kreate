@@ -142,7 +142,7 @@ the result in the same change:
 If your change affects the public API, the DSL or the behaviour of a build, update the documentation
 in the same change:
 
-- the Writerside topics under `docs/topics/`, with any new topic added to `docs/d.tree`;
+- `README.md`, and `kreate-detekt-rules/README.md` for a change of the rule set;
 - the KDoc of the public declarations you touched;
 - a `CHANGELOG.md` entry.
 
@@ -196,8 +196,8 @@ the `check` stage of the same run passed, so a commit is verified once.
 
 Cutting a release:
 
-1. On `develop`, finish the `## <version>` section of `CHANGELOG.md` and set `README.md`,
-   `SECURITY.md` and `docs/v.list` to the version. Those three always show the latest release.
+1. On `develop`, finish the `## <version>` section of `CHANGELOG.md` and set `README.md` and
+   `SECURITY.md` to the version. Those two always show the latest release.
    Commit as `chore(release): prepare <version>`.
 2. Merge `develop` into `main` and push the tag `<version>`, without a `v`.
 3. Approve the `release` environment. The pipeline verifies, uploads, attests and then resolves the

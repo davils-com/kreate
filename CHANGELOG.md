@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Changed
+
+- **The rules of `kreate-detekt-rules` link to the README of the rule set.** The documentation site
+  is no longer published, so a finding of a Kreate rule now points at
+  `kreate-detekt-rules/README.md` on GitHub instead of `davils-com.github.io/kreate`.
+
+### Removed
+
+- **The Writerside documentation.** `docs/` is gone; `README.md` and `kreate-detekt-rules/README.md`
+  describe Kreate and its rule set, the KDoc its public API.
+
 ## 5.9.0 - 2026-12-09
 
 A suite that shares its tests with the JavaScript and Wasm targets can now hand arguments to Node.js, such as a larger

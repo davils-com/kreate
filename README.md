@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/kreate.svg" alt="Kreate Logo" width="250">
+  <img src=".github/assets/kreate.svg" alt="Kreate Logo" width="250">
 </p>
 
 <h1 align="center">Kreate</h1>
@@ -374,8 +374,7 @@ runtime on a consumer's machine, which is exactly what building against the floo
 
 ## Documentation
 
-- **[Documentation site](https://davils-com.github.io/kreate/)**: guides, configuration
-  references, and troubleshooting.
+- **[Rule set](./kreate-detekt-rules/README.md)**: the Detekt rules Kreate adds, and why.
 - **[Example project](./example)**: a working reference covering JNI, C-interop, Trivy, build
   constants, testing, and publishing.
 - **[Changelog](./CHANGELOG.md)**: what changed in each release.
@@ -396,7 +395,7 @@ Contributions are welcome. To keep the quality bar where it is:
 
 - **Tests**: new or changed behaviour needs a test. The suite drives real Gradle builds through
   TestKit, so a behavioural change is genuinely verifiable.
-- **Documentation**: API and behaviour changes must be reflected in `docs/topics/`.
+- **Documentation**: API and behaviour changes must be reflected in this README and in the KDoc.
 - **Public API**: run `./gradlew :kreate-plugin:apiDump :kreate-settings:apiDump :kreate-detekt-rules:apiDump` and commit the
   result if a published signature changed.
 - **Standards**: follow the KDoc rules in `.junie/AGENTS.md` — every public declaration carries

@@ -1,34 +1,26 @@
 # Kreate rule set
 
-<link-summary>The code style rules Kreate puts on Detekt's classpath.</link-summary>
+- **Artifact**: `com.davils:kreate-detekt-rules`, published with Kreate and pinned to its version
+- **Rule set id**: `kreate`
+- **Switch off**: `project { detekt { kreateRules = false } }`
 
-<card-summary>Ten rules that enforce the Kreate code style: comments, control flow, call chains, file structure and KDoc. They report; they never rewrite.</card-summary>
-
-<tldr>
-<p><b>Artifact</b>: <code>com.davils:kreate-detekt-rules</code>, published with Kreate and pinned to its version</p>
-<p><b>Rule set id</b>: <code>kreate</code></p>
-<p><b>Switch off</b>: <code>project { detekt { kreateRules = false } }</code></p>
-</tldr>
-
-Kreate ships a Detekt rule set of its own. When [Detekt is enabled](Detekt-Overview.md), the rule set
+Kreate ships a Detekt rule set of its own. When Detekt is enabled, the rule set
 is added to the project's `detektPlugins` configuration and every rule in it is active — no entry in
 your `detekt.yml` is required, because the artifact carries its own default configuration and Kreate
 runs with `buildUponDefaultConfig = true`.
 
 The artifact is resolved from the repositories your build declares for dependencies, so
-`dependencyResolutionManagement` needs the [repository Kreate is published to](Installation-Repository.md),
+`dependencyResolutionManagement` needs the [repository Kreate is published to](../README.md),
 not only `pluginManagement`.
 
 The rules encode the Kreate Kotlin standard: **no comments, no `else`, at most two calls per
 expression, one top-level type per file, KDoc on the published surface only, and a `@since` tag on
 everything that is documented.**
 
-<note>
-Every rule <b>reports</b>. None of them rewrites a file, and none of them is auto-correctable. A
-comment is deleted by the person who knows whether the sentence it holds belongs in a name, in a
-test, or nowhere — that judgement is the work, and a tool that made it silently would be removing
-the only record of a decision nobody wrote down.
-</note>
+> Every rule **reports**. None of them rewrites a file, and none of them is auto-correctable. A
+> comment is deleted by the person who knows whether the sentence it holds belongs in a name, in a
+> test, or nowhere — that judgement is the work, and a tool that made it silently would be removing
+> the only record of a decision nobody wrote down.
 
 ## The rules
 
@@ -63,7 +55,7 @@ kreate:
 
 ### ForbiddenBlockComment
 
-<p><i>Since 4.0.0.</i></p>
+*Since 4.0.0.*
 
 Reports every `/* … */` comment, for the same reason `ForbiddenLineComment` reports `//`. KDoc
 (`/** … */`) attached to a declaration is not a block comment and is untouched.
@@ -89,7 +81,7 @@ count as content.
 
 ### ForbiddenElse
 
-<p><i>Since 4.0.0.</i></p>
+*Since 4.0.0.*
 
 Reports every `else`: the branch of an `if`, each step of an `else if` ladder, and `else ->` in a
 `when`.
@@ -110,7 +102,7 @@ subject becomes a lookup, or a `when` statement whose branches return, followed 
 
 ### ChainedCallLimit
 
-<p><i>Since 4.0.0.</i></p>
+*Since 4.0.0.*
 
 Reports a qualified expression that chains more calls than `maxCalls`. A stack trace points at the
 whole line, a breakpoint has nowhere to sit, and every intermediate result goes unnamed:
@@ -143,7 +135,7 @@ Only the name the chain starts with is compared, so `modifier.fillMaxWidth().pad
 
 ### OneTopLevelTypePerFile
 
-<p><i>Since 4.0.0.</i></p>
+*Since 4.0.0.*
 
 Reports a file that declares more than one top-level type (class, interface, object, enum or type
 alias), and a file whose single type does not give it its name. Top-level functions and constants
@@ -264,11 +256,9 @@ kreate {
 }
 ```
 
-<warning>
-A project that sets <code>buildUponDefaultConfig = false</code> owns its entire Detekt
-configuration, including this rule set's. The rules are then inactive until its
-<code>detekt.yml</code> lists them.
-</warning>
+> A project that sets `buildUponDefaultConfig = false` owns its entire Detekt
+> configuration, including this rule set's. The rules are then inactive until its
+> `detekt.yml` lists them.
 
 ## Adopting the rules on an existing codebase
 
@@ -301,11 +291,3 @@ dependencies {
 
 The version is a Kreate version. The rule set is published from the same repository, at the same
 version, in the same release — which is what lets Kreate pin it and be sure of what it gets.
-
-<seealso>
-    <category ref="project">
-        <a href="Detekt-Overview.md">Overview</a>
-        <a href="Detekt-Configuration.md">Configuration</a>
-        <a href="Detekt-Reports.md">Reports</a>
-    </category>
-</seealso>
