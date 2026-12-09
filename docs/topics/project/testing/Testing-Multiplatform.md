@@ -155,6 +155,24 @@ instead, which the IDE shows under one of the source sets.
 A second suite that sets `nonJvmTargets` fails the build, because every target has only one `test`
 compilation.
 
+### Node.js arguments
+
+The JavaScript and Wasm tests run under Node.js, whose heap limit follows the memory of the host:
+tests that pass on a workstation can run out of heap on a smaller CI runner. `nodeJsArgs` hands
+arguments to that process, on every `KotlinJsTest` task of the project, such as `jsNodeTest` and
+`wasmJsNodeTest`:
+
+```kotlin
+suites {
+    named("unitTest") {
+        nonJvmTargets = true
+        nodeJsArgs = listOf("--max-old-space-size=4096")
+    }
+}
+```
+
+The suite's `jvmArgs` and `environment` reach only its test JVM, never Node.js.
+
 ## Restricting a suite to some targets
 
 `targets` is empty by default, which means every JVM target. Name them to narrow it:

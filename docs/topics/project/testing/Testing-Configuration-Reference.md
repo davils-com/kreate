@@ -233,6 +233,7 @@ Suite-only:
 | `systemProperties` | `MapProperty<String, String>`   | empty   | System properties for the suite's test JVM       |
 | `environment`      | `MapProperty<String, String>`   | empty   | Environment variables for the suite's test JVM   |
 | `jvmArgs`          | `ListProperty<String>`          | empty   | Additional JVM arguments                         |
+| `nodeJsArgs`       | `ListProperty<String>`          | empty   | Node.js arguments for the JavaScript and Wasm tests, with `nonJvmTargets` |
 
 ### Nested blocks
 
@@ -320,6 +321,13 @@ JUnit Platform tags.
 Passed to this suite's test JVM and no other. This is where an integration suite's switches belong
 — a Testcontainers reuse flag, a Spring profile, a larger heap — rather than on every test task in
 the project.
+
+### `nodeJsArgs`
+
+Passed to the Node.js process of every `KotlinJsTest` task, such as `jsNodeTest` and
+`wasmJsNodeTest`, while the suite sets `nonJvmTargets`. The heap limit of Node.js follows the memory
+of the host, so a suite whose tests hold large inputs sets `--max-old-space-size` here instead of
+relying on the runner.
 
 ### `dependencies { }`
 
