@@ -42,6 +42,10 @@ class SuiteNamingTest : FunSpec({
             sharedSourceSetName("unitTest") shouldBe "commonUnitTest"
         }
 
+        test("a suite's source set shared by the JVM and native targets is prefixed with jvmAndNative") {
+            jvmAndNativeSourceSetName("unitTest") shouldBe "jvmAndNativeUnitTest"
+        }
+
         test("a target's suite task carries the target classifier") {
             targetTestTaskName("jvm", "unitTest") shouldBe "jvmUnitTest"
         }

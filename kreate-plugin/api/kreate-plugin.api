@@ -866,9 +866,16 @@ public abstract class com/davils/kreate/platform/MultiplatformExtension {
 	public final fun cInterop (Lorg/gradle/api/Action;)V
 	public abstract fun getCInterop ()Lcom/davils/kreate/cinterop/CInteropExtension;
 	public abstract fun getNpmResolutions ()Lorg/gradle/api/provider/MapProperty;
+	public abstract fun getSharedSourceSets ()Lcom/davils/kreate/platform/MultiplatformSharedSourceSetsExtension;
 	public abstract fun getTargets ()Lcom/davils/kreate/platform/MultiplatformTargetsExtension;
 	public abstract fun getToolsFromSettingsRepositories ()Lorg/gradle/api/provider/Property;
+	public final fun sharedSourceSets (Lorg/gradle/api/Action;)V
 	public final fun targets (Lorg/gradle/api/Action;)V
+}
+
+public abstract class com/davils/kreate/platform/MultiplatformSharedSourceSetsExtension {
+	public fun <init> (Lorg/gradle/api/model/ObjectFactory;)V
+	public final fun getJvmAndNative ()Lorg/gradle/api/provider/Property;
 }
 
 public abstract class com/davils/kreate/platform/MultiplatformTargetsExtension {

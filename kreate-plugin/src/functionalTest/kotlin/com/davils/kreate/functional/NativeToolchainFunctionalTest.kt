@@ -119,7 +119,7 @@ private val KOTLIN_TARGETS_BUILD: String = """
     }
 """.trimIndent() + "\n" + PRINT_USER_HOME.trimIndent()
 
-private fun kotestTargetsBuild(nativeTargets: String): String = """
+private fun kotestTargetsBuild(nativeTargets: String, sharedSourceSets: String = ""): String = """
     plugins {
         id("org.jetbrains.kotlin.multiplatform")
         id("com.davils.kreate")
@@ -136,6 +136,8 @@ private fun kotestTargetsBuild(nativeTargets: String): String = """
                     jvm = true
                     native = setOf($nativeTargets)
                 }
+
+                $sharedSourceSets
             }
         }
 
@@ -187,6 +189,72 @@ class SampleTest : FunSpec({
 })
 """
 
+private const val SHARING_JVM_AND_NATIVE: String = """
+sharedSourceSets {
+    jvmAndNative = true
+}
+"""
+
+private const val HOST: String = """
+package com.example
+
+class Host {
+    fun length(value: String): Int = Sample().length(value)
+}
+"""
+
+private const val NATIVE_HOST: String = """
+package com.example
+
+fun nativeLength(): Int = Host().length("native")
+"""
+
+private val JVM_AND_NATIVE_BUILD: String = """
+    @file:OptIn(org.jetbrains.kotlin.gradle.ExperimentalWasmDsl::class)
+
+    plugins {
+        id("org.jetbrains.kotlin.multiplatform")
+        id("com.davils.kreate")
+    }
+
+    group = "com.example"
+
+    kotlin {
+        wasmJs { nodejs() }
+    }
+
+    kreate {
+        ${KreateBuildFixture.platformBlock}
+
+        platform {
+            multiplatform {
+                targets {
+                    jvm = true
+                    native = setOf($LINUX_X64)
+                }
+
+                $SHARING_JVM_AND_NATIVE
+            }
+        }
+
+        project {
+            name = "Sample"
+            description = "Fixture"
+
+            apiValidation {
+                enabled = true
+                klib = true
+            }
+
+            dependencyLocking {
+                enabled = true
+                strict = true
+                lockAllConfigurations = true
+            }
+        }
+    }
+""".trimIndent()
+
 private const val EMPTY_SPEC_FILE: String = """
 package com.example
 
@@ -229,12 +297,27 @@ class NativeToolchainFunctionalTest : FunSpec({
     fun verifiedBuild(build: String, projectPath: String = ""): KreateBuildFixture =
         newBuild("kreateSettings.nativeToolchainRepository(this)", build, projectPath)
 
-    fun kotestBuild(spec: String, nativeTargets: String = LINUX_X64): KreateBuildFixture {
+    fun kotestBuild(
+        spec: String,
+        nativeTargets: String = LINUX_X64,
+        sharedSourceSets: String = "",
+        specSourceSet: String = "commonUnitTest"
+    ): KreateBuildFixture {
         val fixture = KreateBuildFixture.createIn(workspace)
         fixture.write("settings.gradle.kts", settingsWith("kreateSettings.nativeToolchainRepository(this)"))
-        fixture.write("build.gradle.kts", kotestTargetsBuild(nativeTargets))
+        fixture.write("build.gradle.kts", kotestTargetsBuild(nativeTargets, sharedSourceSets))
         fixture.writeKotlin("commonMain", "com/example/Sample.kt", SAMPLE)
-        fixture.writeKotlin("commonUnitTest", "com/example/SampleTest.kt", spec)
+        fixture.writeKotlin(specSourceSet, "com/example/SampleTest.kt", spec)
+        return fixture
+    }
+
+    fun jvmAndNativeBuild(): KreateBuildFixture {
+        val fixture = KreateBuildFixture.createIn(workspace)
+        fixture.write("settings.gradle.kts", settingsWith("kreateSettings.nativeToolchainRepository(this)"))
+        fixture.write("build.gradle.kts", JVM_AND_NATIVE_BUILD)
+        fixture.writeKotlin("commonMain", "com/example/Sample.kt", SAMPLE)
+        fixture.writeKotlin("jvmAndNativeMain", "com/example/Host.kt", HOST)
+        fixture.writeKotlin("nativeMain", "com/example/NativeHost.kt", NATIVE_HOST)
         return fixture
     }
 
@@ -372,5 +455,72 @@ class NativeToolchainFunctionalTest : FunSpec({
                 result.output shouldContain KOTEST_PROCESSOR
             }
         }
+    }
+
+    context("the source set shared by the JVM and native targets") {
+        test("runs the Kotest specs of jvmAndNativeUnitTest on linuxX64 and on the JVM")
+            .config(
+                enabledOrReasonIf = requiresLinuxNativeTests,
+                tags = setOf(Slow),
+                timeout = TOOLCHAIN_DOWNLOAD_TIMEOUT
+            ) {
+                val fixture = kotestBuild(
+                    SAMPLE_SPEC,
+                    sharedSourceSets = SHARING_JVM_AND_NATIVE,
+                    specSourceSet = "jvmAndNativeUnitTest"
+                )
+
+                val result = fixture.build("linuxX64Test", "jvmUnitTest")
+
+                result.task(":linuxX64Test")?.outcome shouldBe TaskOutcome.SUCCESS
+                result.task(":jvmUnitTest")?.outcome shouldBe TaskOutcome.SUCCESS
+                fixture.reportSummaryOf("linuxX64Test") shouldContain "linuxX64Test.com.example.SampleTest 2 0 0"
+            }
+
+        test("compiles jvmAndNativeMain as shared metadata and into the native target")
+            .config(
+                enabledOrReasonIf = requiresNativeToolchain,
+                tags = setOf(Slow),
+                timeout = TOOLCHAIN_DOWNLOAD_TIMEOUT
+            ) {
+                val fixture = jvmAndNativeBuild()
+                fixture.build("kreateResolveAndLockAll", "--write-locks")
+
+                val result = fixture.build("compileJvmAndNativeMainKotlinMetadata", "compileKotlinLinuxX64")
+
+                result.task(":compileJvmAndNativeMainKotlinMetadata")?.outcome shouldBe TaskOutcome.SUCCESS
+                result.task(":compileKotlinLinuxX64")?.outcome shouldBe TaskOutcome.SUCCESS
+            }
+
+        test("locks the configurations of the shared source set")
+            .config(
+                enabledOrReasonIf = requiresNativeToolchain,
+                tags = setOf(Slow),
+                timeout = TOOLCHAIN_DOWNLOAD_TIMEOUT
+            ) {
+                val fixture = jvmAndNativeBuild()
+
+                val result = fixture.build("kreateResolveAndLockAll", "--write-locks")
+
+                result.output shouldContain "jvmAndNativeMain"
+                fixture.file("gradle.lockfile").readText() shouldContain "jvmAndNativeMain"
+            }
+
+        test("records a declaration of jvmAndNativeMain in the klib dump for the native targets only")
+            .config(
+                enabledOrReasonIf = requiresNativeToolchain,
+                tags = setOf(Slow),
+                timeout = TOOLCHAIN_DOWNLOAD_TIMEOUT
+            ) {
+                val fixture = jvmAndNativeBuild()
+                fixture.build("kreateResolveAndLockAll", "--write-locks")
+
+                fixture.build("kreateApiDump")
+
+                val klibDump = fixture.file("api/sample.klib.api").readText()
+                klibDump shouldContain "// Targets: [linuxX64]\nfinal class com.example/Host"
+                klibDump shouldContain "final class com.example/Sample"
+                fixture.file("api/sample.api").readText() shouldContain "public final class com/example/Host {"
+            }
     }
 })

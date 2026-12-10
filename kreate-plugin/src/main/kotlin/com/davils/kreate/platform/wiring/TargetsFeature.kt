@@ -20,7 +20,10 @@ import com.davils.kreate.KreateExtension
 import com.davils.kreate.feature.FeaturePhase
 import com.davils.kreate.feature.KreateFeature
 import com.davils.kreate.gradle.KotlinPluginId
+import com.davils.kreate.platform.MultiplatformExtension
 import org.gradle.api.Project
+import org.gradle.kotlin.dsl.getByType
+import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 internal object TargetsFeature : KreateFeature {
     override val phase: FeaturePhase = FeaturePhase.TARGETS
@@ -33,6 +36,12 @@ internal object TargetsFeature : KreateFeature {
 
         val pluginManager = project.pluginManager
         if (pluginManager.hasPlugin(KotlinPluginId.MULTIPLATFORM)) project.declareTargets(multiplatform.targets)
+        if (pluginManager.hasPlugin(KotlinPluginId.MULTIPLATFORM)) project.shareSourceSets(multiplatform)
         if (pluginManager.hasPlugin(KotlinPluginId.JVM)) project.rejectTargets(multiplatform.targets)
+    }
+
+    private fun Project.shareSourceSets(multiplatform: MultiplatformExtension) {
+        val kotlin = extensions.getByType<KotlinMultiplatformExtension>()
+        kotlin.applyJvmAndNativeHierarchy(multiplatform.sharedSourceSets)
     }
 }

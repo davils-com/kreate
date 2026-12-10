@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 5.10.0 - 2026-12-10
+
+A Kotlin Multiplatform project can now share code between its JVM target and its Kotlin/Native targets, apart from
+JavaScript and Wasm.
+
+### Added
+
+- **`sharedSourceSets { jvmAndNative = true }` adds a source set shared by the JVM and every native target.** Under
+  `kreate { platform { multiplatform { } } }`, the new block extends the default hierarchy of the Kotlin plugin with a
+  `jvmAndNative` group: `jvmAndNativeMain` sits between `commonMain` and `jvmMain` and between `commonMain` and
+  `nativeMain`, and `jvmAndNativeTest` likewise. `nativeMain`, `linuxMain`, `macosMain`, `mingwMain` and the other
+  source sets of the default hierarchy stay as they are, and JavaScript and Wasm never see the shared code, so APIs
+  that need a file system, blocking calls or the host platform are written once for the JVM and native. Every test
+  suite gets a shared source set as well, such as `jvmAndNativeUnitTest` beside `commonUnitTest`: the JVM target runs
+  its specs, and a suite with `nonJvmTargets = true` also runs them on every native target, with Kotest and KSP as for
+  `commonUnitTest`. The klib dump records its declarations for the native targets only, dependency locking records its
+  configurations, Detekt analyses it in `detektJvmAndNativeMainSourceSet`, and Kover covers it through the JVM tests.
+  It takes effect only when the project declares a `jvm` target and at least one native target. A project with strict
+  locks of every configuration writes its locks again after turning it on.
+
 ## 5.9.2 - 2026-12-10
 
 Kreate applies KSP 2.3.15.
