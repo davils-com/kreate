@@ -32,6 +32,7 @@ import org.gradle.api.initialization.resolve.DependencyResolutionManagement
 import org.gradle.api.initialization.resolve.RepositoriesMode
 import org.gradle.api.internal.GradleInternal
 import org.gradle.api.internal.StartParameterInternal
+import org.gradle.api.invocation.Gradle
 import org.gradle.api.invocation.GradleLifecycle
 import org.gradle.api.plugins.ExtensionContainer
 import org.gradle.api.plugins.ExtraPropertiesExtension
@@ -95,7 +96,10 @@ internal class FakeSettings(
         every { gradle.gradleUserHomeDir } returns gradleUserHome
         every { gradle.lifecycle } returns lifecycle
         every { gradle.parent } returns parent
+        val throughGradleBridge: Gradle = gradle
+        every { throughGradleBridge.parent } returns parent
         every { gradle.startParameter } returns startParameter
+        every { throughGradleBridge.startParameter } returns startParameter
         every { gradle.services } answers { treeServices }
 
         val owner: BuildState = parent?.let { mockk<BuildState>() } ?: mockk<RootBuildState>()
