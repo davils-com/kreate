@@ -26,8 +26,9 @@ import javax.inject.Inject
 /**
  * Extension for configuring Kotlin Multiplatform settings.
  *
- * This extension provides the targets Kreate declares, where the Kotlin plugin finds the tools of
- * its JavaScript and Wasm targets, and nested configuration for C-interop.
+ * This extension provides the targets Kreate declares, the source sets it shares between them, where
+ * the Kotlin plugin finds the tools of its JavaScript and Wasm targets, and nested configuration for
+ * C-interop.
  *
  * @since 1.0.0
  */
@@ -46,6 +47,14 @@ public abstract class MultiplatformExtension @Inject constructor() {
      */
     @get:Nested
     public abstract val targets: MultiplatformTargetsExtension
+
+    /**
+     * The source sets Kreate adds to the hierarchy of the project, shared by several targets.
+     *
+     * @since 5.10.0
+     */
+    @get:Nested
+    public abstract val sharedSourceSets: MultiplatformSharedSourceSetsExtension
 
     /**
      * Whether Node.js and Yarn for the JavaScript and Wasm targets come from the repositories of the
@@ -88,6 +97,16 @@ public abstract class MultiplatformExtension @Inject constructor() {
     public fun targets(action: Action<MultiplatformTargetsExtension>) {
         action.execute(targets)
         targets.declareNow()
+    }
+
+    /**
+     * Configures the source sets Kreate adds to the hierarchy of the project.
+     *
+     * @param action The configuration action.
+     * @since 5.10.0
+     */
+    public fun sharedSourceSets(action: Action<MultiplatformSharedSourceSetsExtension>) {
+        action.execute(sharedSourceSets)
     }
 
     /**

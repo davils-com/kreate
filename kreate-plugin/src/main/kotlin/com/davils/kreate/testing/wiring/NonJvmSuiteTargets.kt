@@ -19,6 +19,7 @@ package com.davils.kreate.testing.wiring
 import com.davils.kreate.testing.TestSuiteExtension
 import com.davils.kreate.testing.suite.SuitePlatform
 import com.davils.kreate.testing.suite.implementationName
+import com.davils.kreate.testing.suite.jvmAndNativeSourceSetName
 import com.davils.kreate.testing.suite.sharedSourceSetName
 import org.gradle.api.GradleException
 import org.gradle.api.Project
@@ -30,6 +31,7 @@ import org.jetbrains.kotlin.gradle.plugin.KotlinCompilation
 import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
 import org.jetbrains.kotlin.gradle.plugin.KotlinTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinTargetWithTests
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.targets.js.testing.KotlinJsTest
 import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
 
@@ -38,7 +40,8 @@ private const val REDUNDANT_VISIBILITY_ACCEPTED: String = "-Xwarning-level=REDUN
 internal fun Project.shareSuiteWithNonJvmTargets(
     suites: List<TestSuiteExtension>,
     kotlin: KotlinMultiplatformExtension,
-    tasksBySuite: Map<String, TaskProvider<Task>>
+    tasksBySuite: Map<String, TaskProvider<Task>>,
+    sharesJvmAndNative: Boolean
 ) {
     val sharing = suites.filter { suite -> suite.nonJvmTargets.get() }
     if (sharing.size > 1) throw tooManySharingSuites(sharing)
@@ -46,8 +49,9 @@ internal fun Project.shareSuiteWithNonJvmTargets(
 
     val sharedName = sharedSourceSetName(suite.sourceSetName.get())
     val shared = kotlin.sourceSets.getByName(sharedName)
+    val jvmAndNative = jvmAndNativeSourceSetOf(suite, kotlin, sharesJvmAndNative)
     val targets = nonJvmTargetsWithTests(kotlin)
-    targets.forEach { target -> shareWith(target, suite, shared) }
+    targets.forEach { target -> shareWith(target, suite, target.sharedSourceSets(shared, jvmAndNative)) }
 
     val testRuns = targets.flatMap { target -> target.testRuns.filterIsInstance<ExecutionTaskHolder<*>>() }
     val testTasks = testRuns.map { run -> run.executionTask }
@@ -81,10 +85,34 @@ private fun testSourceSetOf(target: KotlinTarget): KotlinSourceSet {
 
 private fun KotlinTarget.isJvm(): Boolean = this is KotlinJvmTarget
 
-private fun Project.shareWith(target: KotlinTarget, suite: TestSuiteExtension, shared: KotlinSourceSet) {
+private fun jvmAndNativeSourceSetOf(
+    suite: TestSuiteExtension,
+    kotlin: KotlinMultiplatformExtension,
+    sharesJvmAndNative: Boolean
+): KotlinSourceSet? {
+    if (!sharesJvmAndNative) return null
+    val name = jvmAndNativeSourceSetName(suite.sourceSetName.get())
+    return kotlin.sourceSets.maybeCreate(name)
+}
+
+private fun KotlinTarget.sharedSourceSets(
+    shared: KotlinSourceSet,
+    jvmAndNative: KotlinSourceSet?
+): List<KotlinSourceSet> {
+    if (this !is KotlinNativeTarget) return listOf(shared)
+    return listOfNotNull(shared, jvmAndNative)
+}
+
+private fun Project.shareWith(
+    target: KotlinTarget,
+    suite: TestSuiteExtension,
+    sharedSourceSets: List<KotlinSourceSet>
+) {
     val testSourceSet = testSourceSetOf(target)
-    testSourceSet.kotlin.srcDirs(shared.kotlin.srcDirs)
-    testSourceSet.resources.srcDirs(shared.resources.srcDirs)
+    sharedSourceSets.forEach { shared ->
+        testSourceSet.kotlin.srcDirs(shared.kotlin.srcDirs)
+        testSourceSet.resources.srcDirs(shared.resources.srcDirs)
+    }
 
     addSuiteDependencies(suite, testSourceSet.name)
     addKotestBundle(suite, implementationName(testSourceSet.name), SuitePlatform.NON_JVM)

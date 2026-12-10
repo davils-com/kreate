@@ -72,6 +72,49 @@ class Sample {
 }
 """
 
+private const val LINUX_AND_MINGW: String =
+    "com.davils.kreate.platform.NativeTarget.LINUX_X64, com.davils.kreate.platform.NativeTarget.MINGW_X64"
+
+private const val PRINT_HIERARCHY: String = """
+tasks.register("printHierarchy") {
+    val edges = kotlin.sourceSets.map { sourceSet ->
+        val parents = sourceSet.dependsOn.map { parent -> parent.name }.sorted()
+        "DEPENDS " + sourceSet.name + "=" + parents
+    }
+    doLast { edges.sorted().forEach(::println) }
+}
+
+tasks.register("printTestSources") {
+    val linux = kotlin.sourceSets.getByName("linuxX64Test").kotlin.srcDirs.map { it.invariantSeparatorsPath }
+    val wasm = kotlin.sourceSets.getByName("wasmJsTest").kotlin.srcDirs.map { it.invariantSeparatorsPath }
+    doLast {
+        linux.forEach { directory -> println("LINUX_TEST_SOURCE " + directory) }
+        wasm.forEach { directory -> println("WASM_TEST_SOURCE " + directory) }
+    }
+}
+"""
+
+private const val SHARED_HOST_SPEC: String = """
+package com.example
+
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.shouldBe
+
+class HostSpec : FunSpec({
+    test("counts the characters on the JVM and native targets") {
+        Host().length("kreate") shouldBe 6
+    }
+})
+"""
+
+private const val HOST: String = """
+package com.example
+
+class Host {
+    fun length(value: String): Int = Sample().length(value)
+}
+"""
+
 private val MARKUP: Regex = Regex("<[^>]*>")
 
 private val WHITESPACE: Regex = Regex("\\s+")
@@ -267,6 +310,209 @@ class MultiplatformTargetsFunctionalTest : FunSpec({
             val result = fixture.buildAndFail("help")
 
             result.output shouldContain "asks Kreate for multiplatform targets"
+        }
+    }
+
+    context("the source set shared by the JVM and native targets") {
+        fun KreateBuildFixture.writeJvmAndNativeBuild(
+            jvmAndNative: Boolean = true,
+            native: String = "setOf($LINUX_AND_MINGW)",
+            kreateBlock: String = "",
+            extraPlugin: String = ""
+        ) {
+            write(
+                "build.gradle.kts",
+                """
+                plugins {
+                    id("org.jetbrains.kotlin.multiplatform")
+                    id("com.davils.kreate")
+                    $extraPlugin
+                }
+
+                group = "com.example"
+
+                kreate {
+                    ${KreateBuildFixture.platformBlock}
+
+                    platform {
+                        multiplatform {
+                            toolsFromSettingsRepositories = true
+
+                            targets {
+                                jvm = true
+                                wasmJs = setOf(com.davils.kreate.platform.WebEnvironment.NODE)
+                                native = $native
+                            }
+
+                            sharedSourceSets {
+                                jvmAndNative = $jvmAndNative
+                            }
+                        }
+                    }
+
+                    $kreateBlock
+                }
+                """.trimIndent() + "\n" + PRINT_HIERARCHY.trimIndent()
+            )
+        }
+
+        val sharingSuite = """
+            project {
+                tests {
+                    enabled = true
+
+                    kotest {
+                        enabled = true
+                    }
+
+                    suites {
+                        named("unitTest") {
+                            nonJvmTargets = true
+                        }
+                        named("integrationTest") {
+                            enabled = false
+                        }
+                    }
+                }
+            }
+        """.trimIndent()
+
+        test("puts jvmAndNativeMain between commonMain and the jvm and native source sets") {
+            val fixture = newBuild()
+            fixture.writeJvmAndNativeBuild()
+
+            val output = fixture.build("printHierarchy").output
+
+            output shouldContain "DEPENDS jvmAndNativeMain=[commonMain]"
+            output shouldContain "DEPENDS jvmMain=[jvmAndNativeMain]"
+            output shouldContain "DEPENDS nativeMain=[jvmAndNativeMain]"
+            output shouldContain "DEPENDS jvmAndNativeTest=[commonTest]"
+            output shouldContain "DEPENDS nativeTest=[jvmAndNativeTest]"
+            output shouldContain "DEPENDS wasmJsMain=[webMain]"
+            output shouldContain "DEPENDS webMain=[commonMain]"
+            output shouldNotContain "KotlinDefaultHierarchyFallback"
+        }
+
+        test("keeps the native source sets of the default hierarchy") {
+            val fixture = newBuild()
+            fixture.writeJvmAndNativeBuild()
+
+            val output = fixture.build("printHierarchy").output
+
+            output shouldContain "DEPENDS linuxMain=[nativeMain]"
+            output shouldContain "DEPENDS mingwMain=[nativeMain]"
+            output shouldContain "DEPENDS linuxX64Main=[linuxMain]"
+            output shouldContain "DEPENDS mingwX64Main=[mingwMain]"
+        }
+
+        test("adds no shared source set unless asked") {
+            val fixture = newBuild()
+            fixture.writeJvmAndNativeBuild(jvmAndNative = false)
+
+            val output = fixture.build("printHierarchy").output
+
+            output shouldContain "DEPENDS nativeMain=[commonMain]"
+            output shouldNotContain "jvmAndNative"
+        }
+
+        test("adds no shared source set to a project without a native target") {
+            val fixture = newBuild()
+            fixture.writeJvmAndNativeBuild(native = "emptySet<com.davils.kreate.platform.NativeTarget>()")
+
+            val output = fixture.build("printHierarchy").output
+
+            output shouldContain "DEPENDS jvmMain=[commonMain]"
+            output shouldNotContain "jvmAndNative"
+        }
+
+        test("compiles jvmAndNativeMain into the jvm target and keeps it from the Wasm target") {
+            val fixture = newBuild()
+            fixture.writeKotlin("jvmAndNativeMain", "com/example/Host.kt", HOST)
+            fixture.writeKotlin(
+                "jvmMain",
+                "com/example/JvmHost.kt",
+                "package com.example\n\nfun jvmLength(): Int = Host().length(\"jvm\")\n"
+            )
+            fixture.writeJvmAndNativeBuild()
+
+            val result = fixture.build("compileKotlinJvm", "compileKotlinWasmJs")
+
+            result.task(":compileKotlinJvm")?.outcome shouldBe TaskOutcome.SUCCESS
+            result.task(":compileKotlinWasmJs")?.outcome shouldBe TaskOutcome.SUCCESS
+            val classes = fixture.file("build/classes/kotlin/jvm/main/com/example")
+            classes.resolve("Host.class").exists() shouldBe true
+        }
+
+        test("gives a suite a source set beside commonUnitTest that the jvm target runs") {
+            val fixture = newBuild()
+            fixture.writeKotlin("jvmAndNativeUnitTest", "com/example/HostSpec.kt", SHARED_HOST_SPEC)
+            fixture.writeKotlin("jvmAndNativeMain", "com/example/Host.kt", HOST)
+            fixture.writeJvmAndNativeBuild(kreateBlock = sharingSuite)
+
+            val result = fixture.build("jvmUnitTest", "printHierarchy")
+
+            result.output shouldContain "DEPENDS jvmAndNativeUnitTest=[commonUnitTest]"
+            result.output shouldContain "DEPENDS jvmUnitTest=[jvmAndNativeUnitTest]"
+            result.task(":jvmUnitTest")?.outcome shouldBe TaskOutcome.SUCCESS
+            fixture.reportSummaryOf("jvmUnitTest") shouldContain "com.example.HostSpec 1 0 0"
+        }
+
+        test("covers jvmAndNativeMain with the specs of jvmAndNativeUnitTest") {
+            val fixture = newBuild()
+            fixture.writeKotlin("jvmAndNativeUnitTest", "com/example/HostSpec.kt", SHARED_HOST_SPEC)
+            fixture.writeKotlin("jvmAndNativeMain", "com/example/Host.kt", HOST)
+            fixture.writeJvmAndNativeBuild(
+                kreateBlock = sharingSuite + "\n" + """
+                    project {
+                        coverage {
+                            enabled = true
+                        }
+                    }
+                """.trimIndent()
+            )
+
+            fixture.build("koverXmlReport")
+
+            val report = fixture.file("build/reports/kover/report.xml").readText()
+            report shouldContain Regex("<class name=\"com/example/Host\"[^>]*>")
+            val hostClass = report.substringAfter("<class name=\"com/example/Host\"").substringBefore("</class>")
+            hostClass shouldContain Regex("<counter type=\"LINE\" missed=\"0\" covered=\"[1-9]")
+            hostClass shouldNotContain Regex("<counter type=\"LINE\" missed=\"[1-9]")
+        }
+
+        test("analyses jvmAndNativeMain with its own Detekt task") {
+            val fixture = newBuild()
+            fixture.writeKotlin("jvmAndNativeMain", "com/example/Host.kt", HOST)
+            fixture.write("detekt.yaml", "")
+            fixture.writeJvmAndNativeBuild(
+                kreateBlock = """
+                    project {
+                        detekt {
+                            enabled = true
+                            allRules = false
+                            buildUponDefaultConfig = true
+                        }
+                    }
+                """.trimIndent(),
+                extraPlugin = "id(\"dev.detekt\")"
+            )
+
+            val result = fixture.build("detektJvmAndNativeMainSourceSet")
+
+            result.task(":detektJvmAndNativeMainSourceSet")?.outcome shouldBe TaskOutcome.SUCCESS
+        }
+
+        test("hands the suite's shared source set to the native tests but not to the Wasm tests") {
+            val fixture = newBuild()
+            fixture.writeJvmAndNativeBuild(kreateBlock = sharingSuite)
+
+            val output = fixture.build("printTestSources").output
+
+            output shouldContain Regex("LINUX_TEST_SOURCE .*/src/commonUnitTest/kotlin")
+            output shouldContain Regex("LINUX_TEST_SOURCE .*/src/jvmAndNativeUnitTest/kotlin")
+            output shouldContain Regex("WASM_TEST_SOURCE .*/src/commonUnitTest/kotlin")
+            val wasmSources = output.lines().filter { line -> line.startsWith("WASM_TEST_SOURCE") }
+            wasmSources.none { line -> line.contains("jvmAndNativeUnitTest") } shouldBe true
         }
     }
 
