@@ -63,6 +63,7 @@ import org.gradle.api.artifacts.verification.DependencyVerificationMode
 import org.gradle.api.initialization.resolve.RepositoriesMode
 import org.gradle.api.internal.GradleInternal
 import org.gradle.api.internal.StartParameterInternal
+import org.gradle.api.invocation.Gradle
 import org.gradle.api.provider.ProviderFactory
 import org.gradle.internal.build.RootBuildState
 import org.gradle.testfixtures.ProjectBuilder
@@ -134,7 +135,10 @@ class KreateSettingsPluginTest : FunSpec({
         every { startParameter.writeDependencyVerifications } returns emptyList()
         val root = mockk<GradleInternal>()
         every { root.parent } returns null
+        val rootThroughGradleBridge: Gradle = root
+        every { rootThroughGradleBridge.parent } returns null
         every { root.startParameter } returns startParameter
+        every { rootThroughGradleBridge.startParameter } returns startParameter
         every { root.extensions } returns FakeSettings.fakeExtensions()
         return root
     }
