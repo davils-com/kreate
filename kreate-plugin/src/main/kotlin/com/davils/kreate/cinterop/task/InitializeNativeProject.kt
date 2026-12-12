@@ -26,16 +26,15 @@ import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Internal
-import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.TaskAction
-import org.gradle.work.DisableCachingByDefault
+import org.gradle.api.tasks.UntrackedTask
 import java.io.File
 
 private const val SRC_DIR_NAME: String = "src"
 
 private const val INCLUDE_DIR_NAME: String = "include"
 
-@DisableCachingByDefault(because = "Initialization task is only intended to run once and has conditional side effects")
+@UntrackedTask(because = "Scaffolding writes only missing files and must not claim the native project folder")
 internal abstract class InitializeNativeProject : KreateTask(
     "Generates a new native C/C++ C-interop project.",
     KreateTaskGroup.C_INTEROP
@@ -49,7 +48,7 @@ internal abstract class InitializeNativeProject : KreateTask(
     @get:Input
     abstract val language: Property<NativeLanguage>
 
-    @get:OutputDirectory
+    @get:Internal
     val outputDir: File
         get() = workDir.get().asFile.resolve(projectName.get())
 

@@ -25,14 +25,13 @@ import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Internal
-import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.TaskAction
+import org.gradle.api.tasks.UntrackedTask
 import org.gradle.process.ExecOperations
-import org.gradle.work.DisableCachingByDefault
 import java.io.File
 import javax.inject.Inject
 
-@DisableCachingByDefault(because = "Initialization task is only intended to run once and has conditional side effects")
+@UntrackedTask(because = "Scaffolding writes only missing files and must not claim the native project folder")
 internal abstract class InitializeRustProject @Inject constructor(
     private val exec: ExecOperations
 ) : KreateTask("Generates a new rust project.", KreateTaskGroup.C_INTEROP) {
@@ -42,7 +41,7 @@ internal abstract class InitializeRustProject @Inject constructor(
     @get:Input
     abstract val projectName: Property<String>
 
-    @get:OutputDirectory
+    @get:Internal
     val outputDir: File
         get() = workDir.get().asFile.resolve(projectName.get())
 
