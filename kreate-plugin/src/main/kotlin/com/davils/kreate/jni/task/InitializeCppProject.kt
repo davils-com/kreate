@@ -24,16 +24,16 @@ import org.gradle.api.GradleException
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Input
-import org.gradle.api.tasks.OutputDirectory
+import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.TaskAction
-import org.gradle.work.DisableCachingByDefault
+import org.gradle.api.tasks.UntrackedTask
 import java.io.File
 
 internal const val JNI_INCLUDE_DIRS_VARIABLE: String = "KREATE_JNI_INCLUDE_DIRS"
 
 private const val SRC_DIR_NAME: String = "src"
 
-@DisableCachingByDefault(because = "Scaffolding runs once and deliberately preserves existing files")
+@UntrackedTask(because = "Scaffolding writes only missing files and must not claim the native project folder")
 internal abstract class InitializeCppProject : KreateTask(
     "Generates a new native C++ JNI project.",
     KreateTaskGroup.JNI
@@ -41,7 +41,7 @@ internal abstract class InitializeCppProject : KreateTask(
     @get:Input
     abstract val projectName: Property<String>
 
-    @get:OutputDirectory
+    @get:Internal
     abstract val projectRoot: DirectoryProperty
 
     @TaskAction

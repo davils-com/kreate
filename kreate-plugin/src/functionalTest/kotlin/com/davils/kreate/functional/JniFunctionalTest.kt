@@ -89,6 +89,39 @@ class JniFunctionalTest : FunSpec({
         entries.map { it.name }
     }
 
+    context("JNI scaffolding") {
+        test("runs in one build with a task that reads the native project folder") {
+            val fixture = KreateBuildFixture.createIn(workspace)
+            fixture.writeSettings()
+            fixture.writeBuild(
+                kreateBlock = """
+                ${KreateBuildFixture.platformBlock}
+
+                platform {
+                    jvm {
+                        jni {
+                            enabled = true
+                            nameOverride = "sample"
+                        }
+                    }
+                }
+                """.trimIndent(),
+                extra = """
+                tasks.register("readTree") {
+                    inputs.dir(layout.projectDirectory.dir("jni"))
+                    doLast { }
+                }
+                """.trimIndent(),
+            )
+            fixture.write("jni/sample/src/sample.cpp", "int sample() { return 0; }")
+
+            val result = fixture.build("kreateJniInitialize", "readTree")
+
+            result.task(":kreateJniInitialize")?.outcome shouldBe TaskOutcome.SUCCESS
+            result.task(":readTree")?.outcome shouldBe TaskOutcome.SUCCESS
+        }
+    }
+
     context("JNI pipeline").config(enabledOrReasonIf = requiresCmake) {
         test("scaffolds, generates headers, configures and builds in one run") {
             val fixture = newFixture()
