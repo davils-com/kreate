@@ -1,7 +1,7 @@
 [versions]
 kotlin = "2.5.0"
 publish = "0.37.0"
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.8"
 bcv = "0.18.2"
 kover = "0.9.11"
 
