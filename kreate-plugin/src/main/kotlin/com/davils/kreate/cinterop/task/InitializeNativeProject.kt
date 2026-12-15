@@ -34,6 +34,9 @@ private const val SRC_DIR_NAME: String = "src"
 
 private const val INCLUDE_DIR_NAME: String = "include"
 
+private const val RUST_SCAFFOLDED_ELSEWHERE: String =
+    "Rust C-interop projects are scaffolded by InitializeRustProject, not by this task."
+
 @UntrackedTask(because = "Scaffolding writes only missing files and must not claim the native project folder")
 internal abstract class InitializeNativeProject : KreateTask(
     "Generates a new native C/C++ C-interop project.",
@@ -83,27 +86,29 @@ internal abstract class InitializeNativeProject : KreateTask(
         return "c"
     }
 
+    private fun cppProjectParts(): Triple<String, String, String> = Triple(
+        "CXX",
+        """
+            set(CMAKE_CXX_STANDARD 17)
+            set(CMAKE_CXX_STANDARD_REQUIRED ON)
+        """.trimIndent(),
+        "\"src/*.cpp\" \"src/*.cc\""
+    )
+
+    private fun cProjectParts(): Triple<String, String, String> = Triple(
+        "C",
+        """
+            set(CMAKE_C_STANDARD 11)
+            set(CMAKE_C_STANDARD_REQUIRED ON)
+        """.trimIndent(),
+        "\"src/*.c\""
+    )
+
     private fun cMakeContent(name: String, language: NativeLanguage): String {
         val (langId, standardBlock, glob) = when (language) {
-            NativeLanguage.CPP -> Triple(
-                "CXX",
-                """
-                    set(CMAKE_CXX_STANDARD 17)
-                    set(CMAKE_CXX_STANDARD_REQUIRED ON)
-                """.trimIndent(),
-                "\"src/*.cpp\" \"src/*.cc\""
-            )
-            NativeLanguage.C -> Triple(
-                "C",
-                """
-                    set(CMAKE_C_STANDARD 11)
-                    set(CMAKE_C_STANDARD_REQUIRED ON)
-                """.trimIndent(),
-                "\"src/*.c\""
-            )
-            NativeLanguage.RUST -> error(
-                "Rust C-interop projects are scaffolded by InitializeRustProject, not by this task."
-            )
+            NativeLanguage.CPP -> cppProjectParts()
+            NativeLanguage.C -> cProjectParts()
+            NativeLanguage.RUST -> error(RUST_SCAFFOLDED_ELSEWHERE)
         }
         return $$"""
             cmake_minimum_required(VERSION 3.20)

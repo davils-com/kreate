@@ -1,22 +1,22 @@
 [versions]
 kotlin = "2.5.0"
 publish = "0.37.0"
-detekt = "2.0.0-alpha.6"
+detekt = "2.0.0-alpha.8"
 bcv = "0.18.2"
 kover = "0.9.11"
 
 # davils, on the Kotlin 2.4 stdlib that Gradle 9.9, Kreate's minimum, embeds
-kore = "2.5.0"
-knot = "1.2.0"
-konnect = "1.2.0"
-kxml = "1.0.1"
+kore = "3.4.1"
+knot = "4.0.0"
+konnect = "2.0.0"
+kxml = "1.1.0"
 
 # held at the last releases on the Kotlin 2.4 stdlib that Gradle 9.9 embeds
 serialization = "1.13.0"
-ktor = "3.6.1"
+ktor = "3.6.2"
 
 # plugins Kreate applies
-dokka = "2.3.0"
+dokka = "2.3.1"
 benchmark = "0.5.0"
 ksp = "2.3.15"
 
@@ -32,7 +32,7 @@ jacoco = "0.8.16"
 
 # classpath patches to fix vulnerabilities
 tooling-freemarker = "2.3.35"
-tooling-jackson = "2.23.0"
+tooling-jackson = "2.23.1"
 #noinspection UnusedVersionCatalogEntry
 tooling-bouncycastle = "1.87"
 

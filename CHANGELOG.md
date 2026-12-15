@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Changed
+
+- **Kreate is built with Gradle 9.9.4 and on the current releases from Davils:** Kore 3.4.1, Knot 4.0.0, Konnect 2.0.0
+  and kxml 1.1.0, with Ktor 3.6.2, Jackson 2.23.1 and Dokka 2.3.1. The plugins are still compiled at Kotlin language
+  and API version 2.4, so the minimum Gradle stays 9.9.
+- **Detekt 2.0.0-alpha.8.** It analyses with Kotlin 2.5.0, so name-based destructuring no longer fails the analysis.
+  It moves `MultilineRawStringIndentation`, `TrimMultilineRawString`, `UseCheckOrError` and other rules about the
+  standard library from `style` to the new rule set `standard-library`, and Detekt refuses a configuration that still
+  names them under `style`; move their entries to `standard-library:`. The ktlint wrapper behind `formatting` reports
+  `WhenEntryBracing` for a `when` whose entries mix braces and single expressions.
+- **Releases are built by kotlin-workflow 2.1.0**, pinned by the full SHA of its release commit.
+
 ### Fixed
 
 - With `dependencyLocking { lockAllConfigurations = true }` and `kotlin.mpp.enableCInteropCommonization=true`, the
