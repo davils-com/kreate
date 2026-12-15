@@ -6,7 +6,7 @@
 
 Kreate ships a Detekt rule set of its own. When Detekt is enabled, the rule set
 is added to the project's `detektPlugins` configuration and every rule in it is active — no entry in
-your `detekt.yml` is required, because the artifact carries its own default configuration and Kreate
+your `detekt.yaml` is required, because the artifact carries its own default configuration and Kreate
 runs with `buildUponDefaultConfig = true`.
 
 The artifact is resolved from the repositories your build declares for dependencies, so
@@ -235,7 +235,7 @@ kreate:
     active: false
 ```
 
-Or the whole set, in `detekt.yml`:
+Or the whole set, in `detekt.yaml`:
 
 ```yaml
 kreate:
@@ -258,7 +258,7 @@ kreate {
 
 > A project that sets `buildUponDefaultConfig = false` owns its entire Detekt
 > configuration, including this rule set's. The rules are then inactive until its
-> `detekt.yml` lists them.
+> `detekt.yaml` lists them.
 
 ## Adopting the rules on an existing codebase
 

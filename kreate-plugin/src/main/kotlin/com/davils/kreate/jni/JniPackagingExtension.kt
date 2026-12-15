@@ -29,10 +29,10 @@ import javax.inject.Inject
  * separately and set `-Djava.library.path`. With packaging enabled the library travels inside the
  * JAR under `<resourcePath>/<os>-<arch>/`, where a loader finds and extracts it on first use.
  *
- * `<os>-<arch>` is the platform identifier of the build host, spelled the way
- * `com.davils.arc.platform.Platform.identifier` spells it - `linux-x86_64`, not `linux-x64`. That is
- * not a detail: it is the only thing that makes what this writes and what a loader reads the same
- * path.
+ * `<os>-<arch>` is the platform identifier of the build host: `linux`, `macos` or `windows`, then
+ * `x86_64` or `aarch64`, such as `linux-x86_64`, not `linux-x64`. That is not a detail: it is the
+ * only thing that makes what this writes and what a loader reads the same path, and the loader
+ * [generateLoader] writes reads exactly this spelling.
  *
  * @param factory The object factory used for creating properties.
  * @since 2.0.0
@@ -58,8 +58,8 @@ public abstract class JniPackagingExtension @Inject constructor(
      * The directory inside the JAR the native libraries are placed in.
      *
      * The operating system and architecture segment is appended automatically, so the default
-     * results in `native/linux-x86_64/libexample.so`. The default `native` is the directory
-     * `com.davils:sira-native` reads from.
+     * results in `native/linux-x86_64/libexample.so`. The loader [generateLoader] writes reads from
+     * the same directory.
      *
      * @since 2.0.0
      */
@@ -96,8 +96,8 @@ public abstract class JniPackagingExtension @Inject constructor(
      * - it marks the copy `deleteOnExit`, so every run extracts again;
      * - it reports the first thing that went wrong rather than every place it looked.
      *
-     * `com.davils:sira-native` does all three, and is what a Davils program should take. Turn this on
-     * where the artifact must load with nothing on the classpath but itself.
+     * A loader that checks digests and reports every place it looked does better. Turn this on where
+     * the artifact must load with nothing on the classpath but itself.
      *
      * @since 2.0.0
      */

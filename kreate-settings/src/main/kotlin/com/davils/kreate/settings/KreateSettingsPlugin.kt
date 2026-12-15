@@ -57,7 +57,7 @@ private const val EXTENSION_NAME: String = "kreateSettings"
  * ```kotlin
  * // settings.gradle.kts
  * plugins {
- *     id("com.davils.kreate.settings") version "3.2.0"
+ *     id("com.davils.kreate.settings") version "<version>"
  * }
  * ```
  *

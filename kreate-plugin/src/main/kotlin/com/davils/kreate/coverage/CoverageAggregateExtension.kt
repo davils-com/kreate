@@ -46,10 +46,10 @@ import javax.inject.Inject
  * }
  * ```
  *
- * Every aggregated project must have the Kover plugin applied itself. Kreate deliberately does
- * not apply it for them: Kover's own `merge { }` block does exactly that, and injecting a plugin
- * into a project whose build script never mentions it is the behaviour Kreate exists to avoid.
- * A project that is missing it is reported by path rather than by a resolution failure.
+ * Kreate applies the Kover plugin to every aggregated project before it is evaluated, because the
+ * merged report needs Kover's variant in each of them, and adds each one to the `kover`
+ * dependencies of this project. A listed project that does not exist in the build fails with its
+ * path.
  *
  * @param factory The object factory used for creating properties.
  * @since 2.2.0

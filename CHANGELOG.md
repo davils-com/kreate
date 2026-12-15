@@ -68,6 +68,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The documentation says what Kreate does.** The README no longer claims that applying the plugin changes nothing:
+  it sets the version, the description, the JVM toolchain and explicit API mode, and registers `kreateDoctor` and
+  the tasks of local mode in the root project. The KDoc of `coverage`, `coverage.aggregate` and `benchmark` says
+  that Kreate applies Kover and kotlinx-benchmark, `jni.packaging` describes the `<os>-<arch>` spelling without
+  naming artifacts that do not exist, the example of the settings plugin uses `"<version>"`, the configuration
+  reference names `project.buildConstants`, and the README of the Detekt rules names `detekt.yaml`
+  ([#112](https://github.com/davils-com/kreate/issues/112)).
 - **The configuration schema tasks read konfig-catalog 2.x.** They reflected over the facades of a configuration
   library that was never released, so no project could use them. A declaration now names a `ConfigCatalog` of
   `com.davils:konfig-catalog` 2.x, such as `catalog("inventory") { entry(server) }`, and its export lives in a
