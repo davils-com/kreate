@@ -1237,6 +1237,7 @@ public abstract class com/davils/kreate/testing/TestsExtension {
 	public abstract fun getLogging ()Lcom/davils/kreate/testing/TestsLoggingExtension;
 	public final fun getMaxParallelForks ()Lorg/gradle/api/provider/Property;
 	public abstract fun getReport ()Lcom/davils/kreate/testing/TestsReportExtension;
+	public final fun getSkipNativeTestsOfOtherHosts ()Lorg/gradle/api/provider/Property;
 	public final fun getSuites ()Lorg/gradle/api/NamedDomainObjectContainer;
 	public final fun getTimeoutMinutes ()Lorg/gradle/api/provider/Property;
 	public final fun kotest (Lorg/gradle/api/Action;)V

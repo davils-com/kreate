@@ -18,6 +18,7 @@ package com.davils.kreate.testing.wiring
 
 import com.davils.kreate.KreateExtension
 import com.davils.kreate.gradle.KotlinPluginId
+import com.davils.kreate.host.HostPlatform
 import com.davils.kreate.testing.TestSuiteExtension
 import com.davils.kreate.testing.TestsExtension
 import com.davils.kreate.testing.suite.enabledSuites
@@ -28,6 +29,7 @@ import org.gradle.api.tasks.testing.AbstractTestTask
 import org.gradle.api.tasks.testing.Test
 import org.gradle.kotlin.dsl.withType
 import org.gradle.language.base.plugins.LifecycleBasePlugin
+import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.tasks.KotlinTest
 
 internal fun Project.initializeTesting(extension: KreateExtension) {
@@ -38,6 +40,13 @@ internal fun Project.initializeTesting(extension: KreateExtension) {
 
     plugins.withId(KotlinPluginId.JVM) { initializeJvmSuites(extension) }
     plugins.withId(KotlinPluginId.MULTIPLATFORM) { initializeMultiplatformSuites(extension) }
+    plugins.withId(KotlinPluginId.MULTIPLATFORM) { skipNativeTestsOfOtherHosts(testingExtension) }
+}
+
+private fun Project.skipNativeTestsOfOtherHosts(tests: TestsExtension) {
+    if (!tests.skipNativeTestsOfOtherHosts.get()) return
+    val kotlin = extensions.getByType(KotlinMultiplatformExtension::class.java)
+    kotlin.skipNativeTestsOfOtherHosts(HostPlatform.current())
 }
 
 internal fun Project.wireSuites(tests: TestsExtension, tasksBySuite: Map<String, TaskProvider<out Task>>) {
