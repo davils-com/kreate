@@ -11,6 +11,9 @@ knot = "4.0.0"
 konnect = "2.0.0"
 kxml = "1.1.0"
 
+# test only: the configuration schema tasks read konfig-catalog by reflection
+konfig = "2.0.0"
+
 # held at the last releases on the Kotlin 2.4 stdlib that Gradle 9.9 embeds
 serialization = "1.13.0"
 ktor = "3.6.2"
@@ -73,6 +76,7 @@ kotest-assertions = { module = "io.kotest:kotest-assertions-core-jvm", version.r
 kotest-property = { module = "io.kotest:kotest-property-jvm", version.ref = "kotest" }
 mockk = { module = "io.mockk:mockk-jvm", version.ref = "mockk" }
 kore-testing = { module = "com.davils:kore-testing", version.ref = "kore" }
+konfig-catalog = { module = "com.davils:konfig-catalog", version.ref = "konfig" }
 jacoco-agent = { module = "org.jacoco:org.jacoco.agent", version.ref = "jacoco" }
 
 # classpath patches to fix vulnerabilities

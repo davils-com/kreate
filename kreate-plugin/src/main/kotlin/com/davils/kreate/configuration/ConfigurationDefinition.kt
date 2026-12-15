@@ -21,30 +21,30 @@ import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.Optional
 
 /**
- * One configuration schema the build knows how to reach.
+ * One configuration catalog the build knows how to reach.
  *
- * A schema is built by Kotlin code rather than written down as data, so a build cannot find one by
- * looking: it has to be told which declaration to read and where that declaration lives. The two
- * names below are that address, and they are the whole extension point.
+ * A catalog of konfig-catalog 2.x is built by Kotlin code rather than written down as data, so a
+ * build cannot find one by looking: it has to be told which declaration to read and where that
+ * declaration lives. The two names below are that address, and they are the whole extension point.
  *
  * ```kotlin
- * schema("server") {
- *     holder = "com.acme.config.ServerConfigKt"
- *     accessor = "getServerSchema"
+ * schema("inventory") {
+ *     holder = "com.acme.config.CatalogKt"
+ *     accessor = "getInventory"
  * }
  * ```
  *
  * The holder is the JVM class the declaration compiled into - for a top level `val` in
- * `ServerConfig.kt` that is `…ServerConfigKt`, and for an `object` it is the object's own class. The
- * accessor is a method on it that takes no arguments; `serverSchema` is accepted as well as
- * `getServerSchema`, because which of the two a property compiles to is not something a build file
+ * `Catalog.kt` that is `…CatalogKt`, and for an `object` it is the object's own class. The
+ * accessor is a method on it that takes no arguments; `inventory` is accepted as well as
+ * `getInventory`, because which of the two a property compiles to is not something a build file
  * should have to know.
  *
  * @since 3.1.0
  */
 public abstract class ConfigurationDefinition {
     /**
-     * What this definition is called in the build, and the file name its export is written to.
+     * What this definition is called in the build, and the directory its export is written to.
      *
      * @since 3.1.0
      */

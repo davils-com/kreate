@@ -24,20 +24,49 @@ import java.lang.reflect.Method
 import java.lang.reflect.Modifier
 import java.net.URLClassLoader
 
-private const val EXPORT_FACADE: String = "com.davils.sira.configuration.export.JsonSchemaExportKt"
+private const val CATALOG_CLASS: String = "com.davils.konfig.catalog.ConfigCatalog"
 
-private const val COMPATIBILITY_FACADE: String = "com.davils.sira.configuration.schema.SchemaCompatibilityKt"
+private const val PREVIOUS_CLASS: String = "com.davils.konfig.catalog.CatalogPrevious"
 
-private const val EXPORT_METHOD: String = "toJsonSchema"
-private const val COMPATIBILITY_METHOD: String = "compatibilityWith"
-private const val KIND_ACCESSOR: String = "getKind"
-private const val LOADABLE_ACCESSOR: String = "isLoadable"
-private const val ERRORS_ACCESSOR: String = "getErrors"
+private const val PREVIOUS_CONSTRUCTOR: String = "$PREVIOUS_CLASS.<init>"
+
+private const val PATHS_CLASS: String = "com.davils.konfig.catalog.CatalogPaths"
+
+private const val PARSED_CLASS: String = "com.davils.konfig.core.document.DocumentParsing\$Parsed"
+
+private const val RESOLVED_CLASS: String = "com.davils.konfig.core.resolve.Resolution\$Resolved"
+
+private const val SUPPORTED_MAJOR: String = "2"
+
+private const val PLAN_METHOD: String = "plan"
+private const val SCHEMA_PATH_METHOD: String = "schemaOf"
+private const val ENTRIES_ACCESSOR: String = "getEntries"
+private const val ID_ACCESSOR: String = "getId"
+private const val EXPORT_ACCESSOR: String = "getExport"
+private const val FILES_ACCESSOR: String = "getFiles"
 private const val PATH_ACCESSOR: String = "getPath"
+private const val TEXT_ACCESSOR: String = "getText"
+private const val REFUSED_ACCESSOR: String = "getRefused"
+private const val REFUSALS_ACCESSOR: String = "getRefusals"
+private const val REASON_ACCESSOR: String = "getReason"
+private const val MESSAGE_ACCESSOR: String = "getMessage"
+private const val CHANGES_ACCESSOR: String = "getChanges"
+private const val VERSION_ACCESSOR: String = "getVersion"
+private const val LOCKED_ACCESSOR: String = "getLocked"
+private const val PROBLEMS_ACCESSOR: String = "getProblems"
+private const val LINE_ACCESSOR: String = "getLine"
+private const val DIAGNOSTICS_ACCESSOR: String = "getDiagnostics"
 private const val GETTER_PREFIX: String = "get"
 private const val OBJECT_INSTANCE_FIELD: String = "INSTANCE"
-private const val EXPORT_ARGUMENTS: Int = 2
-private const val COMPATIBILITY_ARGUMENTS: Int = 2
+private const val NOTHING_LOCKED: String = "none"
+
+internal fun requireSupportedCatalog(version: String?) {
+    val major = version?.substringBefore('.') ?: return
+    check(major == SUPPORTED_MAJOR) {
+        "The configuration schema tasks read konfig-catalog 2.x, and this project has konfig-catalog $version. " +
+            "Depend on com.davils:konfig-catalog 2.x."
+    }
+}
 
 internal class SchemaReflection(classpath: Collection<File>) : AutoCloseable {
     private val loader: URLClassLoader = URLClassLoader(
@@ -55,36 +84,95 @@ internal class SchemaReflection(classpath: Collection<File>) : AutoCloseable {
         }
 
         val declaration = invokeReporting(method, receiverOf(method, owner))
-        return checkNotNull(declaration) { "'$holder.$accessor' answered with nothing to export." }
+        return checkNotNull(declaration) { "'$holder.$accessor' answered with nothing." }
     }
 
-    fun exportOf(schema: Any): String {
-        val method = facadeMethod(EXPORT_FACADE, EXPORT_METHOD, EXPORT_ARGUMENTS)
-        val exported = invokeReporting(method, null, schema, null)
-
-        return exported as? String ?: error(
-            "'$EXPORT_FACADE.$EXPORT_METHOD' answered with something that is not an export."
-        )
+    fun catalogOf(declaration: Any, source: String): Any {
+        val catalogClass = loadClass(CATALOG_CLASS)
+        requireSupportedCatalog(catalogClass.`package`?.implementationVersion)
+        require(catalogClass.isInstance(declaration)) {
+            "'$source' hands back a ${declaration.javaClass.name}, and the configuration schema tasks need the " +
+                "ConfigCatalog of konfig-catalog 2.x, such as catalog(\"inventory\") { entry(server) }."
+        }
+        return declaration
     }
 
-    fun differencesBetween(schema: Any, previousExport: String): List<SchemaDifference> {
-        val method = facadeMethod(COMPATIBILITY_FACADE, COMPATIBILITY_METHOD, COMPATIBILITY_ARGUMENTS)
-        val changes = invokeReporting(method, null, schema, previousExport) as? List<*> ?: error(
-            "'$COMPATIBILITY_FACADE.$COMPATIBILITY_METHOD' answered with no list of changes."
-        )
-
-        return changes.filterNotNull().map { change -> differenceOf(change) }
+    fun entryIdsOf(catalog: Any): List<String> {
+        val entries = listed(catalog, ENTRIES_ACCESSOR)
+        return entries.map { entry -> invokeAccessor(entry, ID_ACCESSOR).toString() }
     }
 
-    fun outcomesOf(reports: Any): List<ValidationOutcome> {
-        val listed = reports as? List<*>
-        requireNotNull(listed) { "A validation accessor hands back a list of reports, and this one did not." }
+    fun schemaPathOf(id: String, version: Int): String {
+        val paths = loadClass(PATHS_CLASS)
+        val method = paths.getMethod(SCHEMA_PATH_METHOD, String::class.java, Int::class.javaPrimitiveType)
+        return invokeReporting(method, instanceOf(paths), id, version).toString()
+    }
 
-        return listed.filterNotNull().map { report -> outcomeOf(report) }
+    fun planOf(catalog: Any, previous: PreviousCatalog): CatalogPlan {
+        val previousClass = loadClass(PREVIOUS_CLASS)
+        val constructor = previousClass.getConstructor(String::class.java, Map::class.java)
+        val previousInstance = reporting(PREVIOUS_CONSTRUCTOR) {
+            constructor.newInstance(previous.lock, previous.schemas)
+        }
+        val method = catalog.javaClass.getMethod(PLAN_METHOD, previousClass)
+        val plan = checkNotNull(invokeReporting(method, catalog, previousInstance)) { "The catalog planned nothing." }
+        return CatalogPlan(filesOf(plan), refusalsOf(plan), lockProblemsOf(plan))
+    }
+
+    fun outcomesOf(results: Any): List<ValidationOutcome> {
+        val mapped = results as? Map<*, *>
+        requireNotNull(mapped) {
+            "A validation accessor hands back a map from the path of each configuration file to its " +
+                "DocumentParsing or Resolution of konfig-core 2.x, and this one did not."
+        }
+        val loading = listOf(loadClass(PARSED_CLASS), loadClass(RESOLVED_CLASS))
+        return mapped.mapNotNull { (path, result) -> result?.let { found -> outcomeOf(path, found, loading) } }
     }
 
     override fun close() {
         loader.close()
+    }
+
+    private fun outcomeOf(path: Any?, result: Any, loading: List<Class<*>>): ValidationOutcome {
+        val loads = loading.any { type -> type.isInstance(result) }
+        if (loads) return ValidationOutcome(path.toString(), isLoadable = true, problems = emptyList())
+
+        val diagnostics = listed(result, DIAGNOSTICS_ACCESSOR)
+        val problems = diagnostics.map { diagnostic -> diagnostic.toString() }
+        return ValidationOutcome(path.toString(), isLoadable = false, problems = problems)
+    }
+
+    private fun filesOf(plan: Any): List<ExportedFile> {
+        val export = checkNotNull(invokeAccessor(plan, EXPORT_ACCESSOR)) { "The plan holds no export." }
+        val files = listed(export, FILES_ACCESSOR)
+        return files.map { file ->
+            ExportedFile(invokeAccessor(file, PATH_ACCESSOR).toString(), invokeAccessor(file, TEXT_ACCESSOR).toString())
+        }
+    }
+
+    private fun refusalsOf(plan: Any): List<String> {
+        val refused = listed(plan, REFUSED_ACCESSOR)
+        return refused.flatMap { decision -> decisionLinesOf(decision) }
+    }
+
+    private fun decisionLinesOf(decision: Any): List<String> {
+        val id = invokeAccessor(decision, ID_ACCESSOR)
+        val version = invokeAccessor(decision, VERSION_ACCESSOR)
+        val locked = invokeAccessor(decision, LOCKED_ACCESSOR) ?: NOTHING_LOCKED
+        val refusals = listed(decision, REFUSALS_ACCESSOR)
+        return refusals.flatMap { refusal ->
+            val reason = checkNotNull(invokeAccessor(refusal, REASON_ACCESSOR)) { "A refusal names no reason." }
+            val heading = "$id: version $version, locked $locked: ${invokeAccessor(reason, MESSAGE_ACCESSOR)}"
+            val changes = listed(refusal, CHANGES_ACCESSOR)
+            listOf(heading) + changes.map { change -> "  $change" }
+        }
+    }
+
+    private fun lockProblemsOf(plan: Any): List<String> {
+        val problems = listed(plan, PROBLEMS_ACCESSOR)
+        return problems.map { problem ->
+            "line ${invokeAccessor(problem, LINE_ACCESSOR)}: ${invokeAccessor(problem, MESSAGE_ACCESSOR)}"
+        }
     }
 
     private fun isAccessor(candidate: Method, acceptedNames: Set<String>): Boolean =
@@ -95,51 +183,35 @@ internal class SchemaReflection(classpath: Collection<File>) : AutoCloseable {
         return instanceOf(owner)
     }
 
-    private fun differenceOf(change: Any): SchemaDifference {
-        val kind = invokeAccessor(change, KIND_ACCESSOR)
-
-        return SchemaDifference(
-            kind = (kind as? Enum<*>)?.name ?: kind.toString(),
-            description = change.toString()
-        )
-    }
-
-    private fun outcomeOf(report: Any): ValidationOutcome {
-        val isLoadable = invokeAccessor(report, LOADABLE_ACCESSOR) as? Boolean
-        checkNotNull(isLoadable) {
-            "'${report.javaClass.name}.$LOADABLE_ACCESSOR' answered with something that is not a Boolean."
-        }
-        val path = invokeAccessor(report, PATH_ACCESSOR).toString()
-        val errors = invokeAccessor(report, ERRORS_ACCESSOR) as? List<*> ?: emptyList<Any>()
-
-        return ValidationOutcome(path, isLoadable, errors.map { problem -> problem.toString() })
-    }
-
     private fun invokeAccessor(target: Any, accessor: String): Any? {
         val method = target.javaClass.getMethod(accessor)
         return invokeReporting(method, target)
     }
 
+    private fun listed(target: Any, accessor: String): List<Any> {
+        val listed = invokeAccessor(target, accessor) as? List<*>
+        return listed.orEmpty().filterNotNull()
+    }
+
     private fun invokeReporting(method: Method, receiver: Any?, vararg arguments: Any?): Any? =
-        try {
-            method.invoke(receiver, *arguments)
-        } catch (thrown: InvocationTargetException) {
-            val cause = thrown.cause ?: thrown
-            cause.rethrowIfFatal()
-            val shownCause = SafeText.text(cause.toString())
-            throw IllegalStateException(
-                "'${method.declaringClass.name}.${method.name}' threw while Kreate read it: $shownCause",
-                cause
-            )
-        }
+        reporting("${method.declaringClass.name}.${method.name}") { method.invoke(receiver, *arguments) }
+
+    private fun <T> reporting(member: String, action: () -> T): T = try {
+        action()
+    } catch (thrown: InvocationTargetException) {
+        val cause = thrown.cause ?: thrown
+        cause.rethrowIfFatal()
+        val shownCause = SafeText.text(cause.toString())
+        throw IllegalStateException("'$member' threw while Kreate read it: $shownCause", cause)
+    }
 
     private fun loadClass(name: String): Class<*> =
         try {
             loader.loadClass(name)
         } catch (missing: ClassNotFoundException) {
             throw IllegalArgumentException(
-                "'$name' is not on this project's runtime classpath. " +
-                    "A schema check needs the configuration library the declaration was written against.",
+                "'$name' is not on this project's runtime classpath. The configuration schema tasks read " +
+                    "com.davils:konfig-catalog 2.x and the declarations of this project.",
                 missing
             )
         }
@@ -154,15 +226,4 @@ internal class SchemaReflection(classpath: Collection<File>) : AutoCloseable {
                 unreachable
             )
         }
-
-    private fun facadeMethod(facade: String, name: String, arguments: Int): Method {
-        val owner = loadClass(facade)
-
-        return owner.methods.firstOrNull { candidate ->
-            candidate.name == name && candidate.parameterCount == arguments
-        } ?: error(
-            "'$facade' carries no '$name' taking $arguments arguments. " +
-                "This project's configuration library is not one this check knows how to read."
-        )
-    }
 }

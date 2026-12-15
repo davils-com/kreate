@@ -14,14 +14,6 @@
  * limitations under the License.
  */
 
-@file:JvmName("JsonSchemaExportKt")
+package com.davils.kreate.configuration.schema
 
-package com.davils.sira.configuration.export
-
-import com.davils.kreate.configuration.schema.fixtures.FakeSchema
-
-fun toJsonSchema(schema: FakeSchema, title: String?): String {
-    val named = title ?: schema.id
-
-    return $$"""{"$version":{"const":1},"title":"$$named"}"""
-}
+internal class ExportedFile(val path: String, val text: String)

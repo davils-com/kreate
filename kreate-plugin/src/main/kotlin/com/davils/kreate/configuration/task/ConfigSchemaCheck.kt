@@ -16,11 +16,12 @@
 
 package com.davils.kreate.configuration.task
 
-import com.davils.kreate.configuration.schema.BREAKING_KIND
 import com.davils.kreate.configuration.schema.DeclaredSchema
-import com.davils.kreate.configuration.schema.SchemaDifference
 import com.davils.kreate.configuration.schema.SchemaReflection
-import com.davils.kreate.configuration.schema.exportFileName
+import com.davils.kreate.configuration.schema.directoryIn
+import com.davils.kreate.configuration.schema.planOf
+import com.davils.kreate.configuration.schema.refusalLinesOf
+import com.davils.kreate.configuration.schema.unrecordedFilesIn
 import com.davils.kreate.task.KreateTask
 import com.davils.kreate.task.KreateTaskGroup
 import org.gradle.api.GradleException
@@ -45,7 +46,7 @@ private const val COMPATIBLE_SUMMARY = "compatible"
     because = "Runs the project's own code to read a declaration, which a cached result would skip"
 )
 internal abstract class ConfigSchemaCheck : KreateTask(
-    "Verifies that no configuration schema changed in a way that breaks a deployed document.",
+    "Verifies that every configuration catalog accepts its export and that the export is recorded.",
     KreateTaskGroup.CONFIGURATION
 ) {
     @get:InputFiles
@@ -56,7 +57,7 @@ internal abstract class ConfigSchemaCheck : KreateTask(
     abstract val schemas: ListProperty<DeclaredSchema>
 
     @get:InputFiles
-    @get:PathSensitive(PathSensitivity.NONE)
+    @get:PathSensitive(PathSensitivity.RELATIVE)
     abstract val expectedExports: ConfigurableFileCollection
 
     @get:Internal
@@ -70,83 +71,49 @@ internal abstract class ConfigSchemaCheck : KreateTask(
 
     @TaskAction
     fun execute() {
-        val directory = schemaDirectory.get().asFile
-        val breaking = SchemaReflection(runtimeClasspath.files).use { reflection ->
-            schemas.get().flatMap { declared -> breakingChangesOf(reflection, directory, declared) }
+        val root = schemaDirectory.get().asFile
+        val findings = SchemaReflection(runtimeClasspath.files).use { reflection ->
+            schemas.get().flatMap { declared -> findingsOf(reflection, root, declared) }
         }
 
-        recordOutcome(breaking)
-        if (breaking.isEmpty()) return
+        recordOutcome(findings)
+        if (findings.isEmpty()) return
 
-        throw GradleException(failureOf(breaking))
+        throw GradleException(failureOf(findings))
     }
 
-    private fun failureOf(breaking: List<String>): String {
+    private fun findingsOf(reflection: SchemaReflection, root: File, declared: DeclaredSchema): List<String> {
+        val directory = declared.directoryIn(root)
+        val plan = reflection.planOf(declared, directory)
+        if (!plan.isAccepted) return refusalLinesOf(declared.name, plan)
+
+        val unrecorded = unrecordedFilesIn(directory, plan.files)
+        return unrecorded.map { path -> "  ${declared.name}: $path is not recorded as the catalog exports it" }
+    }
+
+    private fun failureOf(findings: List<String>): String {
         val opening = listOf(
-            "A configuration schema changed in a way that breaks documents already written against it.",
+            "A configuration catalog refuses its export, or the export is not the one recorded.",
             ""
         )
         val remedy = listOf(
             "",
-            "Raise the schema version and add the migration that repairs a stored document, or,",
-            "if the change really is compatible, record the new export and commit the result:",
+            "A refused configuration needs a new version and the migration that leads to it. An export",
+            "that is only not recorded yet is written by the dump; commit the result:",
             "",
             "    ./gradlew ${dumpTaskPath.get()}"
         )
-
-        val lines = buildList {
-            addAll(opening)
-            addAll(breaking)
-            addAll(remedy)
-        }
-        return lines.joinToString("\n")
+        return (opening + findings + remedy).joinToString("\n")
     }
 
-    private fun requireExport(directory: File, declared: DeclaredSchema): File {
-        val export = directory.resolve(exportFileName(declared.name))
-        if (export.isFile) return export
-
-        throw GradleException(
-            listOf(
-                "No export has been recorded for the configuration schema '${declared.name}' yet.",
-                "",
-                "Create it and commit the result:",
-                "",
-                "    ./gradlew ${dumpTaskPath.get()}",
-                "",
-                "Expected: ${export.path}"
-            ).joinToString("\n")
-        )
-    }
-
-    private fun breakingChangesOf(
-        reflection: SchemaReflection,
-        directory: File,
-        declared: DeclaredSchema
-    ): List<String> {
-        val export = requireExport(directory, declared)
-        val schema = reflection.declarationOf(declared.holder, declared.accessor)
-        val differences = reflection.differencesBetween(schema, export.readText())
-        return breakingLinesOf(declared, differences)
-    }
-
-    private fun breakingLinesOf(
-        declared: DeclaredSchema,
-        differences: List<SchemaDifference>
-    ): List<String> {
-        val broken = differences.filter { difference -> difference.kind == BREAKING_KIND }
-
-        return broken.map { difference -> "  ${declared.name}: ${difference.description}" }
-    }
-
-    private fun recordOutcome(breaking: List<String>) {
+    private fun recordOutcome(findings: List<String>) {
         val marker = outcomeFile.get().asFile
         marker.parentFile.mkdirs()
-        marker.writeText(summaryOf(breaking))
+        marker.writeText(summaryOf(findings))
     }
 
-    private fun summaryOf(breaking: List<String>): String {
-        if (breaking.isEmpty()) return COMPATIBLE_SUMMARY
-        return breaking.joinToString("\n")
+    private fun summaryOf(findings: List<String>): String {
+        if (findings.isEmpty()) return COMPATIBLE_SUMMARY
+        return findings.joinToString("\n")
     }
 }

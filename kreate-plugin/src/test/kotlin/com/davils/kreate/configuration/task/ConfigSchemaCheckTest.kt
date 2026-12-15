@@ -25,22 +25,36 @@ import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
 import org.gradle.api.GradleException
+import org.gradle.api.Project
 import org.gradle.testfixtures.ProjectBuilder
 import java.io.File
 
-private const val SCHEMA_FIXTURES = "com.davils.kreate.configuration.schema.fixtures.SchemaFixturesKt"
+private const val CATALOG_FIXTURES = "com.davils.kreate.configuration.schema.fixtures.CatalogFixturesKt"
 private const val DUMP_PATH = ":kreateConfigSchemaDump"
 
 class ConfigSchemaCheckTest : FunSpec({
     val workspace = tempdir()
 
-    fun checkTask(schemaDirectory: File): ConfigSchemaCheck {
+    fun project(): Project {
         val builder = ProjectBuilder.builder()
         builder.withProjectDir(workspace.freshDirectory("project"))
-        val project = builder.build()
-        val task = project.tasks.register("check", ConfigSchemaCheck::class.java).get()
+        return builder.build()
+    }
+
+    fun dump(schemaDirectory: File) {
+        val tasks = project().tasks
+        val task = tasks.register("dump", ConfigSchemaDump::class.java).get()
         task.runtimeClasspath.from(testRunnerClasspath())
-        task.schemas.set(listOf(DeclaredSchema("server", SCHEMA_FIXTURES, "serverSchema")))
+        task.schemas.set(listOf(DeclaredSchema("inventory", CATALOG_FIXTURES, "serverCatalog")))
+        task.schemaDirectory.set(schemaDirectory)
+        task.execute()
+    }
+
+    fun checkTask(schemaDirectory: File, accessor: String = "serverCatalog"): ConfigSchemaCheck {
+        val tasks = project().tasks
+        val task = tasks.register("check", ConfigSchemaCheck::class.java).get()
+        task.runtimeClasspath.from(testRunnerClasspath())
+        task.schemas.set(listOf(DeclaredSchema("inventory", CATALOG_FIXTURES, accessor)))
         task.schemaDirectory.set(schemaDirectory)
         task.dumpTaskPath.set(DUMP_PATH)
         task.outcomeFile.set(schemaDirectory.resolve("outcome/schema-check.txt"))
@@ -53,9 +67,9 @@ class ConfigSchemaCheckTest : FunSpec({
     }
 
     context("ConfigSchemaCheck") {
-        test("records a compatible outcome when the export still matches") {
+        test("records a compatible outcome when the recorded export is the one the catalog plans") {
             val directory = workspace.freshDirectory("schemas")
-            directory.resolve("server.json").writeText("""{"title":"server"}""")
+            dump(directory)
             val task = checkTask(directory)
 
             task.execute()
@@ -63,27 +77,37 @@ class ConfigSchemaCheckTest : FunSpec({
             outcomeOf(task) shouldBe "compatible"
         }
 
-        test("fails on a breaking change, records it and names the dump task") {
+        test("fails on a changed schema that keeps its version, records it and names the reason") {
             val directory = workspace.freshDirectory("schemas")
-            directory.resolve("server.json").writeText("""{"title":"server","note":"breaking"}""")
-            val task = checkTask(directory)
+            dump(directory)
+            val task = checkTask(directory, accessor = "changedServerCatalog")
 
             val failure = shouldThrow<GradleException> { task.execute() }
 
-            failure.message shouldContain "breaks documents already written against it"
-            failure.message shouldContain "  server: server: changed"
-            failure.message shouldContain "./gradlew $DUMP_PATH"
-            outcomeOf(task) shouldBe "  server: server: changed"
+            failure.message shouldContain "A configuration catalog refuses its export"
+            failure.message shouldContain "  inventory: server: version 1, locked 1: "
+            outcomeOf(task) shouldContain "  inventory: server: version 1, locked 1: "
         }
 
-        test("fails when no export has been recorded for a declared schema") {
+        test("fails when the export has not been recorded yet and names the dump task") {
             val directory = workspace.freshDirectory("schemas")
             val task = checkTask(directory)
 
             val failure = shouldThrow<GradleException> { task.execute() }
 
-            failure.message shouldContain "No export has been recorded for the configuration schema 'server'"
-            failure.message shouldContain directory.resolve("server.json").path
+            failure.message shouldContain "  inventory: versions.lock is not recorded as the catalog exports it"
+            failure.message shouldContain "./gradlew $DUMP_PATH"
+        }
+
+        test("fails on a broken lock with the line of each problem") {
+            val directory = workspace.freshDirectory("schemas")
+            dump(directory)
+            directory.resolve("inventory/versions.lock").appendText("not a locked version\n")
+            val task = checkTask(directory)
+
+            val failure = shouldThrow<GradleException> { task.execute() }
+
+            failure.message shouldContain "  inventory: versions.lock line "
         }
     }
 })

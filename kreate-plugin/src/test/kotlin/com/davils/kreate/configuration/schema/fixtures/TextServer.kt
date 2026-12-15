@@ -16,4 +16,4 @@
 
 package com.davils.kreate.configuration.schema.fixtures
 
-class FakeSchema(val id: String)
+class TextServer(val port: String)

@@ -68,6 +68,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **The configuration schema tasks read konfig-catalog 2.x.** They reflected over the facades of a configuration
+  library that was never released, so no project could use them. A declaration now names a `ConfigCatalog` of
+  `com.davils:konfig-catalog` 2.x, such as `catalog("inventory") { entry(server) }`, and its export lives in a
+  directory of its own below `config-schema`: `versions.lock`, `index.json` and the files of every version.
+  `kreateConfigSchemaDump` plans the export against the one on disk and writes it only when the catalog accepts it;
+  `kreateConfigSchemaCheck` fails on a refused change, naming the id, both versions and the reason, on a problem of
+  `versions.lock` with its line, and on a file that is not recorded as the catalog exports it.
+  `kreateConfigValidate` takes a map from the path of each configuration file to its `DocumentParsing` or
+  `Resolution` of konfig-core 2.x. Another major version of konfig-catalog fails with that cause. Kreate still reads
+  it by reflection, so it keeps no dependency on konfig, which builds with Kreate
+  ([#109](https://github.com/davils-com/kreate/issues/109)).
 - With `dependencyLocking { lockAllConfigurations = true }` and `kotlin.mpp.enableCInteropCommonization=true`, the
   commonized cinterop configuration of a shared native source set, such as `nativeMainCInterop`, is no longer locked
   and `kreateResolveAndLockAll` no longer resolves it. The Kotlin plugin resolves it leniently, because no published

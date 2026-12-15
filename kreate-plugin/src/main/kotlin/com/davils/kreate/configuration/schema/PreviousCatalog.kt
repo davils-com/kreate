@@ -14,12 +14,6 @@
  * limitations under the License.
  */
 
-package com.davils.kreate.configuration.schema.fixtures
+package com.davils.kreate.configuration.schema
 
-class FakeReport(private val location: String, private val loadable: Boolean, private val problems: List<String>) {
-    fun isLoadable(): Boolean = loadable
-
-    fun getPath(): String = location
-
-    fun getErrors(): List<String> = problems
-}
+internal class PreviousCatalog(val lock: String?, val schemas: Map<String, String>)

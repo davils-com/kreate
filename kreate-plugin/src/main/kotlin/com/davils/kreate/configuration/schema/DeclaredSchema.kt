@@ -17,9 +17,8 @@
 package com.davils.kreate.configuration.schema
 
 import com.davils.kreate.configuration.ConfigurationDefinition
+import java.io.File
 import java.io.Serializable
-
-private const val EXPORT_SUFFIX: String = ".json"
 
 internal class DeclaredSchema(
     val name: String,
@@ -33,7 +32,7 @@ internal class DeclaredSchema(
     }
 }
 
-internal fun exportFileName(name: String): String = "$name$EXPORT_SUFFIX"
+internal fun DeclaredSchema.directoryIn(root: File): File = root.resolve(name)
 
 internal fun ConfigurationDefinition.resolved(): DeclaredSchema {
     val declaredName = name.get()

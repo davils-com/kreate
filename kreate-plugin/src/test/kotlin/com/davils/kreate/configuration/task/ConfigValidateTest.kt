@@ -27,7 +27,7 @@ import io.kotest.matchers.string.shouldContain
 import org.gradle.api.GradleException
 import org.gradle.testfixtures.ProjectBuilder
 
-private const val SCHEMA_FIXTURES = "com.davils.kreate.configuration.schema.fixtures.SchemaFixturesKt"
+private const val CATALOG_FIXTURES = "com.davils.kreate.configuration.schema.fixtures.CatalogFixturesKt"
 
 class ConfigValidateTest : FunSpec({
     val workspace = tempdir()
@@ -39,7 +39,7 @@ class ConfigValidateTest : FunSpec({
         val project = builder.build()
         val task = project.tasks.register("validate", ConfigValidate::class.java).get()
         task.runtimeClasspath.from(testRunnerClasspath())
-        task.reports.set(DeclaredSchema("validation", SCHEMA_FIXTURES, accessor))
+        task.reports.set(DeclaredSchema("validation", CATALOG_FIXTURES, accessor))
         task.reportFile.set(directory.resolve("build/validation.txt"))
         return task
     }
@@ -51,21 +51,21 @@ class ConfigValidateTest : FunSpec({
 
     context("ConfigValidate") {
         test("reports every configuration file that loads") {
-            val task = validateTask("loadableReports")
+            val task = validateTask("loadableResults")
 
             task.execute()
 
-            reportOf(task) shouldBe "config://server.yaml: loads"
+            reportOf(task) shouldBe "config/server.yaml: loads"
         }
 
-        test("fails on a file that would not load and lists its problems") {
-            val task = validateTask("configurationReports")
+        test("fails on a file that would not load and lists the diagnostics of konfig-core") {
+            val task = validateTask("configurationResults")
 
             val failure = shouldThrow<GradleException> { task.execute() }
 
             failure.message shouldContain "This repository's own configuration would not load."
-            failure.message shouldContain "  config://gateway.yaml\n    port: is required"
-            reportOf(task) shouldBe "config://server.yaml: loads\nconfig://gateway.yaml: fails"
+            failure.message shouldContain "  config/listed.yaml\n    "
+            reportOf(task) shouldBe "config/server.yaml: loads\nconfig/listed.yaml: fails"
         }
     }
 })

@@ -14,12 +14,13 @@
  * limitations under the License.
  */
 
-package com.davils.kreate.configuration.schema.fixtures
+package com.davils.kreate.configuration.schema
 
-class MistypedReport {
-    val isLoadable: String = "yes"
-
-    val path: String = "config://server.yaml"
-
-    val errors: List<String> = emptyList()
+internal class CatalogPlan(
+    val files: List<ExportedFile>,
+    val refusals: List<String>,
+    val lockProblems: List<String>
+) {
+    val isAccepted: Boolean
+        get() = refusals.isEmpty() && lockProblems.isEmpty()
 }

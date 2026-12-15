@@ -341,6 +341,7 @@ kreate {
 | `project.buildConstant`                   | `enabled`                  | Generate type-safe Kotlin constants          | `false`      |
 | `project.buildConstant`                   | `includeVersion`           | Add the published version as `VERSION`       | `false`      |
 | `project.docs`                            | `enabled`                  | Dokka documentation                          | `false`      |
+| `project.configurationSchema`             | `enabled`                  | Export and check konfig-catalog 2.x catalogs | `false`      |
 | `project.tests`                           | `enabled`                  | Test execution and reporting                 | `false`      |
 | `project.tests`                           | `skipNativeTestsOfOtherHosts` | Build no native tests the host cannot run | `true`       |
 | `project.tests`                           | `compileNativeTestsOfOtherHosts` | Still compile those tests, never link them | `false` |

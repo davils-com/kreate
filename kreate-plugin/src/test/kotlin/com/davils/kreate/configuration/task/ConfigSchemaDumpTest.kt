@@ -19,14 +19,17 @@ package com.davils.kreate.configuration.task
 import com.davils.kreate.configuration.schema.DeclaredSchema
 import com.davils.kreate.freshDirectory
 import com.davils.kreate.testRunnerClasspath
+import io.kotest.assertions.throwables.shouldThrow
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.file.shouldExist
+import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import org.gradle.api.GradleException
 import org.gradle.testfixtures.ProjectBuilder
 import java.io.File
 
-private const val SCHEMA_FIXTURES = "com.davils.kreate.configuration.schema.fixtures.SchemaFixturesKt"
+private const val CATALOG_FIXTURES = "com.davils.kreate.configuration.schema.fixtures.CatalogFixturesKt"
 
 class ConfigSchemaDumpTest : FunSpec({
     val workspace = tempdir()
@@ -43,17 +46,29 @@ class ConfigSchemaDumpTest : FunSpec({
     }
 
     context("ConfigSchemaDump") {
-        test("writes one export per declared schema, named after it") {
+        test("writes the export of every declared catalog into a directory named after it") {
             val directory = workspace.freshDirectory("schemas").resolve("config-schema")
-            val schemas = listOf(
-                DeclaredSchema("server", SCHEMA_FIXTURES, "serverSchema"),
-                DeclaredSchema("gateway", SCHEMA_FIXTURES, "gatewaySchema")
-            )
+            val schemas = listOf(DeclaredSchema("inventory", CATALOG_FIXTURES, "serverCatalog"))
 
             dumpTask(directory, schemas).execute()
 
-            directory.resolve("server.json").readText() shouldContain "\"title\":\"server\""
-            directory.resolve("gateway.json").readText() shouldContain "\"title\":\"gateway\""
+            directory.resolve("inventory/versions.lock").readText() shouldContain "server 1 "
+            directory.resolve("inventory/index.json").shouldExist()
+            directory.resolve("inventory/server/v1/server.schema.json").shouldExist()
+        }
+
+        test("refuses to write a changed catalog that keeps its version, and leaves the export as it was") {
+            val directory = workspace.freshDirectory("schemas").resolve("config-schema")
+            dumpTask(directory, listOf(DeclaredSchema("inventory", CATALOG_FIXTURES, "serverCatalog"))).execute()
+            val schema = directory.resolve("inventory/server/v1/server.schema.json")
+            val recorded = schema.readText()
+            val changed = listOf(DeclaredSchema("inventory", CATALOG_FIXTURES, "changedServerCatalog"))
+
+            val failure = shouldThrow<GradleException> { dumpTask(directory, changed).execute() }
+
+            failure.message shouldContain "The configuration catalog 'inventory' refuses its new export"
+            failure.message shouldContain "  inventory: server: version 1, locked 1: "
+            schema.readText() shouldBe recorded
         }
 
         test("creates the schema directory even when nothing is declared") {

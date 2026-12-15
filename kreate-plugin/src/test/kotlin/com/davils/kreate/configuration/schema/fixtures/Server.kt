@@ -14,17 +14,6 @@
  * limitations under the License.
  */
 
-@file:JvmName("SchemaCompatibilityKt")
+package com.davils.kreate.configuration.schema.fixtures
 
-package com.davils.sira.configuration.schema
-
-import com.davils.kreate.configuration.schema.fixtures.FakeSchema
-
-private const val BREAKING_MARKER: String = "breaking"
-
-fun compatibilityWith(schema: FakeSchema, previousJsonSchema: String): List<FakeChange> {
-    val isBreaking = previousJsonSchema.contains(BREAKING_MARKER)
-    if (isBreaking) return listOf(FakeChange(schema.id, FakeChangeKind.BREAKING))
-
-    return listOf(FakeChange(schema.id, FakeChangeKind.COMPATIBLE))
-}
+class Server(val port: Int)
