@@ -12,6 +12,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`tests { compileNativeTestsOfOtherHosts }`** still compiles the test sources of a native target the machine cannot
   run, so a test that does not compile for that target fails on every machine; its test binaries are neither linked
   nor run. Defaults to `false` ([#104](https://github.com/davils-com/kreate/issues/104)).
+- **Build constants from providers, and the published version.** `buildConstant { constant(key, provider) }` takes a
+  `Provider<String>`, such as `providers.gradleProperty("channel")`, and reads it when the class is generated.
+  `buildConstant { includeVersion = true }` adds the constant `VERSION` with the version Kreate publishes, including a
+  `-SNAPSHOT` or `-local-SNAPSHOT` suffix ([#110](https://github.com/davils-com/kreate/issues/110)).
 
 ### Changed
 
@@ -30,6 +34,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   names them under `style`; move their entries to `standard-library:`. The ktlint wrapper behind `formatting` reports
   `WhenEntryBracing` for a `when` whose entries mix braces and single expressions.
 - **Releases are built by kotlin-workflow 2.1.0**, pinned by the full SHA of its release commit.
+
+### Deprecated
+
+- **`buildConstant { constant(key, Any) }`** turns its value into text at once, before Kreate has set the version, so
+  `constant("version", project.version)` produced a constant without the suffix, and inside the `kreate` block, where
+  `project` is Kreate's extension, a constant such as `extension 'kreate' property 'project.version'`. It now refuses a
+  `Provider` and a Gradle extension with a message that names `constant(key, provider)` and `includeVersion`; use
+  `constant(key, value.toString())` for everything else ([#110](https://github.com/davils-com/kreate/issues/110)).
 
 ### Fixed
 

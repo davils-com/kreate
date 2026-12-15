@@ -429,9 +429,11 @@ public abstract class com/davils/kreate/constants/BuildConstantsExtension {
 	public fun <init> (Lorg/gradle/api/model/ObjectFactory;)V
 	public final fun constant (Ljava/lang/String;Ljava/lang/Object;)V
 	public final fun constant (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun constant (Ljava/lang/String;Lorg/gradle/api/provider/Provider;)V
 	public final fun getClassName ()Lorg/gradle/api/provider/Property;
 	public final fun getConstants ()Ljava/util/Map;
 	public final fun getEnabled ()Lorg/gradle/api/provider/Property;
+	public final fun getIncludeVersion ()Lorg/gradle/api/provider/Property;
 	public final fun getPackageNameOverride ()Lorg/gradle/api/provider/Property;
 	public final fun getPath ()Lorg/gradle/api/provider/Property;
 }

@@ -109,6 +109,56 @@ class PluginContractFunctionalTest : FunSpec({
             generated.readText() shouldContain "enterprise"
         }
 
+        test("generates the version Kreate publishes, suffix included, as a build constant") {
+            val fixture = newBuild()
+            fixture.writeBuild(
+                """
+                $minimalKreateBlock
+
+                project {
+                    version {
+                        snapshot = true
+                    }
+
+                    buildConstant {
+                        enabled = true
+                        className = "SampleConstants"
+                        path = "generated/constants"
+                        includeVersion = true
+                        constant("channel", providers.provider { "beta" })
+                    }
+                }
+                """.trimIndent()
+            )
+
+            fixture.build("kreateBuildConstants", "-Pversion=4.2.0")
+
+            val generatedDirectory = fixture.file("build/generated/constants")
+            val generated = generatedDirectory.walkTopDown().single { file -> file.name == "SampleConstants.kt" }
+            generated.readText() shouldContain "VERSION: String = \"4.2.0-SNAPSHOT\""
+            generated.readText() shouldContain "CHANNEL: String = \"beta\""
+        }
+
+        test("refuses Kreate's version extension as the value of a build constant") {
+            val fixture = newBuild()
+            fixture.writeBuild(
+                """
+                $minimalKreateBlock
+
+                project {
+                    buildConstant {
+                        enabled = true
+                        constant("version", project.version)
+                    }
+                }
+                """.trimIndent()
+            )
+
+            val result = fixture.buildAndFail("help")
+
+            result.output shouldContain "is the Gradle extension"
+        }
+
         test("registers the Trivy scan tasks when the feature is enabled") {
             val fixture = newBuild()
             fixture.writeBuild(

@@ -17,8 +17,10 @@
 package com.davils.kreate.constants
 
 import org.gradle.api.model.ObjectFactory
+import org.gradle.api.plugins.ExtensionAware
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
+import org.gradle.api.provider.Provider
 import javax.inject.Inject
 
 /**
@@ -69,6 +71,20 @@ public abstract class BuildConstantsExtension @Inject constructor(
     ).convention("generated/compile")
 
     /**
+     * Whether the generated class holds the constant `VERSION`, the version Kreate publishes this
+     * project under, including a `-SNAPSHOT` or `-local-SNAPSHOT` suffix.
+     *
+     * Defaults to `false`. The version is read when the class is generated, after Kreate has set
+     * it, so it matches the published artifact.
+     *
+     * @since 5.12.0
+     */
+    public val includeVersion: Property<Boolean> = factory.property(Boolean::class.java).convention(false)
+
+    internal val declared: Provider<Map<String, String>>
+        get() = properties
+
+    /**
      * Adds a constant to the generated class.
      *
      * The value is compiled into the artifact, where anyone holding it can read it, so a constant
@@ -85,14 +101,48 @@ public abstract class BuildConstantsExtension @Inject constructor(
     }
 
     /**
-     * Adds a constant to the generated class, converting the value to a string.
+     * Adds a constant to the generated class whose value is read when the class is generated.
+     *
+     * Use it for a value that is only known late in the configuration of the build, such as
+     * `providers.gradleProperty("channel")`. The value is compiled into the artifact, where anyone
+     * holding it can read it, so a constant must never carry a secret.
      *
      * @param key The name of the constant. Must not be blank.
-     * @param value The value of the constant.
+     * @param value The provider of the value of the constant.
      * @throws IllegalArgumentException If the key is blank.
+     * @since 5.12.0
+     */
+    public fun constant(key: String, value: Provider<String>) {
+        require(key.isNotBlank()) { "Key must not be blank" }
+        properties.put(key, value)
+    }
+
+    /**
+     * Adds a constant to the generated class, converting the value to a string at once.
+     *
+     * Deprecated, because the value is converted when the build script runs: `project.version`
+     * misses the suffix Kreate adds later, and inside the `kreate` block it names Kreate's own
+     * version extension instead. Pass a [String], a [Provider] or use [includeVersion].
+     *
+     * @param key The name of the constant. Must not be blank.
+     * @param value The value of the constant; neither a [Provider] nor a Gradle extension.
+     * @throws IllegalArgumentException If the key is blank, or the value is a [Provider] or a Gradle
+     *   extension, whose string form is not its value.
      * @since 1.0.0
      */
+    @Deprecated(
+        message = "Converts the value too early. Pass a String or a Provider<String>, or use includeVersion.",
+        replaceWith = ReplaceWith("constant(key, value.toString())")
+    )
     public fun constant(key: String, value: Any) {
+        require(value !is Provider<*>) {
+            "The constant '$key' is a Provider. Pass a Provider<String> to constant(key, value), which reads it " +
+                "when the constants are generated."
+        }
+        require(value !is ExtensionAware) {
+            "The constant '$key' is the Gradle extension ${value.javaClass.simpleName}, not a value. For the " +
+                "project version set includeVersion = true."
+        }
         constant(key, value.toString())
     }
 

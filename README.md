@@ -274,6 +274,8 @@ kreate {
             enabled = true
             className = "BuildConfig"
             constant("apiUrl", "https://api.example.com")
+            constant("channel", providers.gradleProperty("channel"))
+            includeVersion = true                // VERSION, as published
         }
     }
 
@@ -326,6 +328,7 @@ kreate {
 | `project`                                 | `applyDefaultRepositories` | Add public repositories to the project       | `false`      |
 | `project`                                 | `applySerializationPlugin` | Apply the serialization compiler plugin      | `false`      |
 | `project.buildConstant`                   | `enabled`                  | Generate type-safe Kotlin constants          | `false`      |
+| `project.buildConstant`                   | `includeVersion`           | Add the published version as `VERSION`       | `false`      |
 | `project.docs`                            | `enabled`                  | Dokka documentation                          | `false`      |
 | `project.tests`                           | `enabled`                  | Test execution and reporting                 | `false`      |
 | `project.tests`                           | `skipNativeTestsOfOtherHosts` | Build no native tests the host cannot run | `true`       |

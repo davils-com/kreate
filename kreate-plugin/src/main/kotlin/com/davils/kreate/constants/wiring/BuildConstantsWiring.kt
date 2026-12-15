@@ -26,6 +26,7 @@ import org.gradle.api.Project
 private const val PACKAGE_SUFFIX = ".build"
 private const val PACKAGE_SEPARATOR = '.'
 private const val PATH_SEPARATOR = '/'
+private const val VERSION_KEY = "version"
 
 internal fun Project.initializeBuildConstants(extension: KreateExtension) {
     val buildConstantsExtension = extension.project.buildConstants
@@ -41,6 +42,7 @@ private fun Project.registerBuildConstantsTask(extension: KreateExtension) {
     val constantsPath = buildConstants.path.get()
     val className = buildConstants.className.get()
     val resolvedPackageName = resolvePackageName(extension)
+    val publishedVersion = provider { version.toString() }
 
     val packagePath = resolvedPackageName.replace(oldChar = PACKAGE_SEPARATOR, newChar = PATH_SEPARATOR)
     val outputFile = layout.buildDirectory.file("$constantsPath/$packagePath/$className.kt")
@@ -49,7 +51,8 @@ private fun Project.registerBuildConstantsTask(extension: KreateExtension) {
     addBuildConstantsToSourceSets(constantsDir.absolutePath)
 
     val task = tasks.register(BuildConstantsTaskNames.GENERATE, GenerateBuildConstants::class.java) {
-        properties.set(buildConstants.getConstants())
+        properties.set(buildConstants.declared)
+        if (buildConstants.includeVersion.get()) properties.put(VERSION_KEY, publishedVersion)
         packageName.set(resolvedPackageName)
         this.className.set(className)
         explicitApi.set(platformExtension.explicitApi)
