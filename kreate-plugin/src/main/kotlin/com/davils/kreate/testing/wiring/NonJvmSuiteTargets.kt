@@ -16,10 +16,13 @@
 
 package com.davils.kreate.testing.wiring
 
+import com.davils.kreate.platform.wiring.SharedHierarchy
+import com.davils.kreate.platform.wiring.isPosix
 import com.davils.kreate.testing.TestSuiteExtension
 import com.davils.kreate.testing.suite.SuitePlatform
 import com.davils.kreate.testing.suite.implementationName
 import com.davils.kreate.testing.suite.jvmAndNativeSourceSetName
+import com.davils.kreate.testing.suite.posixSourceSetName
 import com.davils.kreate.testing.suite.sharedSourceSetName
 import org.gradle.api.GradleException
 import org.gradle.api.Project
@@ -41,17 +44,17 @@ internal fun Project.shareSuiteWithNonJvmTargets(
     suites: List<TestSuiteExtension>,
     kotlin: KotlinMultiplatformExtension,
     tasksBySuite: Map<String, TaskProvider<Task>>,
-    sharesJvmAndNative: Boolean
+    shared: SharedHierarchy
 ) {
     val sharing = suites.filter { suite -> suite.nonJvmTargets.get() }
     if (sharing.size > 1) throw tooManySharingSuites(sharing)
     val suite = sharing.singleOrNull() ?: return
 
     val sharedName = sharedSourceSetName(suite.sourceSetName.get())
-    val shared = kotlin.sourceSets.getByName(sharedName)
-    val jvmAndNative = jvmAndNativeSourceSetOf(suite, kotlin, sharesJvmAndNative)
+    val common = kotlin.sourceSets.getByName(sharedName)
+    val native = nativeSourceSetsOf(suite, kotlin, shared)
     val targets = nonJvmTargetsWithTests(kotlin)
-    targets.forEach { target -> shareWith(target, suite, target.sharedSourceSets(shared, jvmAndNative)) }
+    targets.forEach { target -> shareWith(target, suite, target.sharedSourceSets(common, native)) }
 
     val testRuns = targets.flatMap { target -> target.testRuns.filterIsInstance<ExecutionTaskHolder<*>>() }
     val testTasks = testRuns.map { run -> run.executionTask }
@@ -85,22 +88,27 @@ private fun testSourceSetOf(target: KotlinTarget): KotlinSourceSet {
 
 private fun KotlinTarget.isJvm(): Boolean = this is KotlinJvmTarget
 
-private fun jvmAndNativeSourceSetOf(
+private fun nativeSourceSetsOf(
     suite: TestSuiteExtension,
     kotlin: KotlinMultiplatformExtension,
-    sharesJvmAndNative: Boolean
-): KotlinSourceSet? {
-    if (!sharesJvmAndNative) return null
-    val name = jvmAndNativeSourceSetName(suite.sourceSetName.get())
-    return kotlin.sourceSets.maybeCreate(name)
+    shared: SharedHierarchy
+): NativeSuiteSourceSets {
+    val sourceSetName = suite.sourceSetName.get()
+    val jvmAndNative = jvmAndNativeSourceSetName(sourceSetName).takeIf { shared.jvmAndNative }
+    val posix = posixSourceSetName(sourceSetName).takeIf { shared.posix }
+    return NativeSuiteSourceSets(
+        jvmAndNative = jvmAndNative?.let(kotlin.sourceSets::maybeCreate),
+        posix = posix?.let(kotlin.sourceSets::maybeCreate)
+    )
 }
 
 private fun KotlinTarget.sharedSourceSets(
-    shared: KotlinSourceSet,
-    jvmAndNative: KotlinSourceSet?
+    common: KotlinSourceSet,
+    native: NativeSuiteSourceSets
 ): List<KotlinSourceSet> {
-    if (this !is KotlinNativeTarget) return listOf(shared)
-    return listOfNotNull(shared, jvmAndNative)
+    if (this !is KotlinNativeTarget) return listOf(common)
+    val posix = native.posix.takeIf { konanTarget.family.isPosix() }
+    return listOfNotNull(common, native.jvmAndNative, posix)
 }
 
 private fun Project.shareWith(

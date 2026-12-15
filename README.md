@@ -145,6 +145,11 @@ Kreate reacts to the Kotlin plugin you applied rather than guessing at your proj
 - **Multi-language**: Rust via Cargo, C and C++ via CMake.
 - **Automatic scaffolding** of the native project structure for the selected language.
 - **Binding generation**: manages C headers and `.def` files for you.
+- **System interops**: `systemInterops { register("spawn") { headers.add("spawn.h") } }` binds C functions of the
+  operating system that the platform libraries leave out, such as `posix_spawn` on macOS, straight from the system
+  headers, with nothing to link.
+- **A POSIX source set**: `sharedSourceSets { posix = true }` adds `posixMain` for the Linux and Apple targets, which
+  `mingwX64` never sees. Integer types of different widths per target, such as `mode_t`, stay per target.
 - **Multi-architecture**: targets `x86_64`, `aarch64`, and other native triples.
 - **Per-platform publishing**: publish a JNI library as `mylib` plus `mylib-linux-x64`, and ship
   whichever platforms your infrastructure can actually build. Selecting a subset is a supported
@@ -324,6 +329,8 @@ kreate {
 | `platform.jvm.jni.headers`                | `enabled`                  | Generate JNI headers from compiled classes   | `true`       |
 | `platform.jvm.jni.packaging`              | `enabled`                  | Package natives into the JAR                 | `false`      |
 | `platform.multiplatform.sharedSourceSets` | `jvmAndNative`             | Source sets shared by JVM and native targets | `false`      |
+| `platform.multiplatform.sharedSourceSets` | `posix`                    | Source sets shared by Linux and Apple targets | `false`     |
+| `platform.multiplatform.systemInterops`   | `headers`, `targets`       | Header-only cinterop of system C functions   | none         |
 | `platform.multiplatform.cInterop`         | `enabled`                  | Native interop for Kotlin/Native             | `false`      |
 | `platform.multiplatform.cInterop`         | `language`                 | `RUST`, `C`, or `CPP`                        | `RUST`       |
 | `project`                                 | `applyDefaultRepositories` | Add public repositories to the project       | `false`      |

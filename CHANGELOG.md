@@ -16,6 +16,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `Provider<String>`, such as `providers.gradleProperty("channel")`, and reads it when the class is generated.
   `buildConstant { includeVersion = true }` adds the constant `VERSION` with the version Kreate publishes, including a
   `-SNAPSHOT` or `-local-SNAPSHOT` suffix ([#110](https://github.com/davils-com/kreate/issues/110)).
+- **A source set for POSIX.** `sharedSourceSets { posix = true }` adds `posixMain` and `posixTest` between `nativeMain`
+  and `linuxMain` and `appleMain`, so code that needs `poll`, `waitpid`, `kill`, `pipe` or `dlsym` is written once for
+  Linux and macOS and `mingwX64` never sees it. Every test suite gets its own source set, such as `posixUnitTest`, which
+  a suite with `nonJvmTargets = true` runs on every Linux and Apple target. The configuration fails when the project
+  declares no Linux or Apple target. An integer type whose width differs between Linux and macOS, such as `mode_t` or
+  `nfds_t`, has no common form in `posixMain` and stays in the source set of each target
+  ([#106](https://github.com/davils-com/kreate/issues/106)).
+- **System interops.** `systemInterops { register("spawn") { headers.add("spawn.h") } }` binds C functions of the
+  operating system that the platform libraries of Kotlin/Native leave out, such as `posix_spawn` on macOS, from the
+  system headers, with no library to link and no native toolchain step of its own. What a platform library binds
+  already, such as `posix_spawn` of `platform.linux` on Linux, is left out of the bindings. `kreateSystemInteropSpawn`
+  writes the definition to `build/kreate/system-interop/spawn.def`, and Kreate registers the cinterop `spawn` on the
+  main compilation of every Linux and Apple target, or of the `targets` given, in the package `<group>.interop.spawn`
+  unless `packageName` names another. An interop bound for several targets needs
+  `kotlin.mpp.enableCInteropCommonization=true`, and the configuration fails with that line otherwise
+  ([#106](https://github.com/davils-com/kreate/issues/106)).
 
 ### Changed
 

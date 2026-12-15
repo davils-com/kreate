@@ -22,6 +22,8 @@ private const val COMMON_PREFIX: String = "common"
 
 private const val JVM_AND_NATIVE_PREFIX: String = "jvmAndNative"
 
+private const val POSIX_PREFIX: String = "posix"
+
 private const val IMPLEMENTATION_SUFFIX: String = "Implementation"
 
 private const val COMPILE_ONLY_SUFFIX: String = "CompileOnly"
@@ -40,6 +42,9 @@ internal fun sharedSourceSetName(suiteSourceSetName: String): String =
 
 internal fun jvmAndNativeSourceSetName(suiteSourceSetName: String): String =
     lowerCamelCaseName(JVM_AND_NATIVE_PREFIX, suiteSourceSetName)
+
+internal fun posixSourceSetName(suiteSourceSetName: String): String =
+    lowerCamelCaseName(POSIX_PREFIX, suiteSourceSetName)
 
 internal fun targetTestTaskName(
     targetDisambiguationClassifier: String?,

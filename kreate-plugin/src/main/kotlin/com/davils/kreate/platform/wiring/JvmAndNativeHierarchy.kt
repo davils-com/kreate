@@ -20,7 +20,6 @@ import com.davils.kreate.platform.MultiplatformSharedSourceSetsExtension
 import org.jetbrains.kotlin.gradle.ExperimentalKotlinGradlePluginApi
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.plugin.KotlinHierarchyBuilder
-import org.jetbrains.kotlin.gradle.plugin.KotlinHierarchyTemplate
 import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 import org.jetbrains.kotlin.gradle.targets.jvm.KotlinJvmTarget
 
@@ -36,14 +35,6 @@ internal fun KotlinMultiplatformExtension.sharesJvmAndNative(
     val declaresJvm = targets.any { target -> target is KotlinJvmTarget }
     val declaresNative = targets.any { target -> target is KotlinNativeTarget }
     return declaresJvm && declaresNative
-}
-
-@OptIn(ExperimentalKotlinGradlePluginApi::class)
-internal fun KotlinMultiplatformExtension.applyJvmAndNativeHierarchy(
-    sharedSourceSets: MultiplatformSharedSourceSetsExtension
-) {
-    if (!sharesJvmAndNative(sharedSourceSets)) return
-    applyHierarchyTemplate(KotlinHierarchyTemplate.default) { groupJvmAndNative() }
 }
 
 @OptIn(ExperimentalKotlinGradlePluginApi::class)

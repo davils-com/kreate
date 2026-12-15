@@ -51,4 +51,22 @@ public abstract class MultiplatformSharedSourceSetsExtension @Inject constructor
      * @since 5.10.0
      */
     public val jvmAndNative: Property<Boolean> = factory.property(Boolean::class.java).convention(false)
+
+    /**
+     * Whether Kreate adds the source sets `posixMain` and `posixTest`, shared by every Linux and Apple
+     * target. Defaults to `false`.
+     *
+     * They sit between `nativeMain` and `linuxMain`, and between `nativeMain` and `appleMain`, so code
+     * that calls `poll`, `waitpid`, `kill`, `pipe` or `dlsym` is written once for Linux and macOS, while
+     * `mingwX64` never sees it. Every test suite gets its own source set as well, such as
+     * `posixUnitTest`; a suite with `nonJvmTargets = true` runs it on every Linux and Apple target.
+     *
+     * Commonization limits what `posixMain` sees of `platform.posix`: an integer type whose width
+     * differs between Linux and macOS, such as `mode_t` or `nfds_t`, has no common form there, so code
+     * that needs it stays in `linuxMain` or `appleMain`. Fails the configuration when the project
+     * declares no Linux or Apple target.
+     *
+     * @since 5.12.0
+     */
+    public val posix: Property<Boolean> = factory.property(Boolean::class.java).convention(false)
 }

@@ -18,6 +18,7 @@ package com.davils.kreate.platform
 
 import com.davils.kreate.cinterop.CInteropExtension
 import org.gradle.api.Action
+import org.gradle.api.NamedDomainObjectContainer
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Nested
@@ -55,6 +56,15 @@ public abstract class MultiplatformExtension @Inject constructor() {
      */
     @get:Nested
     public abstract val sharedSourceSets: MultiplatformSharedSourceSetsExtension
+
+    /**
+     * The system interops of the project: cinterop definitions that bind C functions of the operating
+     * system from its headers, without a library to link. Empty by default.
+     *
+     * @see SystemInteropSpec
+     * @since 5.12.0
+     */
+    public abstract val systemInterops: NamedDomainObjectContainer<SystemInteropSpec>
 
     /**
      * Whether Node.js and Yarn for the JavaScript and Wasm targets come from the repositories of the
@@ -107,6 +117,16 @@ public abstract class MultiplatformExtension @Inject constructor() {
      */
     public fun sharedSourceSets(action: Action<MultiplatformSharedSourceSetsExtension>) {
         action.execute(sharedSourceSets)
+    }
+
+    /**
+     * Configures the system interops of the project.
+     *
+     * @param action The configuration action.
+     * @since 5.12.0
+     */
+    public fun systemInterops(action: Action<NamedDomainObjectContainer<SystemInteropSpec>>) {
+        action.execute(systemInterops)
     }
 
     /**

@@ -42,6 +42,7 @@ internal object TargetsFeature : KreateFeature {
 
     private fun Project.shareSourceSets(multiplatform: MultiplatformExtension) {
         val kotlin = extensions.getByType<KotlinMultiplatformExtension>()
-        kotlin.applyJvmAndNativeHierarchy(multiplatform.sharedSourceSets)
+        kotlin.applySharedHierarchy(multiplatform.sharedSourceSets)
+        registerSystemInterops(kotlin, multiplatform)
     }
 }
