@@ -49,7 +49,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   standard library from `style` to the new rule set `standard-library`, and Detekt refuses a configuration that still
   names them under `style`; move their entries to `standard-library:`. The ktlint wrapper behind `formatting` reports
   `WhenEntryBracing` for a `when` whose entries mix braces and single expressions.
-- **Releases are built by kotlin-workflow 2.1.0**, pinned by the full SHA of its release commit.
+- **Releases are built by kotlin-workflow 2.1.1**, pinned by the full SHA of its release commit.
 - **Local mode never downgrades a dependency.** A local build whose version is older than the exact version a build
   declares, such as a local `3.0.1-local-SNAPSHOT` where the catalog names `4.0.0`, is no longer substituted: the
   build resolves the release and warns once per build, naming the library, the local version and the declared one.
