@@ -115,7 +115,7 @@ class SystemInteropsTest : FunSpec({
 
             val interop = linux.compilations.getByName("main").cinterops.getByName("spawn")
             val file = interop.definitionFile.get().asFile
-            file.path shouldEndWith "build/kreate/system-interop/spawn.def"
+            file.invariantSeparatorsPath shouldEndWith "build/kreate/system-interop/spawn.def"
             project.definition().definitionFile.get().asFile shouldBe file
         }
     }
