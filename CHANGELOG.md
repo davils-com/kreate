@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 5.11.0 - 2026-12-15
+
+`check` of a Kotlin Multiplatform project no longer links native test binaries that the machine cannot run.
+
+### Added
+
+- **`tests { skipNativeTestsOfOtherHosts }` skips the native tests of a target the machine cannot run.** The Kotlin
+  plugin skips the test run of a `mingw` target on Linux and macOS, and of a `linux` target on Windows and macOS, but
+  links its test binary first, so `check` failed with an error such as `unable to find library -lcrypto` when that
+  binary links a library that exists only on the other platform. Kreate now disables the link task and the test task of
+  those test binaries, such as `linkDebugTestMingwX64` and `mingwX64Test` on Linux; the test sources are still compiled,
+  and the binaries of the main compilation are linked as before. Apple targets are left to the Kotlin plugin. The
+  property defaults to `true`; set it to `false` to link every test binary on every machine.
+
 ## 5.10.1 - 2026-12-12
 
 ### Fixed

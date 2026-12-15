@@ -145,6 +145,22 @@ public abstract class TestsExtension @Inject constructor(
         factory.property(Boolean::class.java).convention(true)
 
     /**
+     * Whether the native tests of a target this machine cannot run are skipped before they are
+     * linked.
+     *
+     * Defaults to `true`. The Kotlin plugin skips the test run of a `mingw` target on a Linux or
+     * macOS machine, and of a `linux` target on a Windows or macOS machine, but still links its
+     * test binary first, so `check` fails when that binary links a library that exists only on
+     * the other platform. With this on, Kreate disables the link task and the test task of those
+     * test binaries; the test sources are still compiled. Apple targets are left to the Kotlin
+     * plugin. Set it to `false` to link every test binary on every machine.
+     *
+     * @since 5.11.0
+     */
+    public val skipNativeTestsOfOtherHosts: Property<Boolean> =
+        factory.property(Boolean::class.java).convention(true)
+
+    /**
      * The default Kotest bundle, inherited by every suite.
      *
      * @since 3.0.0
