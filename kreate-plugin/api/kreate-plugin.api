@@ -1227,6 +1227,7 @@ public abstract class com/davils/kreate/testing/TestsExtension {
 	public static final field PROCESSORS_PER_FORK I
 	public fun <init> (Lorg/gradle/api/model/ObjectFactory;)V
 	public final fun getAlwaysRunTests ()Lorg/gradle/api/provider/Property;
+	public final fun getCompileNativeTestsOfOtherHosts ()Lorg/gradle/api/provider/Property;
 	public final fun getEnabled ()Lorg/gradle/api/provider/Property;
 	public final fun getExcludeSuitesFromCoverage ()Lorg/gradle/api/provider/Property;
 	public final fun getFailOnNoDiscoveredTests ()Lorg/gradle/api/provider/Property;

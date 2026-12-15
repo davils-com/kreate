@@ -7,8 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## Unreleased
 
+### Added
+
+- **`tests { compileNativeTestsOfOtherHosts }`** still compiles the test sources of a native target the machine cannot
+  run, so a test that does not compile for that target fails on every machine; its test binaries are neither linked
+  nor run. Defaults to `false` ([#104](https://github.com/davils-com/kreate/issues/104)).
+
 ### Changed
 
+- **`tests { skipNativeTestsOfOtherHosts }` no longer builds the native tests a machine cannot run.** Besides the link
+  and the test task, Kreate now disables the compilation of each test compilation of those targets, such as
+  `compileTestKotlinMingwX64`, its KSP task, such as `kspTestKotlinMingwX64`, and its cinterop tasks, because Gradle
+  runs the dependencies of a disabled task. Apple targets are covered as well: on Linux and Windows the tests of
+  `macosArm64` are skipped like those of `mingwX64` on Linux. The main compilations of every target are still built
+  and published ([#104](https://github.com/davils-com/kreate/issues/104)).
 - **Kreate is built with Gradle 9.9.4 and on the current releases from Davils:** Kore 3.4.1, Knot 4.0.0, Konnect 2.0.0
   and kxml 1.1.0, with Ktor 3.6.2, Jackson 2.23.1 and Dokka 2.3.1. The plugins are still compiled at Kotlin language
   and API version 2.4, so the minimum Gradle stays 9.9.

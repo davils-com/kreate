@@ -328,6 +328,8 @@ kreate {
 | `project.buildConstant`                   | `enabled`                  | Generate type-safe Kotlin constants          | `false`      |
 | `project.docs`                            | `enabled`                  | Dokka documentation                          | `false`      |
 | `project.tests`                           | `enabled`                  | Test execution and reporting                 | `false`      |
+| `project.tests`                           | `skipNativeTestsOfOtherHosts` | Build no native tests the host cannot run | `true`       |
+| `project.tests`                           | `compileNativeTestsOfOtherHosts` | Still compile those tests, never link them | `false` |
 | `project.detekt`                          | `enabled`                  | Static analysis configuration                | `false`      |
 | `project.detekt`                          | `kreateRules`              | Kreate code style rules for Detekt           | `true`       |
 | `project.detekt`                          | `formatting`               | ktlint rules and `kreateFormatApply`         | `false`      |

@@ -168,6 +168,13 @@ private const val LINUX_X64: String = "com.davils.kreate.platform.NativeTarget.L
 private const val EVERY_NATIVE_TARGET: String =
     "$LINUX_X64, com.davils.kreate.platform.NativeTarget.MACOS_ARM64, com.davils.kreate.platform.NativeTarget.MINGW_X64"
 
+private const val MINGW_X64: String = "com.davils.kreate.platform.NativeTarget.MINGW_X64"
+
+private const val COMPILING_FOREIGN_TESTS: String = """
+                failOnNoDiscoveredTests = true
+                compileNativeTestsOfOtherHosts = true
+"""
+
 private const val KOTEST_PROCESSOR: String = "io.kotest:kotest-framework-symbol-processor:"
 
 private val NATIVE_TEST_PROCESSING: List<String> = listOf("kspLinuxX64Test", "kspMacosArm64Test", "kspMingwX64Test")
@@ -444,6 +451,41 @@ class NativeToolchainFunctionalTest : FunSpec({
                 val result = fixture.buildAndFail("linuxX64Test")
 
                 result.output shouldContain "ran no test"
+            }
+
+        test("skips compiling, linking and running the mingwX64 tests on Linux")
+            .config(
+                enabledOrReasonIf = requiresLinuxNativeTests,
+                tags = setOf(Slow),
+                timeout = TOOLCHAIN_DOWNLOAD_TIMEOUT
+            ) {
+                val fixture = kotestBuild(SAMPLE_SPEC, nativeTargets = "$LINUX_X64, $MINGW_X64")
+
+                val result = fixture.build("linuxX64Test", "mingwX64Test")
+
+                result.task(":linuxX64Test")?.outcome shouldBe TaskOutcome.SUCCESS
+                result.task(":kspTestKotlinMingwX64")?.outcome shouldBe TaskOutcome.SKIPPED
+                result.task(":compileTestKotlinMingwX64")?.outcome shouldBe TaskOutcome.SKIPPED
+                result.task(":linkDebugTestMingwX64")?.outcome shouldBe TaskOutcome.SKIPPED
+                result.task(":mingwX64Test")?.outcome shouldBe TaskOutcome.SKIPPED
+            }
+
+        test("compiles the mingwX64 tests on Linux when asked, but neither links nor runs them")
+            .config(
+                enabledOrReasonIf = requiresLinuxNativeTests,
+                tags = setOf(Slow),
+                timeout = TOOLCHAIN_DOWNLOAD_TIMEOUT
+            ) {
+                val fixture = kotestBuild(SAMPLE_SPEC, nativeTargets = "$LINUX_X64, $MINGW_X64")
+                val build = fixture.file("build.gradle.kts").readText()
+                val compiling = build.replace("failOnNoDiscoveredTests = true", COMPILING_FOREIGN_TESTS)
+                fixture.write("build.gradle.kts", compiling)
+
+                val result = fixture.build("mingwX64Test")
+
+                result.task(":compileTestKotlinMingwX64")?.outcome shouldBe TaskOutcome.SUCCESS
+                result.task(":linkDebugTestMingwX64")?.outcome shouldBe TaskOutcome.SKIPPED
+                result.task(":mingwX64Test")?.outcome shouldBe TaskOutcome.SKIPPED
             }
 
         test("declares the Kotest processor for the tests of every native target, whatever the host") {
