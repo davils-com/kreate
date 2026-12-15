@@ -50,6 +50,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   names them under `style`; move their entries to `standard-library:`. The ktlint wrapper behind `formatting` reports
   `WhenEntryBracing` for a `when` whose entries mix braces and single expressions.
 - **Releases are built by kotlin-workflow 2.1.0**, pinned by the full SHA of its release commit.
+- **Local mode never downgrades a dependency.** A local build whose version is older than the exact version a build
+  declares, such as a local `3.0.1-local-SNAPSHOT` where the catalog names `4.0.0`, is no longer substituted: the
+  build resolves the release and warns once per build, naming the library, the local version and the declared one.
+  Version ranges and dynamic versions are substituted as before. `kreateLocalStatus` marks such a local build as
+  older than what the build declares, and a substituted local build that lacks the variant a configuration asks for,
+  such as a missing `mingwX64` klib, now fails with that cause instead of the advice about the local repository
+  ([#107](https://github.com/davils-com/kreate/issues/107)).
 
 ### Deprecated
 

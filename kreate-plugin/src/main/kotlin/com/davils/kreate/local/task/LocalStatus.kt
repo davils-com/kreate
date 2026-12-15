@@ -28,6 +28,7 @@ import com.davils.kreate.settings.local.LOCAL_VERSION_SUFFIX
 import com.davils.kreate.settings.local.LocalLibrary
 import com.davils.kreate.settings.local.LocalWorkspace
 import com.davils.kreate.settings.local.escapedForMessage
+import com.davils.kreate.settings.local.isOlderThanDeclared
 import com.davils.kreate.settings.local.missingArtifacts
 import com.davils.kreate.settings.local.publishedAtInstant
 import com.davils.kreate.settings.local.readLocalWorkspace
@@ -35,6 +36,7 @@ import com.davils.kreate.task.KreateTask
 import com.davils.kreate.task.KreateTaskGroup
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.TaskAction
@@ -83,6 +85,9 @@ internal abstract class LocalStatus : KreateTask(
 
     @get:Internal
     abstract val localSwitchedOff: Property<SwitchOffSource>
+
+    @get:Internal
+    abstract val declaredVersions: MapProperty<String, String>
 
     @TaskAction
     fun report() {
@@ -222,6 +227,7 @@ internal abstract class LocalStatus : KreateTask(
         logger.lifecycle("  $marker ${columnsOf(library)} $age $location")
         logger.lifecycle("      ${library.modules.size} module(s), published by Kreate $publisher")
 
+        reportOlderThanDeclared(library)
         if (missing.isNotEmpty()) {
             logger.warn(
                 "      ! ${missing.size} recorded coordinate(s) are not installed: " +
@@ -229,6 +235,19 @@ internal abstract class LocalStatus : KreateTask(
                     "cd $location && ./gradlew ${LocalWorkflowTaskNames.PUBLISH}"
             )
         }
+    }
+
+    private fun reportOlderThanDeclared(library: LocalLibrary) {
+        val declared = declaredVersions.getOrElse(emptyMap())
+        val versions = library.modules.mapNotNull { module -> declared[module.coordinate] }
+        val newer = versions.filter { version -> isOlderThanDeclared(library.version, version) }
+        val declaredVersion = newer.firstOrNull() ?: return
+
+        logger.warn(
+            "      ! OLDER than ${escapedForMessage(declaredVersion)}, which this build declares: local mode keeps " +
+                "the release. Publish a checkout of that version or later with ./gradlew " +
+                LocalWorkflowTaskNames.PUBLISH
+        )
     }
 
     private fun markerFor(missing: List<String>): String {

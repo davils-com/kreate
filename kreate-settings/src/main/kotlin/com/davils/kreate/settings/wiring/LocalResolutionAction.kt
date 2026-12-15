@@ -21,6 +21,7 @@ import org.gradle.api.IsolatedAction
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
 import org.gradle.api.artifacts.ResolutionStrategy
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 
 private const val LOCAL_SNAPSHOT_CACHE_SECONDS: Int = 0
@@ -34,7 +35,8 @@ internal class LocalResolutionAction(
     private val repositoryPath: String,
     private val declaresProjectRepository: Boolean,
     private val ownership: LocalOwnership,
-    private val stateWrite: LocalStateWrite? = null
+    private val stateWrite: LocalStateWrite? = null,
+    private val buildToken: String = UUID.randomUUID().toString()
 ) : IsolatedAction<Project> {
     override fun execute(target: Project) {
         val foreign = ownership.foreignOf(substitutions, buildRootsOf(target))
@@ -51,7 +53,7 @@ internal class LocalResolutionAction(
 
         val strategy = Action<ResolutionStrategy> {
             val rules = dependencySubstitution
-            rules.all(LocalSubstitution(foreign, stateWrite, rules))
+            rules.all(LocalSubstitution(foreign, stateWrite, rules, LocalDowngradeReport(buildToken)))
             cacheChangingModulesFor(LOCAL_SNAPSHOT_CACHE_SECONDS, TimeUnit.SECONDS)
         }
 

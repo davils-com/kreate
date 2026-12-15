@@ -41,14 +41,33 @@ internal class LocalReachabilityCheck(
     override fun execute(dependencies: ResolvableDependencies) {
         val result = dependencies.resolutionResult
         val unresolved = result.allDependencies.filterIsInstance<UnresolvedDependencyResult>()
-        val local = unresolved.mapNotNull { dependency -> substitutedCoordinateOf(dependency) }
+        val local = unresolved.filter { dependency -> substitutedCoordinateOf(dependency) != null }
         if (local.isEmpty()) return
 
-        val distinct = local.distinct().sorted()
+        throw failureOf(dependencies.path, local)
+    }
+
+    private fun failureOf(configuration: String, local: List<UnresolvedDependencyResult>): GradleException {
+        val distinct = coordinatesOf(local)
         val repository = File(repositoryPath)
         val missing = distinct.filterNot { coordinate -> isInstalled(repository, coordinate) }
-        if (missing.isNotEmpty()) throw removedFailure(dependencies.path, missing)
-        throw unreachableFailure(dependencies.path, distinct)
+        val withoutVariant = coordinatesOf(local.filter { dependency -> lacksVariant(dependency) })
+        val removed = missing.takeIf { coordinates -> coordinates.isNotEmpty() }
+        val lacking = withoutVariant.takeIf { coordinates -> coordinates.isNotEmpty() }
+        val removedFailure = removed?.let { coordinates -> removedFailure(configuration, coordinates) }
+        val lackingFailure = lacking?.let { coordinates -> missingVariantFailure(configuration, coordinates) }
+        return removedFailure ?: lackingFailure ?: unreachableFailure(configuration, distinct)
+    }
+
+    private fun coordinatesOf(dependencies: List<UnresolvedDependencyResult>): List<String> {
+        val coordinates = dependencies.mapNotNull { dependency -> substitutedCoordinateOf(dependency) }
+        return coordinates.distinct().sorted()
+    }
+
+    private fun lacksVariant(dependency: UnresolvedDependencyResult): Boolean {
+        val failures = generateSequence(dependency.failure) { failure -> failure.cause }
+        val messages = failures.take(MAX_CAUSES).map { failure -> failure.message.orEmpty() }
+        return messages.any { message -> NO_MATCHING_VARIANT.containsMatchIn(message) }
     }
 
     private fun substitutedCoordinateOf(dependency: UnresolvedDependencyResult): String? {
@@ -77,6 +96,22 @@ internal class LocalReachabilityCheck(
         """.trimMargin()
     )
 
+    private fun missingVariantFailure(configuration: String, coordinates: List<String>): GradleException =
+        GradleException(
+            """
+                |Kreate local mode resolves these local builds, but they do not carry the variant
+                |$configuration asks for:
+                |
+                |    ${coordinates.joinToString(LIST_SEPARATOR, transform = ::escapedForMessage)}
+                |
+                |The local build was published without it, most often from a checkout or by a Kreate
+                |that did not build that target yet, such as a library without its mingwX64 klib. The
+                |setup of the local repository is not the cause. Publish the library again with
+                |./gradlew ${LocalTaskNames.PUBLISH} from a checkout that builds the target, or switch
+                |local mode off for this build with -Pkreate.local=false.
+            """.trimMargin()
+        )
+
     private fun unreachableFailure(configuration: String, coordinates: List<String>): GradleException =
         GradleException(
             """
@@ -101,5 +136,9 @@ internal class LocalReachabilityCheck(
         private const val serialVersionUID: Long = 1L
 
         private const val VERSION_SEPARATOR: Char = ':'
+
+        private const val MAX_CAUSES: Int = 16
+
+        private val NO_MATCHING_VARIANT: Regex = Regex("No matching variants? (of|for)")
     }
 }

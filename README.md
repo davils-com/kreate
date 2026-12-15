@@ -139,6 +139,9 @@ Kreate reacts to the Kotlin plugin you applied rather than guessing at your proj
   rule before every CI build. Every repository that takes part needs 5.7.0 or later.
 - **Whole workspaces**: `kreateLocalPublishAll --from core` republishes a library and everything
   downstream of it, in dependency order.
+- **Never older than declared**: a local build older than the exact version a build declares, such as
+  a local 3.0.1 where the catalog names 4.0.0, is not substituted. The build keeps the release, says
+  so once, and `kreateLocalStatus` marks the local build as older.
 
 ### C-Interoperability (Kotlin/Native)
 

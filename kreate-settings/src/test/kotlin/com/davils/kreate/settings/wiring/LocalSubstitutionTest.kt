@@ -41,7 +41,10 @@ class LocalSubstitutionTest : FunSpec({
     every { selectors.module("com.example:used:$LOCAL") } returns module
     every { selectors.variant(module, any()) } returns target
 
-    fun local(stateWrite: LocalStateWrite? = null) = LocalSubstitution(substitutions, stateWrite, selectors)
+    val skipped = mutableListOf<String>()
+
+    fun local(stateWrite: LocalStateWrite? = null) =
+        LocalSubstitution(substitutions, stateWrite, selectors, LocalDowngradeReport("substitution-test", skipped::add))
 
     fun substitution(group: String, name: String, version: String): DependencySubstitution {
         val requested = mockk<ModuleComponentSelector>()
@@ -111,6 +114,31 @@ class LocalSubstitutionTest : FunSpec({
 
             verify(exactly = 0) { substitution.useTarget(any(), any()) }
         }
+
+        test("keeps the release when the local build is older than the declared version") {
+            val substitution = substitution("com.example", "used", "2.0.0")
+
+            local().execute(substitution)
+
+            verify(exactly = 0) { substitution.useTarget(any(), any()) }
+            skipped.last() shouldContain "keeps com.example:used:2.0.0"
+        }
+
+        test("substitutes a local build of the declared version or later") {
+            val substitution = substitution("com.example", "used", "1.0.5")
+
+            local().execute(substitution)
+
+            verify { substitution.useTarget(target, LOCAL_BUILD_REASON) }
+        }
+
+        test("substitutes a local build for a range it cannot compare") {
+            val substitution = substitution("com.example", "used", "[2.0,3.0)")
+
+            local().execute(substitution)
+
+            verify { substitution.useTarget(target, LOCAL_BUILD_REASON) }
+        }
     }
 
     context("during a state write") {
@@ -136,6 +164,14 @@ class LocalSubstitutionTest : FunSpec({
 
             failure.message.orEmpty() shouldContain "Refusing --write-verification-metadata"
             failure.message.orEmpty() shouldContain "com.example:declared:$LOCAL"
+        }
+
+        test("lets a local build older than the declared version through, as it keeps the release") {
+            val substitution = substitution("com.example", "used", "3.0.0")
+
+            local(LocalStateWrite.LOCKS).execute(substitution)
+
+            verify(exactly = 0) { substitution.useTarget(any(), any()) }
         }
 
         test("lets every other module through") {
