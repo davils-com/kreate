@@ -52,6 +52,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   but does not have lock state` and `kreateResolveAndLockAll --write-locks` failed with `No matching variant`. Kreate
   recognises it by its usage `kotlin-commonized-cinterop`; the cinterop configurations of single targets stay locked
   ([#115](https://github.com/davils-com/kreate/issues/115)).
+- **The published JVM variants of a Kotlin Multiplatform library declare `org.gradle.jvm.version`.** Kreate sets it to
+  `platform.javaVersion` on `jvmApiElements` and `jvmRuntimeElements` and their `-published` copies, so Gradle refuses
+  the library on a consumer whose toolchain is too old at resolution time, instead of the consumer failing at run time
+  with `UnsupportedClassVersionError` ([#111](https://github.com/davils-com/kreate/issues/111)).
 
 ## 5.11.0 - 2026-12-15
 

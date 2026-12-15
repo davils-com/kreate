@@ -125,6 +125,11 @@ private fun KreateBuildFixture.reportSummaryOf(task: String): String {
     return text.replace(WHITESPACE, " ")
 }
 
+private val PUBLISHED_JVM_VARIANTS: List<String> = listOf(
+    " \"jvmApiElements-published\"",
+    " \"jvmRuntimeElements-published\""
+)
+
 class MultiplatformTargetsFunctionalTest : FunSpec({
     val workspace = kreateWorkspace()
 
@@ -591,6 +596,27 @@ class MultiplatformTargetsFunctionalTest : FunSpec({
             output shouldContain "generatePomFileForJsPublication"
             output shouldContain "generatePomFileForWasmJsPublication"
             output shouldNotContain "generatePomFileForMavenPublication"
+        }
+
+        test("declares the Java version of the classes on the published JVM variants") {
+            val fixture = newBuild()
+            fixture.writeTargetsBuild(
+                kreateBlock = """
+                    project {
+                        publish {
+                            enabled = true
+                        }
+                    }
+                """.trimIndent()
+            )
+
+            fixture.build("generateMetadataFileForJvmPublication")
+
+            val metadata = fixture.file("build/publications/jvm/module.json").readText()
+            val variants = metadata.split("\"name\":").drop(1)
+            val jvmVariants = variants.filter { variant -> PUBLISHED_JVM_VARIANTS.any(variant::startsWith) }
+            jvmVariants.size shouldBe 2
+            jvmVariants.forEach { variant -> variant shouldContain "\"org.gradle.jvm.version\": 25" }
         }
     }
 

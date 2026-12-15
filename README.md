@@ -64,7 +64,8 @@ Kreate reacts to the Kotlin plugin you applied rather than guessing at your proj
 
 - **Toolchain alignment**: one `javaVersion` drives the Kotlin toolchain *and*
   `sourceCompatibility`/`targetCompatibility`, which is where "works on my machine" bytecode
-  mismatches usually come from.
+  mismatches usually come from. The JVM variants of a Multiplatform library publish it as
+  `org.gradle.jvm.version`, so a consumer on an older Java fails at resolution, not at run time.
 - **Compiler policy**: `explicitApi` and `allWarningsAsErrors` applied consistently across modules.
 - **Multiplatform aware**: JVM and Multiplatform projects follow the appropriate configuration path.
 

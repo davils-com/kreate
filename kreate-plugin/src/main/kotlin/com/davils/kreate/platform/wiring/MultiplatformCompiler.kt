@@ -23,8 +23,10 @@ import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 
 internal fun Project.configureMultiplatformCompiler(extension: KreateExtension) {
     val platformConfig = extension.platform
+    val targetJvmVersion = platformConfig.javaVersion.map { version -> version.majorVersion.toInt() }
 
     configure<KotlinMultiplatformExtension> {
+        declareTargetJvmVersion(this, targetJvmVersion)
         jvmToolchain(platformConfig.javaVersion.get().majorVersion.toInt())
 
         if (platformConfig.explicitApi.get()) {
