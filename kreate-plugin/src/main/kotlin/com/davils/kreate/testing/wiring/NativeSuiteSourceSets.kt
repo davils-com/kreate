@@ -14,6 +14,8 @@
  * limitations under the License.
  */
 
-package com.davils.sira.configuration.schema
+package com.davils.kreate.testing.wiring
 
-enum class FakeChangeKind { COMPATIBLE, REQUIRES_MIGRATION, BREAKING }
+import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
+
+internal class NativeSuiteSourceSets(val jvmAndNative: KotlinSourceSet?, val posix: KotlinSourceSet?)

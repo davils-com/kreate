@@ -5,6 +5,108 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 5.12.0 - 2026-12-15
+
+Kreate builds no native tests a machine cannot run, offers a `posix` source set and system interops, never
+downgrades in local mode, declares the Java version of published JVM variants, and reads konfig-catalog 2.x in the
+configuration schema tasks. Detekt moves to 2.0.0-alpha.8: move the `style` entries listed below to
+`standard-library:`.
+
+### Added
+
+- **`tests { compileNativeTestsOfOtherHosts }`** still compiles the test sources of a native target the machine cannot
+  run, so a test that does not compile for that target fails on every machine; its test binaries are neither linked
+  nor run. Defaults to `false` ([#104](https://github.com/davils-com/kreate/issues/104)).
+- **Build constants from providers, and the published version.** `buildConstant { constant(key, provider) }` takes a
+  `Provider<String>`, such as `providers.gradleProperty("channel")`, and reads it when the class is generated.
+  `buildConstant { includeVersion = true }` adds the constant `VERSION` with the version Kreate publishes, including a
+  `-SNAPSHOT` or `-local-SNAPSHOT` suffix ([#110](https://github.com/davils-com/kreate/issues/110)).
+- **A source set for POSIX.** `sharedSourceSets { posix = true }` adds `posixMain` and `posixTest` between `nativeMain`
+  and `linuxMain` and `appleMain`, so code that needs `poll`, `waitpid`, `kill`, `pipe` or `dlsym` is written once for
+  Linux and macOS and `mingwX64` never sees it. Every test suite gets its own source set, such as `posixUnitTest`, which
+  a suite with `nonJvmTargets = true` runs on every Linux and Apple target. The configuration fails when the project
+  declares no Linux or Apple target. An integer type whose width differs between Linux and macOS, such as `mode_t` or
+  `nfds_t`, has no common form in `posixMain` and stays in the source set of each target
+  ([#106](https://github.com/davils-com/kreate/issues/106)).
+- **System interops.** `systemInterops { register("spawn") { headers.add("spawn.h") } }` binds C functions of the
+  operating system that the platform libraries of Kotlin/Native leave out, such as `posix_spawn` on macOS, from the
+  system headers, with no library to link and no native toolchain step of its own. What a platform library binds
+  already, such as `posix_spawn` of `platform.linux` on Linux, is left out of the bindings. `kreateSystemInteropSpawn`
+  writes the definition to `build/kreate/system-interop/spawn.def`, and Kreate registers the cinterop `spawn` on the
+  main compilation of every Linux and Apple target, or of the `targets` given, in the package `<group>.interop.spawn`
+  unless `packageName` names another. An interop bound for several targets needs
+  `kotlin.mpp.enableCInteropCommonization=true`, and the configuration fails with that line otherwise
+  ([#106](https://github.com/davils-com/kreate/issues/106)).
+
+### Changed
+
+- **`tests { skipNativeTestsOfOtherHosts }` no longer builds the native tests a machine cannot run.** Besides the link
+  and the test task, Kreate now disables the compilation of each test compilation of those targets, such as
+  `compileTestKotlinMingwX64`, its KSP task, such as `kspTestKotlinMingwX64`, and its cinterop tasks, because Gradle
+  runs the dependencies of a disabled task. Apple targets are covered as well: on Linux and Windows the tests of
+  `macosArm64` are skipped like those of `mingwX64` on Linux. The main compilations of every target are still built
+  and published ([#104](https://github.com/davils-com/kreate/issues/104)).
+- **Kreate is built with Gradle 9.9.4 and on the current releases from Davils:** Kore 3.4.1, Knot 4.0.0, Konnect 2.0.0
+  and kxml 1.1.0, with Ktor 3.6.2, Jackson 2.23.1 and Dokka 2.3.1. The plugins are still compiled at Kotlin language
+  and API version 2.4, so the minimum Gradle stays 9.9.
+- **Detekt 2.0.0-alpha.8.** It analyses with Kotlin 2.5.0, so name-based destructuring no longer fails the analysis.
+  It moves `MultilineRawStringIndentation`, `TrimMultilineRawString`, `UseCheckOrError` and other rules about the
+  standard library from `style` to the new rule set `standard-library`, and Detekt refuses a configuration that still
+  names them under `style`; move their entries to `standard-library:`. The ktlint wrapper behind `formatting` reports
+  `WhenEntryBracing` for a `when` whose entries mix braces and single expressions.
+- **Releases are built by kotlin-workflow 2.1.1**, pinned by the full SHA of its release commit.
+- **Local mode never downgrades a dependency.** A local build whose version is older than the exact version a build
+  declares, such as a local `3.0.1-local-SNAPSHOT` where the catalog names `4.0.0`, is no longer substituted: the
+  build resolves the release and warns once per build, naming the library, the local version and the declared one.
+  Version ranges and dynamic versions are substituted as before. `kreateLocalStatus` marks such a local build as
+  older than what the build declares, and a substituted local build that lacks the variant a configuration asks for,
+  such as a missing `mingwX64` klib, now fails with that cause instead of the advice about the local repository
+  ([#107](https://github.com/davils-com/kreate/issues/107)).
+
+### Deprecated
+
+- **`buildConstant { constant(key, Any) }`** turns its value into text at once, before Kreate has set the version, so
+  `constant("version", project.version)` produced a constant without the suffix, and inside the `kreate` block, where
+  `project` is Kreate's extension, a constant such as `extension 'kreate' property 'project.version'`. It now refuses a
+  `Provider` and a Gradle extension with a message that names `constant(key, provider)` and `includeVersion`; use
+  `constant(key, value.toString())` for everything else ([#110](https://github.com/davils-com/kreate/issues/110)).
+
+### Fixed
+
+- **`kreateApiDump` writes interfaces and annotations the way the binary-compatibility-validator does:**
+  `public abstract interface class` and `public abstract interface annotation class`, instead of
+  `public abstract interface`. A project whose `.api` file came from the binary-compatibility-validator no longer
+  fails `kreateApiCheck` on every public interface; a dump written by an earlier Kreate changes once.
+- **The documentation says what Kreate does.** The README no longer claims that applying the plugin changes nothing:
+  it sets the version, the description, the JVM toolchain and explicit API mode, and registers `kreateDoctor` and
+  the tasks of local mode in the root project. The KDoc of `coverage`, `coverage.aggregate` and `benchmark` says
+  that Kreate applies Kover and kotlinx-benchmark, `jni.packaging` describes the `<os>-<arch>` spelling without
+  naming artifacts that do not exist, the example of the settings plugin uses `"<version>"`, the configuration
+  reference names `project.buildConstants`, and the README of the Detekt rules names `detekt.yaml`
+  ([#112](https://github.com/davils-com/kreate/issues/112)).
+- **The configuration schema tasks read konfig-catalog 2.x.** They reflected over the facades of a configuration
+  library that was never released, so no project could use them. A declaration now names a `ConfigCatalog` of
+  `com.davils:konfig-catalog` 2.x, such as `catalog("inventory") { entry(server) }`, and its export lives in a
+  directory of its own below `config-schema`: `versions.lock`, `index.json` and the files of every version.
+  `kreateConfigSchemaDump` plans the export against the one on disk and writes it only when the catalog accepts it;
+  `kreateConfigSchemaCheck` fails on a refused change, naming the id, both versions and the reason, on a problem of
+  `versions.lock` with its line, and on a file that is not recorded as the catalog exports it.
+  `kreateConfigValidate` takes a map from the path of each configuration file to its `DocumentParsing` or
+  `Resolution` of konfig-core 2.x. Another major version of konfig-catalog fails with that cause. Kreate still reads
+  it by reflection, so it keeps no dependency on konfig, which builds with Kreate
+  ([#109](https://github.com/davils-com/kreate/issues/109)).
+- With `dependencyLocking { lockAllConfigurations = true }` and `kotlin.mpp.enableCInteropCommonization=true`, the
+  commonized cinterop configuration of a shared native source set, such as `nativeMainCInterop`, is no longer locked
+  and `kreateResolveAndLockAll` no longer resolves it. The Kotlin plugin resolves it leniently, because no published
+  library has a commonized cinterop variant, so strict locking failed `compileNativeMainKotlinMetadata` with `is locked
+  but does not have lock state` and `kreateResolveAndLockAll --write-locks` failed with `No matching variant`. Kreate
+  recognises it by its usage `kotlin-commonized-cinterop`; the cinterop configurations of single targets stay locked
+  ([#115](https://github.com/davils-com/kreate/issues/115)).
+- **The published JVM variants of a Kotlin Multiplatform library declare `org.gradle.jvm.version`.** Kreate sets it to
+  `platform.javaVersion` on `jvmApiElements` and `jvmRuntimeElements` and their `-published` copies, so Gradle refuses
+  the library on a consumer whose toolchain is too old at resolution time, instead of the consumer failing at run time
+  with `UnsupportedClassVersionError` ([#111](https://github.com/davils-com/kreate/issues/111)).
+
 ## 5.11.0 - 2026-12-15
 
 `check` of a Kotlin Multiplatform project no longer links native test binaries that the machine cannot run.

@@ -113,20 +113,24 @@ internal class StandardsAuditor(
     }
 
     private fun failureFinding(declaration: StandardDeclaration, failure: LookupFailure): Finding? = when (failure) {
-        is LookupFailure.Unknown -> failureFinding(
-            declaration,
-            StandardRules.UNKNOWN_RULE,
-            "The issuing body does not know ${declaration.id}",
-            failure
-        )
-        is LookupFailure.Mismatch -> failureFinding(
-            declaration,
-            StandardRules.SUITE_MISMATCH_RULE,
-            "The vendored copy of ${declaration.id} does not match what it pins",
-            failure
-        )
+        is LookupFailure.Unknown -> unknownFinding(declaration, failure)
+        is LookupFailure.Mismatch -> mismatchFinding(declaration, failure)
         is LookupFailure.Unavailable -> null
     }
+
+    private fun unknownFinding(declaration: StandardDeclaration, failure: LookupFailure): Finding = failureFinding(
+        declaration,
+        StandardRules.UNKNOWN_RULE,
+        "The issuing body does not know ${declaration.id}",
+        failure
+    )
+
+    private fun mismatchFinding(declaration: StandardDeclaration, failure: LookupFailure): Finding = failureFinding(
+        declaration,
+        StandardRules.SUITE_MISMATCH_RULE,
+        "The vendored copy of ${declaration.id} does not match what it pins",
+        failure
+    )
 
     private fun failureFinding(
         declaration: StandardDeclaration,

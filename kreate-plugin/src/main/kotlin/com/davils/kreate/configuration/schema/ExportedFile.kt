@@ -14,8 +14,6 @@
  * limitations under the License.
  */
 
-package com.davils.sira.configuration.schema
+package com.davils.kreate.configuration.schema
 
-class FakeChange(private val path: String, val kind: FakeChangeKind) {
-    override fun toString(): String = "$path: changed"
-}
+internal class ExportedFile(val path: String, val text: String)

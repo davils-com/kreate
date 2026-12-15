@@ -146,19 +146,35 @@ public abstract class TestsExtension @Inject constructor(
 
     /**
      * Whether the native tests of a target this machine cannot run are skipped before they are
-     * linked.
+     * built.
      *
      * Defaults to `true`. The Kotlin plugin skips the test run of a `mingw` target on a Linux or
-     * macOS machine, and of a `linux` target on a Windows or macOS machine, but still links its
-     * test binary first, so `check` fails when that binary links a library that exists only on
-     * the other platform. With this on, Kreate disables the link task and the test task of those
-     * test binaries; the test sources are still compiled. Apple targets are left to the Kotlin
-     * plugin. Set it to `false` to link every test binary on every machine.
+     * macOS machine, of a `linux` target on a Windows or macOS machine and of a `macos` target on
+     * a Linux or Windows machine, but still builds its test binary first, so `check` spends time
+     * on tests that never run and fails when that binary links a library that exists only on the
+     * other platform. With this on, Kreate disables every task of the test compilations of those
+     * targets: the compilation, its KSP and cinterop tasks, the link of each test binary and the
+     * test run. Gradle runs the dependencies of a disabled task, which is why the whole chain is
+     * disabled and not only its end. The main compilations of every target are still built and
+     * published. Set it to `false` to build and link every test binary on every machine.
      *
      * @since 5.11.0
      */
     public val skipNativeTestsOfOtherHosts: Property<Boolean> =
         factory.property(Boolean::class.java).convention(true)
+
+    /**
+     * Whether the test sources of a native target this machine cannot run are still compiled
+     * while [skipNativeTestsOfOtherHosts] is on.
+     *
+     * Defaults to `false`. Set it to `true` to have a test source that does not compile for a
+     * foreign target fail on this machine already; the test binaries of those targets are still
+     * neither linked nor run.
+     *
+     * @since 5.12.0
+     */
+    public val compileNativeTestsOfOtherHosts: Property<Boolean> =
+        factory.property(Boolean::class.java).convention(false)
 
     /**
      * The default Kotest bundle, inherited by every suite.

@@ -16,6 +16,8 @@
 
 package com.davils.kreate.configuration.schema.fixtures
 
+import com.davils.konfig.catalog.ConfigCatalog
+
 object SchemaHolder {
-    val clientSchema: FakeSchema = FakeSchema("client")
+    val clientCatalog: ConfigCatalog = serverCatalog
 }

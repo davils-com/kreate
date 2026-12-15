@@ -46,7 +46,8 @@ internal fun Project.initializeTesting(extension: KreateExtension) {
 private fun Project.skipNativeTestsOfOtherHosts(tests: TestsExtension) {
     if (!tests.skipNativeTestsOfOtherHosts.get()) return
     val kotlin = extensions.getByType(KotlinMultiplatformExtension::class.java)
-    kotlin.skipNativeTestsOfOtherHosts(HostPlatform.current())
+    val compilesTests = tests.compileNativeTestsOfOtherHosts.get()
+    kotlin.skipNativeTestsOfOtherHosts(HostPlatform.current(), compilesTests)
 }
 
 internal fun Project.wireSuites(tests: TestsExtension, tasksBySuite: Map<String, TaskProvider<out Task>>) {

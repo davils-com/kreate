@@ -28,6 +28,7 @@ import com.davils.kreate.settings.local.writeLocalLibrary
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.engine.spec.tempdir
 import io.kotest.matchers.string.shouldContain
+import io.kotest.matchers.string.shouldNotContain
 import org.gradle.testfixtures.ProjectBuilder
 import java.io.File
 import java.time.Duration
@@ -111,6 +112,35 @@ class LocalStatusTest : FunSpec({
             status shouldContain "just now"
             status shouldContain "1 module(s), published by Kreate 4.0.0"
             status shouldContain "Local mode is ON."
+        }
+
+        test("marks a library older than the version the build declares") {
+            val state = workspace.freshDirectory("state")
+            val repository = workspace.freshDirectory("m2")
+            val core = library("core", ago(Duration.ofSeconds(5)), modulesOf("core"))
+            writeLocalLibrary(state, core)
+            install(repository, core)
+            val task = taskOf(state, repository, null)
+            task.declaredVersions.put("com.acme:core", "2.0.0")
+
+            val status = capturedLogOf { task.report() }
+
+            status shouldContain "OLDER than 2.0.0"
+            status shouldContain "local mode keeps the release"
+        }
+
+        test("does not mark a library of the declared version") {
+            val state = workspace.freshDirectory("state")
+            val repository = workspace.freshDirectory("m2")
+            val core = library("core", ago(Duration.ofSeconds(5)), modulesOf("core"))
+            writeLocalLibrary(state, core)
+            install(repository, core)
+            val task = taskOf(state, repository, null)
+            task.declaredVersions.put("com.acme:core", "1.0.0")
+
+            val status = capturedLogOf { task.report() }
+
+            status shouldNotContain "OLDER"
         }
 
         test("reports the age of every library in the largest fitting unit") {

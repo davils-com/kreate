@@ -192,7 +192,8 @@ kreate {
             path = "generated/compile"
 
             constant("example", "value")
-            constant("example2", 1)
+            constant("example2", "1")
+            includeVersion = true
         }
 
         docs {

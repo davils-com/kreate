@@ -14,6 +14,6 @@
  * limitations under the License.
  */
 
-package com.davils.kreate.configuration.schema.fixtures
+package com.davils.kreate.api.abi.fixtures
 
-class FakeSchema(val id: String)
+annotation class AnnotationFixture

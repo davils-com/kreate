@@ -31,8 +31,8 @@ import javax.inject.Inject
  * the `allopen` compiler plugin, configures the measurement profiles, and registers a
  * regression gate over the resulting report.
  *
- * Kreate does not apply the kotlinx-benchmark plugin. Apply it yourself so its version
- * stays under your control:
+ * Enabling it applies the `org.jetbrains.kotlinx.benchmark` plugin in the version Kreate was built
+ * with. A project that applies the plugin itself, to pin another version, keeps it:
  *
  * ```kotlin
  * plugins {

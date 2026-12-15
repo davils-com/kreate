@@ -87,10 +87,6 @@ style:
     active: false
   OptionalUnit:
     active: false
-  # The raw strings of the TestKit suite are build scripts written into throwaway projects: test
-  # data, indented for the reader of the test rather than for the generated file.
-  MultilineRawStringIndentation:
-    excludes: [ '**/functionalTest/**' ]
   MaxLineLength:
     maxLineLength: 120
     excludeCommentStatements: false
@@ -147,3 +143,9 @@ exceptions:
     active: true
   SwallowedException:
     active: true
+
+standard-library:
+  # The raw strings of the TestKit suite are build scripts written into throwaway projects: test
+  # data, indented for the reader of the test rather than for the generated file.
+  MultilineRawStringIndentation:
+    excludes: [ '**/functionalTest/**' ]

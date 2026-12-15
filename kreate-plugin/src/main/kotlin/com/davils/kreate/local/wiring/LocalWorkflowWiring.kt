@@ -45,6 +45,9 @@ import com.davils.kreate.settings.local.resolveLocalMode
 import com.davils.kreate.settings.local.stateDirectoryOf
 import org.gradle.api.GradleException
 import org.gradle.api.Project
+import org.gradle.api.artifacts.MinimalExternalModuleDependency
+import org.gradle.api.artifacts.VersionCatalog
+import org.gradle.api.artifacts.VersionCatalogsExtension
 import org.gradle.api.invocation.Gradle
 import org.gradle.api.provider.Provider
 import org.gradle.api.publish.PublishingExtension
@@ -217,6 +220,7 @@ private fun Project.registerLocalStatus(
     val settingsDirectory = layout.settingsDirectory
     val committedMode = committedVerificationModeOf()
     val settingsName = rootSettingsName()
+    val declared = provider { declaredCatalogVersions() }
 
     tasks.register<LocalStatus>(LocalWorkflowTaskNames.STATUS) {
         stateDirectory.set(state)
@@ -231,8 +235,24 @@ private fun Project.registerLocalStatus(
         committedVerificationMode.set(committedMode)
         verificationMetadata.set(settingsDirectory.file(VERIFICATION_METADATA_PATH))
         localSwitchedOff.set(switchedOff)
+        declaredVersions.set(declared)
     }
 }
+
+private fun Project.declaredCatalogVersions(): Map<String, String> {
+    val catalogs = extensions.findByType(VersionCatalogsExtension::class.java) ?: return emptyMap()
+    val libraries = catalogs.flatMap { catalog -> librariesOf(catalog) }
+    val declared = libraries.associate { library -> library.module.toString() to requiredVersionOf(library) }
+    return declared.filterValues { version -> version.isNotEmpty() }
+}
+
+private fun librariesOf(catalog: VersionCatalog): List<MinimalExternalModuleDependency> {
+    val found = catalog.libraryAliases.map { alias -> catalog.findLibrary(alias) }
+    return found.mapNotNull { library -> library.orElse(null)?.orNull }
+}
+
+private fun requiredVersionOf(library: MinimalExternalModuleDependency): String =
+    library.versionConstraint.requiredVersion
 
 private fun Project.repositoryRouteOrNull(): String? {
     val extras = extensions.extraProperties

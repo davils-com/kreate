@@ -16,7 +16,8 @@
 
 package com.davils.kreate.testing.wiring
 
-import com.davils.kreate.platform.wiring.groupJvmAndNative
+import com.davils.kreate.platform.wiring.SharedHierarchy
+import com.davils.kreate.platform.wiring.groupShared
 import com.davils.kreate.testing.TestSuiteExtension
 import com.davils.kreate.testing.suite.sharedSourceSetName
 import com.davils.kreate.testing.suite.targetTestTaskName
@@ -42,7 +43,7 @@ private const val NO_TARGETS: String = "<no targets>"
 @OptIn(ExperimentalKotlinGradlePluginApi::class)
 internal fun KotlinMultiplatformExtension.applySuiteHierarchyTemplate(
     suites: List<TestSuiteExtension>,
-    sharesJvmAndNative: Boolean
+    shared: SharedHierarchy
 ) {
     val trees = suites
         .map { suite -> KotlinSourceSetTree(suite.sourceSetName.get()) }
@@ -52,7 +53,7 @@ internal fun KotlinMultiplatformExtension.applySuiteHierarchyTemplate(
     applyHierarchyTemplate(
         KotlinHierarchyTemplate.default.extend {
             withSourceSetTree(*trees)
-            if (sharesJvmAndNative) groupJvmAndNative()
+            groupShared(shared)
         }
     )
 }

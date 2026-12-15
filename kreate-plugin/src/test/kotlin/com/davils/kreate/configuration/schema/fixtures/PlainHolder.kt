@@ -16,6 +16,8 @@
 
 package com.davils.kreate.configuration.schema.fixtures
 
+import com.davils.konfig.catalog.ConfigCatalog
+
 class PlainHolder {
-    fun schema(): FakeSchema = FakeSchema("plain")
+    fun catalog(): ConfigCatalog = serverCatalog
 }

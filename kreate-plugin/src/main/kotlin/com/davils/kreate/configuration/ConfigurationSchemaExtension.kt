@@ -34,12 +34,18 @@ import javax.inject.Inject
  * file loading, and it is deliberately the same shape: a checked-in export, a task that writes it and
  * a task that compares against it, wired into `check`.
  *
+ * Each declaration is a `ConfigCatalog` of konfig-catalog 2.x, such as
+ * `catalog("inventory") { entry(server) }`. Its export lives in a directory of its own below
+ * [schemaDirectory]: the `versions.lock`, the index and the schema of every version. The catalog
+ * itself decides what it accepts, so a changed configuration needs a new version and the migration
+ * that leads to it, and a version that was exported once never changes.
+ *
  * ```kotlin
  * kreate {
  *     project {
  *         configurationSchema {
  *             enabled = true
- *             schema("server") { holder = "com.acme.config.ServerConfigKt" }
+ *             schema("inventory") { holder = "com.acme.config.CatalogKt"; accessor = "catalog" }
  *             validation { holder = "com.acme.config.ValidationKt"; accessor = "configurationReports" }
  *         }
  *     }
@@ -47,8 +53,8 @@ import javax.inject.Inject
  * ```
  *
  * **Kreate does not depend on the configuration library.** Everything is reached by reflection over
- * the project's own runtime classpath, so a project that does not use one is unaffected and a project
- * that does is not pinned to whichever version this plugin was built against.
+ * the project's own runtime classpath, so a project that does not use one is unaffected. The tasks read
+ * konfig-catalog 2.x and refuse another major version with that cause.
  *
  * @param factory The object factory used to create the properties and definitions.
  * @param project The project whose configuration schemas are exported and checked.
@@ -100,9 +106,10 @@ public abstract class ConfigurationSchemaExtension @Inject constructor(
         factory.property(ConfigurationDefinition::class.java)
 
     /**
-     * Declares one schema to export and check.
+     * Declares one configuration catalog to export and check.
      *
-     * @param name What it is called, which is also the file name its export is written to.
+     * @param name What it is called, which is also the directory below [schemaDirectory] its export
+     * is written to.
      * @param action Configures where the declaration is reached.
      * @since 3.1.0
      */
@@ -116,9 +123,10 @@ public abstract class ConfigurationSchemaExtension @Inject constructor(
     /**
      * Declares where the dry run over this repository's own configuration files is reached.
      *
-     * The accessor takes no arguments and hands back the list of reports a validation produced -
-     * which, because the check has to resolve the sources and the secret resolvers a real load would
-     * resolve, is a few lines of the project's own code rather than something a build can assemble.
+     * The accessor takes no arguments and hands back a map from the path of each configuration file
+     * to its `DocumentParsing` or `Resolution` of konfig-core 2.x - which, because the check has to
+     * resolve the sources and the secret resolvers a real load would resolve, is a few lines of the
+     * project's own code rather than something a build can assemble.
      * A build that ran the library's own DSL for it would be a second place the declaration is
      * written, and the two would disagree the first time either moved.
      *

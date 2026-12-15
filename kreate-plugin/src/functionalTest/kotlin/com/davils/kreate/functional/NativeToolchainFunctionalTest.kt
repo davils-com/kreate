@@ -168,6 +168,48 @@ private const val LINUX_X64: String = "com.davils.kreate.platform.NativeTarget.L
 private const val EVERY_NATIVE_TARGET: String =
     "$LINUX_X64, com.davils.kreate.platform.NativeTarget.MACOS_ARM64, com.davils.kreate.platform.NativeTarget.MINGW_X64"
 
+private const val MINGW_X64: String = "com.davils.kreate.platform.NativeTarget.MINGW_X64"
+
+private const val COMPILING_FOREIGN_TESTS: String = """
+                failOnNoDiscoveredTests = true
+                compileNativeTestsOfOtherHosts = true
+"""
+
+private const val POSIX_AND_SHADOW: String = """
+sharedSourceSets {
+    posix = true
+}
+
+systemInterops {
+    register("shadow") {
+        headers.add("shadow.h")
+    }
+}
+"""
+
+private const val SHADOW: String = """
+package com.example
+
+import com.example.interop.shadow.getspnam
+import kotlinx.cinterop.ExperimentalForeignApi
+
+@OptIn(ExperimentalForeignApi::class)
+fun hasNoShadowEntry(user: String): Boolean = getspnam(user) == null
+"""
+
+private const val SHADOW_SPEC: String = """
+package com.example
+
+import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.shouldBe
+
+class ShadowTest : FunSpec({
+    test("finds no shadow entry of an unknown user through the bound getspnam") {
+        hasNoShadowEntry("kreate-no-such-user") shouldBe true
+    }
+})
+"""
+
 private const val KOTEST_PROCESSOR: String = "io.kotest:kotest-framework-symbol-processor:"
 
 private val NATIVE_TEST_PROCESSING: List<String> = listOf("kspLinuxX64Test", "kspMacosArm64Test", "kspMingwX64Test")
@@ -321,6 +363,17 @@ class NativeToolchainFunctionalTest : FunSpec({
         return fixture
     }
 
+    fun posixBuild(): KreateBuildFixture {
+        val fixture = KreateBuildFixture.createIn(workspace)
+        fixture.write("settings.gradle.kts", settingsWith("kreateSettings.nativeToolchainRepository(this)"))
+        fixture.write("build.gradle.kts", kotestTargetsBuild("$LINUX_X64, $MINGW_X64", POSIX_AND_SHADOW))
+        fixture.writeKotlin("commonMain", "com/example/Sample.kt", SAMPLE)
+        fixture.writeKotlin("nativeMain", "com/example/NativeSample.kt", SAMPLE_CHECK)
+        fixture.writeKotlin("posixMain", "com/example/Shadow.kt", SHADOW)
+        fixture.writeKotlin("posixUnitTest", "com/example/ShadowTest.kt", SHADOW_SPEC)
+        return fixture
+    }
+
     fun KreateBuildFixture.kreateDataDirectory(task: String): File {
         val output = build(task).output
         val line = output.lines().first { candidate -> candidate.startsWith(USER_HOME_MARKER) }
@@ -446,6 +499,41 @@ class NativeToolchainFunctionalTest : FunSpec({
                 result.output shouldContain "ran no test"
             }
 
+        test("skips compiling, linking and running the mingwX64 tests on Linux")
+            .config(
+                enabledOrReasonIf = requiresLinuxNativeTests,
+                tags = setOf(Slow),
+                timeout = TOOLCHAIN_DOWNLOAD_TIMEOUT
+            ) {
+                val fixture = kotestBuild(SAMPLE_SPEC, nativeTargets = "$LINUX_X64, $MINGW_X64")
+
+                val result = fixture.build("linuxX64Test", "mingwX64Test")
+
+                result.task(":linuxX64Test")?.outcome shouldBe TaskOutcome.SUCCESS
+                result.task(":kspTestKotlinMingwX64")?.outcome shouldBe TaskOutcome.SKIPPED
+                result.task(":compileTestKotlinMingwX64")?.outcome shouldBe TaskOutcome.SKIPPED
+                result.task(":linkDebugTestMingwX64")?.outcome shouldBe TaskOutcome.SKIPPED
+                result.task(":mingwX64Test")?.outcome shouldBe TaskOutcome.SKIPPED
+            }
+
+        test("compiles the mingwX64 tests on Linux when asked, but neither links nor runs them")
+            .config(
+                enabledOrReasonIf = requiresLinuxNativeTests,
+                tags = setOf(Slow),
+                timeout = TOOLCHAIN_DOWNLOAD_TIMEOUT
+            ) {
+                val fixture = kotestBuild(SAMPLE_SPEC, nativeTargets = "$LINUX_X64, $MINGW_X64")
+                val build = fixture.file("build.gradle.kts").readText()
+                val compiling = build.replace("failOnNoDiscoveredTests = true", COMPILING_FOREIGN_TESTS)
+                fixture.write("build.gradle.kts", compiling)
+
+                val result = fixture.build("mingwX64Test")
+
+                result.task(":compileTestKotlinMingwX64")?.outcome shouldBe TaskOutcome.SUCCESS
+                result.task(":linkDebugTestMingwX64")?.outcome shouldBe TaskOutcome.SKIPPED
+                result.task(":mingwX64Test")?.outcome shouldBe TaskOutcome.SKIPPED
+            }
+
         test("declares the Kotest processor for the tests of every native target, whatever the host") {
             val fixture = kotestBuild(SAMPLE_SPEC, EVERY_NATIVE_TARGET)
 
@@ -522,5 +610,36 @@ class NativeToolchainFunctionalTest : FunSpec({
                 klibDump shouldContain "final class com.example/Sample"
                 fixture.file("api/sample.api").readText() shouldContain "public final class com/example/Host {"
             }
+    }
+
+    context("the source set shared by the Linux and Apple targets, with a system interop") {
+        test("calls a function bound from shadow.h in posixMain and runs its test on linuxX64")
+            .config(
+                enabledOrReasonIf = requiresLinuxNativeTests,
+                tags = setOf(Slow),
+                timeout = TOOLCHAIN_DOWNLOAD_TIMEOUT
+            ) {
+                val fixture = posixBuild()
+
+                val result = fixture.build("compileNativeMainKotlinMetadata", "linuxX64Test")
+
+                result.task(":kreateSystemInteropShadow")?.outcome shouldBe TaskOutcome.SUCCESS
+                result.task(":cinteropShadowLinuxX64")?.outcome shouldBe TaskOutcome.SUCCESS
+                result.task(":compileNativeMainKotlinMetadata")?.outcome shouldBe TaskOutcome.SUCCESS
+                result.task(":linuxX64Test")?.outcome shouldBe TaskOutcome.SUCCESS
+                result.task(":cinteropShadowMingwX64") shouldBe null
+                fixture.reportSummaryOf("linuxX64Test") shouldContain "linuxX64Test.com.example.ShadowTest 1 0 0"
+            }
+
+        test("names the property that commonizes an interop bound for several targets") {
+            val fixture = KreateBuildFixture.createIn(workspace)
+            fixture.write("settings.gradle.kts", settingsWith("kreateSettings.nativeToolchainRepository(this)"))
+            val targets = "$LINUX_X64, com.davils.kreate.platform.NativeTarget.MACOS_ARM64"
+            fixture.write("build.gradle.kts", kotestTargetsBuild(targets, POSIX_AND_SHADOW))
+
+            val result = fixture.buildAndFail("help")
+
+            result.output shouldContain "kotlin.mpp.enableCInteropCommonization=true"
+        }
     }
 })

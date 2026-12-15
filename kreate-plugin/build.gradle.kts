@@ -50,6 +50,7 @@ dependencies {
     testImplementation(libs.bundles.kreate.test)
     testImplementation(libs.kotest.property)
     testImplementation(libs.kore.testing)
+    testImplementation(libs.konfig.catalog)
     testRuntimeOnly(libs.junit.platform.launcher)
 }
 

@@ -51,8 +51,12 @@ Kreate is a *convention* plugin, not a framework.
   nothing applies Kover otherwise. Apply it yourself to pin a version or to reach its own DSL
   block, and Kreate leaves it alone. The Kotlin plugin is always yours to apply.
 - **It does not touch your repositories or dependency resolution** unless you explicitly ask.
-- **Everything is opt-in.** Applying the plugin on its own registers no tasks and changes no
-  behaviour.
+- **Features are opt-in, a few defaults are not.** Every feature, every task that writes or
+  checks something and every plugin Kreate applies waits until you enable it. Applying the plugin
+  still sets the project's version and description, the JVM toolchain (Java 25 unless
+  `javaVersion` says otherwise) and Kotlin's explicit API mode, which a project that is not a
+  library turns off with `platform { explicitApi = false }`. The root project also gets
+  `kreateDoctor` and the tasks of local mode, such as `kreateLocalPublish` and `kreateLocalStatus`.
 
 ---
 
@@ -64,7 +68,8 @@ Kreate reacts to the Kotlin plugin you applied rather than guessing at your proj
 
 - **Toolchain alignment**: one `javaVersion` drives the Kotlin toolchain *and*
   `sourceCompatibility`/`targetCompatibility`, which is where "works on my machine" bytecode
-  mismatches usually come from.
+  mismatches usually come from. The JVM variants of a Multiplatform library publish it as
+  `org.gradle.jvm.version`, so a consumer on an older Java fails at resolution, not at run time.
 - **Compiler policy**: `explicitApi` and `allWarningsAsErrors` applied consistently across modules.
 - **Multiplatform aware**: JVM and Multiplatform projects follow the appropriate configuration path.
 
@@ -138,12 +143,20 @@ Kreate reacts to the Kotlin plugin you applied rather than guessing at your proj
   rule before every CI build. Every repository that takes part needs 5.7.0 or later.
 - **Whole workspaces**: `kreateLocalPublishAll --from core` republishes a library and everything
   downstream of it, in dependency order.
+- **Never older than declared**: a local build older than the exact version a build declares, such as
+  a local 3.0.1 where the catalog names 4.0.0, is not substituted. The build keeps the release, says
+  so once, and `kreateLocalStatus` marks the local build as older.
 
 ### C-Interoperability (Kotlin/Native)
 
 - **Multi-language**: Rust via Cargo, C and C++ via CMake.
 - **Automatic scaffolding** of the native project structure for the selected language.
 - **Binding generation**: manages C headers and `.def` files for you.
+- **System interops**: `systemInterops { register("spawn") { headers.add("spawn.h") } }` binds C functions of the
+  operating system that the platform libraries leave out, such as `posix_spawn` on macOS, straight from the system
+  headers, with nothing to link.
+- **A POSIX source set**: `sharedSourceSets { posix = true }` adds `posixMain` for the Linux and Apple targets, which
+  `mingwX64` never sees. Integer types of different widths per target, such as `mode_t`, stay per target.
 - **Multi-architecture**: targets `x86_64`, `aarch64`, and other native triples.
 - **Per-platform publishing**: publish a JNI library as `mylib` plus `mylib-linux-x64`, and ship
   whichever platforms your infrastructure can actually build. Selecting a subset is a supported
@@ -274,6 +287,8 @@ kreate {
             enabled = true
             className = "BuildConfig"
             constant("apiUrl", "https://api.example.com")
+            constant("channel", providers.gradleProperty("channel"))
+            includeVersion = true                // VERSION, as published
         }
     }
 
@@ -310,50 +325,56 @@ kreate {
 
 ## Configuration Reference
 
-| Block                                     | Property                   | Description                                  | Default      |
-|:------------------------------------------|:---------------------------|:---------------------------------------------|:-------------|
-| `platform`                                | `javaVersion`              | Java toolchain and bytecode target           | `VERSION_25` |
-| `platform`                                | `explicitApi`              | Kotlin explicit API mode                     | `true`       |
-| `platform`                                | `allWarningsAsErrors`      | Compiler warnings become errors              | `false`      |
-| `platform.jvm.jni`                        | `enabled`                  | CMake-based JNI integration                  | `false`      |
-| `platform.jvm.jni`                        | `buildType`                | CMake build type                             | `Release`    |
-| `platform.jvm.jni`                        | `cmakeExecutable`          | Explicit CMake path                          | *resolved*   |
-| `platform.jvm.jni.headers`                | `enabled`                  | Generate JNI headers from compiled classes   | `true`       |
-| `platform.jvm.jni.packaging`              | `enabled`                  | Package natives into the JAR                 | `false`      |
-| `platform.multiplatform.sharedSourceSets` | `jvmAndNative`             | Source sets shared by JVM and native targets | `false`      |
-| `platform.multiplatform.cInterop`         | `enabled`                  | Native interop for Kotlin/Native             | `false`      |
-| `platform.multiplatform.cInterop`         | `language`                 | `RUST`, `C`, or `CPP`                        | `RUST`       |
-| `project`                                 | `applyDefaultRepositories` | Add public repositories to the project       | `false`      |
-| `project`                                 | `applySerializationPlugin` | Apply the serialization compiler plugin      | `false`      |
-| `project.buildConstant`                   | `enabled`                  | Generate type-safe Kotlin constants          | `false`      |
-| `project.docs`                            | `enabled`                  | Dokka documentation                          | `false`      |
-| `project.tests`                           | `enabled`                  | Test execution and reporting                 | `false`      |
-| `project.detekt`                          | `enabled`                  | Static analysis configuration                | `false`      |
-| `project.detekt`                          | `kreateRules`              | Kreate code style rules for Detekt           | `true`       |
-| `project.detekt`                          | `formatting`               | ktlint rules and `kreateFormatApply`         | `false`      |
-| `project.coverage`                        | `enabled`                  | Code coverage through Kover                  | `false`      |
-| `project.coverage.verify`                 | `minLineCoverage`          | Coverage threshold enforced on `check`       | unset        |
-| `project.coverage.aggregate`              | `enabled`                  | Merge subproject coverage into one report    | `false`      |
-| `project.apiValidation`                   | `enabled`                  | Binary compatibility validation              | `false`      |
-| `project.apiValidation.semver`            | `enabled`                  | Version check against the last release       | `false`      |
-| `project.changelog`                       | `enabled`                  | Changelog check, generation and notes        | `false`      |
-| `project.gitHooks`                        | `enabled`                  | Git pre-commit hook                          | `false`      |
-| `project.dependencyLocking`               | `enabled`                  | Gradle dependency locking                    | `false`      |
-| `project.benchmark`                       | `enabled`                  | kotlinx-benchmark integration                | `false`      |
-| `project.benchmark.regression`            | `maxRegressionPercent`     | Benchmark regression threshold               | `10.0`       |
-| `project.publish`                         | `enabled`                  | Maven Central, GitLab and Maven repository   | `false`      |
-| `assurance`                               | `enabled`                  | Software assurance gate                      | `false`      |
-| `assurance`                               | `failOn`                   | Severity from which a finding blocks         | `HIGH`       |
-| `assurance.advisories`                    | `enabled`                  | Audit against OSV.dev                        | `false`      |
-| `assurance.inspection`                    | `enabled`                  | Inspect what dependency jars contain         | `false`      |
-| `assurance.trust`                         | `enabled`                  | Age and scorecard through deps.dev           | `false`      |
-| `assurance.confusion`                     | `enabled`                  | Typosquatting and dependency confusion       | `false`      |
-| `assurance.dependencyPolicy`              | `enabled`                  | Dependency policy and build hardening        | `false`      |
-| `assurance.workspace`                     | `enabled`                  | Checks across the projects of a build        | `false`      |
-| `assurance.aggregate`                     | `enabled`                  | One report over all projects                 | `false`      |
-| `assurance.standards`                     | `enabled`                  | Track the standards a project implements     | `false`      |
-| `assurance.standards`                     | `reviewEvery`              | Interval after which a review falls due      | absent       |
-| `trivy`                                   | `enabled`                  | Security and compliance scanning             | `false`      |
+| Block                                     | Property                         | Description                                   | Default      |
+|:------------------------------------------|:---------------------------------|:----------------------------------------------|:-------------|
+| `platform`                                | `javaVersion`                    | Java toolchain and bytecode target            | `VERSION_25` |
+| `platform`                                | `explicitApi`                    | Kotlin explicit API mode                      | `true`       |
+| `platform`                                | `allWarningsAsErrors`            | Compiler warnings become errors               | `false`      |
+| `platform.jvm.jni`                        | `enabled`                        | CMake-based JNI integration                   | `false`      |
+| `platform.jvm.jni`                        | `buildType`                      | CMake build type                              | `Release`    |
+| `platform.jvm.jni`                        | `cmakeExecutable`                | Explicit CMake path                           | *resolved*   |
+| `platform.jvm.jni.headers`                | `enabled`                        | Generate JNI headers from compiled classes    | `true`       |
+| `platform.jvm.jni.packaging`              | `enabled`                        | Package natives into the JAR                  | `false`      |
+| `platform.multiplatform.sharedSourceSets` | `jvmAndNative`                   | Source sets shared by JVM and native targets  | `false`      |
+| `platform.multiplatform.sharedSourceSets` | `posix`                          | Source sets shared by Linux and Apple targets | `false`      |
+| `platform.multiplatform.systemInterops`   | `headers`, `targets`             | Header-only cinterop of system C functions    | none         |
+| `platform.multiplatform.cInterop`         | `enabled`                        | Native interop for Kotlin/Native              | `false`      |
+| `platform.multiplatform.cInterop`         | `language`                       | `RUST`, `C`, or `CPP`                         | `RUST`       |
+| `project`                                 | `applyDefaultRepositories`       | Add public repositories to the project        | `false`      |
+| `project`                                 | `applySerializationPlugin`       | Apply the serialization compiler plugin       | `false`      |
+| `project.buildConstants`                  | `enabled`                        | Generate type-safe Kotlin constants           | `false`      |
+| `project.buildConstants`                  | `includeVersion`                 | Add the published version as `VERSION`        | `false`      |
+| `project.docs`                            | `enabled`                        | Dokka documentation                           | `false`      |
+| `project.configurationSchema`             | `enabled`                        | Export and check konfig-catalog 2.x catalogs  | `false`      |
+| `project.tests`                           | `enabled`                        | Test execution and reporting                  | `false`      |
+| `project.tests`                           | `skipNativeTestsOfOtherHosts`    | Build no native tests the host cannot run     | `true`       |
+| `project.tests`                           | `compileNativeTestsOfOtherHosts` | Still compile those tests, never link them    | `false`      |
+| `project.detekt`                          | `enabled`                        | Static analysis configuration                 | `false`      |
+| `project.detekt`                          | `kreateRules`                    | Kreate code style rules for Detekt            | `true`       |
+| `project.detekt`                          | `formatting`                     | ktlint rules and `kreateFormatApply`          | `false`      |
+| `project.coverage`                        | `enabled`                        | Code coverage through Kover                   | `false`      |
+| `project.coverage.verify`                 | `minLineCoverage`                | Coverage threshold enforced on `check`        | unset        |
+| `project.coverage.aggregate`              | `enabled`                        | Merge subproject coverage into one report     | `false`      |
+| `project.apiValidation`                   | `enabled`                        | Binary compatibility validation               | `false`      |
+| `project.apiValidation.semver`            | `enabled`                        | Version check against the last release        | `false`      |
+| `project.changelog`                       | `enabled`                        | Changelog check, generation and notes         | `false`      |
+| `project.gitHooks`                        | `enabled`                        | Git pre-commit hook                           | `false`      |
+| `project.dependencyLocking`               | `enabled`                        | Gradle dependency locking                     | `false`      |
+| `project.benchmark`                       | `enabled`                        | kotlinx-benchmark integration                 | `false`      |
+| `project.benchmark.regression`            | `maxRegressionPercent`           | Benchmark regression threshold                | `10.0`       |
+| `project.publish`                         | `enabled`                        | Maven Central, GitLab and Maven repository    | `false`      |
+| `assurance`                               | `enabled`                        | Software assurance gate                       | `false`      |
+| `assurance`                               | `failOn`                         | Severity from which a finding blocks          | `HIGH`       |
+| `assurance.advisories`                    | `enabled`                        | Audit against OSV.dev                         | `false`      |
+| `assurance.inspection`                    | `enabled`                        | Inspect what dependency jars contain          | `false`      |
+| `assurance.trust`                         | `enabled`                        | Age and scorecard through deps.dev            | `false`      |
+| `assurance.confusion`                     | `enabled`                        | Typosquatting and dependency confusion        | `false`      |
+| `assurance.dependencyPolicy`              | `enabled`                        | Dependency policy and build hardening         | `false`      |
+| `assurance.workspace`                     | `enabled`                        | Checks across the projects of a build         | `false`      |
+| `assurance.aggregate`                     | `enabled`                        | One report over all projects                  | `false`      |
+| `assurance.standards`                     | `enabled`                        | Track the standards a project implements      | `false`      |
+| `assurance.standards`                     | `reviewEvery`                    | Interval after which a review falls due       | absent       |
+| `trivy`                                   | `enabled`                        | Security and compliance scanning              | `false`      |
 
 ---
 

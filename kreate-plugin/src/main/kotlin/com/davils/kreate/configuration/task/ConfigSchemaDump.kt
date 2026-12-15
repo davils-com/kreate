@@ -18,9 +18,13 @@ package com.davils.kreate.configuration.task
 
 import com.davils.kreate.configuration.schema.DeclaredSchema
 import com.davils.kreate.configuration.schema.SchemaReflection
-import com.davils.kreate.configuration.schema.exportFileName
+import com.davils.kreate.configuration.schema.directoryIn
+import com.davils.kreate.configuration.schema.planOf
+import com.davils.kreate.configuration.schema.refusalLinesOf
+import com.davils.kreate.configuration.schema.writeExport
 import com.davils.kreate.task.KreateTask
 import com.davils.kreate.task.KreateTaskGroup
+import org.gradle.api.GradleException
 import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.provider.ListProperty
@@ -31,12 +35,13 @@ import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
 import org.gradle.api.tasks.TaskAction
 import org.gradle.work.DisableCachingByDefault
+import java.io.File
 
 @DisableCachingByDefault(
     because = "Runs the project's own code to read a declaration, which a cached result would skip"
 )
 internal abstract class ConfigSchemaDump : KreateTask(
-    "Writes the JSON Schema export of every declared configuration schema.",
+    "Writes the export of every declared configuration catalog of konfig-catalog 2.x.",
     KreateTaskGroup.CONFIGURATION
 ) {
     @get:InputFiles
@@ -51,15 +56,31 @@ internal abstract class ConfigSchemaDump : KreateTask(
 
     @TaskAction
     fun execute() {
-        val directory = schemaDirectory.get().asFile
-        directory.mkdirs()
+        val root = schemaDirectory.get().asFile
+        root.mkdirs()
 
         SchemaReflection(runtimeClasspath.files).use { reflection ->
-            schemas.get().forEach { declared ->
-                val schema = reflection.declarationOf(declared.holder, declared.accessor)
-                val exported = reflection.exportOf(schema)
-                directory.resolve(exportFileName(declared.name)).writeText(exported)
-            }
+            schemas.get().forEach { declared -> dump(reflection, root, declared) }
         }
+    }
+
+    private fun dump(reflection: SchemaReflection, root: File, declared: DeclaredSchema) {
+        val directory = declared.directoryIn(root)
+        val plan = reflection.planOf(declared, directory)
+        if (!plan.isAccepted) throw GradleException(refusedFailure(declared, refusalLinesOf(declared.name, plan)))
+        writeExport(directory, plan.files)
+    }
+
+    private fun refusedFailure(declared: DeclaredSchema, lines: List<String>): String {
+        val opening = listOf(
+            "The configuration catalog '${declared.name}' refuses its new export, so nothing was written.",
+            ""
+        )
+        val remedy = listOf(
+            "",
+            "A changed configuration needs a new version and the migration that leads to it; a version",
+            "that was exported once never changes."
+        )
+        return (opening + lines + remedy).joinToString("\n")
     }
 }

@@ -38,7 +38,21 @@ private const val LINUX_LINK: String = "linkDebugTestLinuxX64"
 
 private const val MINGW_LINK: String = "linkDebugTestMingwX64"
 
+private const val LINUX_TEST_COMPILE: String = "compileTestKotlinLinuxX64"
+
+private const val MINGW_TEST_COMPILE: String = "compileTestKotlinMingwX64"
+
+private const val MINGW_MAIN_COMPILE: String = "compileKotlinMingwX64"
+
+private const val MINGW_TEST_SYMBOLS: String = "kspTestKotlinMingwX64"
+
+private const val MINGW_MAIN_SYMBOLS: String = "kspKotlinMingwX64"
+
+private const val PROBE_INTEROP: String = "probe"
+
 private val LINK_TASKS: List<String> = listOf(LINUX_LINK, MINGW_LINK)
+
+private val TEST_COMPILE_TASKS: List<String> = listOf(LINUX_TEST_COMPILE, MINGW_TEST_COMPILE)
 
 private fun skippedOnCurrentHost(): List<String> {
     val host = HostPlatform.current()
@@ -50,6 +64,22 @@ private fun skippedOnCurrentHost(): List<String> {
     }
 }
 
+private fun Project.kotlin(): KotlinMultiplatformExtension =
+    extensions.getByType(KotlinMultiplatformExtension::class.java)
+
+private fun Project.disabledAmong(names: List<String>): List<String> {
+    val found = names.map { name -> tasks.getByName(name) }
+    return found.filterNot { task -> task.enabled }.map { task -> task.name }
+}
+
+private fun Project.isEnabled(name: String): Boolean = tasks.getByName(name).enabled
+
+private fun Project.testInteropTaskName(): String {
+    val mingw = kotlin().mingwX64()
+    val test = mingw.compilations.getByName("test")
+    return test.cinterops.getByName(PROBE_INTEROP).interopProcessingTaskName
+}
+
 class NativeTestsOfOtherHostsTest : FunSpec({
     val workspace = tempdir()
 
@@ -58,15 +88,24 @@ class NativeTestsOfOtherHostsTest : FunSpec({
         builder.withProjectDir(workspace.freshDirectory("project"))
         val project = builder.build()
         project.pluginManager.apply("org.jetbrains.kotlin.multiplatform")
-        val kotlin = project.extensions.getByType(KotlinMultiplatformExtension::class.java)
+        val kotlin = project.kotlin()
         kotlin.linuxX64()
-        kotlin.mingwX64()
+        val mingw = kotlin.mingwX64()
+        mingw.compilations.getByName("test").cinterops.create(PROBE_INTEROP)
+        return project
+    }
+
+    fun skipped(osName: String, compilesTests: Boolean = false): Project {
+        val project = multiplatformProject()
+        project.tasks.register(MINGW_TEST_SYMBOLS)
+        project.tasks.register(MINGW_MAIN_SYMBOLS)
+        project.kotlin().skipNativeTestsOfOtherHosts(HostPlatform(osName, "amd64"), compilesTests)
         return project
     }
 
     fun evaluated(configure: (TestsExtension) -> Unit): Project {
         val project = multiplatformProject()
-        project.extensions.getByType(KotlinMultiplatformExtension::class.java).jvm()
+        project.kotlin().jvm()
         project.pluginManager.apply(KreatePlugin::class.java)
         val kreate = project.extensions.getByType(KreateExtension::class.java)
         val tests = kreate.project.tests
@@ -74,11 +113,6 @@ class NativeTestsOfOtherHostsTest : FunSpec({
         configure(tests)
         (project as ProjectInternal).evaluate()
         return project
-    }
-
-    fun disabledLinkTasks(project: Project): List<String> {
-        val tasks = LINK_TASKS.map { name -> project.tasks.getByName(name) }
-        return tasks.filterNot { task -> task.enabled }.map { task -> task.name }
     }
 
     context("which native families a host cannot run") {
@@ -89,10 +123,22 @@ class NativeTestsOfOtherHostsTest : FunSpec({
             FamilyRunCase(Family.LINUX, OperatingSystem.WINDOWS, cannotRun = true),
             FamilyRunCase(Family.LINUX, OperatingSystem.MACOS, cannotRun = true),
             FamilyRunCase(Family.LINUX, OperatingSystem.LINUX, cannotRun = false),
-            FamilyRunCase(Family.OSX, OperatingSystem.LINUX, cannotRun = false),
+            FamilyRunCase(Family.OSX, OperatingSystem.LINUX, cannotRun = true),
+            FamilyRunCase(Family.OSX, OperatingSystem.WINDOWS, cannotRun = true),
+            FamilyRunCase(Family.OSX, OperatingSystem.MACOS, cannotRun = false),
             FamilyRunCase(Family.IOS, OperatingSystem.WINDOWS, cannotRun = false)
         ) { case ->
             case.family.cannotRunOn(case.host) shouldBe case.cannotRun
+        }
+    }
+
+    context("the KSP task of a compilation") {
+        withData(
+            "compileTestKotlinMingwX64" to "kspTestKotlinMingwX64",
+            "compileUnitTestKotlinLinuxX64" to "kspUnitTestKotlinLinuxX64",
+            "compileKotlinMacosArm64" to "kspKotlinMacosArm64"
+        ) { (compileTask, symbolTask) ->
+            symbolProcessingTaskNameOf(compileTask) shouldBe symbolTask
         }
     }
 
@@ -102,35 +148,69 @@ class NativeTestsOfOtherHostsTest : FunSpec({
             HostSkipCase("Windows 11", listOf(LINUX_LINK)),
             HostSkipCase("Mac OS X", LINK_TASKS)
         ) { case ->
-            val project = multiplatformProject()
-            val kotlin = project.extensions.getByType(KotlinMultiplatformExtension::class.java)
+            val project = skipped(case.osName)
 
-            kotlin.skipNativeTestsOfOtherHosts(HostPlatform(case.osName, "amd64"))
+            project.disabledAmong(LINK_TASKS) shouldContainExactlyInAnyOrder case.skipped
+        }
 
-            disabledLinkTasks(project) shouldContainExactlyInAnyOrder case.skipped
+        withData(
+            HostSkipCase("Linux", listOf(MINGW_TEST_COMPILE)),
+            HostSkipCase("Windows 11", listOf(LINUX_TEST_COMPILE)),
+            HostSkipCase("Mac OS X", TEST_COMPILE_TASKS)
+        ) { case ->
+            val project = skipped(case.osName)
+
+            project.disabledAmong(TEST_COMPILE_TASKS) shouldContainExactlyInAnyOrder case.skipped
+        }
+
+        test("skips the KSP and cinterop tasks of the foreign test compilation") {
+            val project = skipped("Linux")
+
+            project.isEnabled(MINGW_TEST_SYMBOLS) shouldBe false
+            project.isEnabled(project.testInteropTaskName()) shouldBe false
+        }
+
+        test("keeps the main compilation of a foreign target and its KSP task") {
+            val project = skipped("Linux")
+
+            project.isEnabled(MINGW_MAIN_COMPILE) shouldBe true
+            project.isEnabled(MINGW_MAIN_SYMBOLS) shouldBe true
+        }
+
+        test("compiles the foreign tests without linking them when asked to") {
+            val project = skipped("Linux", compilesTests = true)
+
+            project.disabledAmong(TEST_COMPILE_TASKS).shouldBeEmpty()
+            project.isEnabled(MINGW_TEST_SYMBOLS) shouldBe true
+            project.disabledAmong(LINK_TASKS) shouldContainExactlyInAnyOrder listOf(MINGW_LINK)
         }
 
         test("skips nothing when the host's operating system is unknown") {
-            val project = multiplatformProject()
-            val kotlin = project.extensions.getByType(KotlinMultiplatformExtension::class.java)
+            val project = skipped("Plan 9")
 
-            kotlin.skipNativeTestsOfOtherHosts(HostPlatform("Plan 9", "amd64"))
-
-            disabledLinkTasks(project).shouldBeEmpty()
+            project.disabledAmong(LINK_TASKS + TEST_COMPILE_TASKS).shouldBeEmpty()
         }
     }
 
     context("the testing feature") {
-        test("skips linking the native tests the current host cannot run by default") {
+        test("skips building the native tests the current host cannot run by default") {
             val project = evaluated { }
 
-            disabledLinkTasks(project) shouldContainExactlyInAnyOrder skippedOnCurrentHost()
+            project.disabledAmong(LINK_TASKS) shouldContainExactlyInAnyOrder skippedOnCurrentHost()
+            project.disabledAmong(TEST_COMPILE_TASKS).size shouldBe skippedOnCurrentHost().size
         }
 
-        test("links every native test binary when asked to") {
+        test("compiles the foreign native tests when asked to") {
+            val project = evaluated { tests -> tests.compileNativeTestsOfOtherHosts.set(true) }
+
+            project.disabledAmong(TEST_COMPILE_TASKS).shouldBeEmpty()
+            project.disabledAmong(LINK_TASKS) shouldContainExactlyInAnyOrder skippedOnCurrentHost()
+        }
+
+        test("builds every native test binary when asked to") {
             val project = evaluated { tests -> tests.skipNativeTestsOfOtherHosts.set(false) }
 
-            disabledLinkTasks(project).shouldBeEmpty()
+            project.disabledAmong(LINK_TASKS + TEST_COMPILE_TASKS).shouldBeEmpty()
         }
     }
 })

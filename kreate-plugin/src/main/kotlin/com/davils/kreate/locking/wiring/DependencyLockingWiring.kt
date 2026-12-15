@@ -64,6 +64,7 @@ private fun Project.lockEveryConfiguration() {
     configurations.matching { it.name == ASSURANCE_COLLECTION }.configureEach {
         resolutionStrategy.deactivateDependencyLocking()
     }
+    unlockCommonizedCInterops()
     registerResolveAndLockAll { configurationName -> configurationName !in MEMBER_COLLECTIONS }
 }
 
@@ -132,7 +133,7 @@ private fun Project.registerResolveAndLockAll(isLocked: (String) -> Boolean) {
         }
 
         doLast {
-            val resolvable = project.configurations.filter { configuration -> configuration.isCanBeResolved }
+            val resolvable = project.resolvableConfigurations()
             val locked = resolvable.filter { configuration -> isLocked(configuration.name) }
             val collections = resolvable.filter { configuration -> configuration.name in MEMBER_COLLECTIONS }
 
@@ -143,6 +144,11 @@ private fun Project.registerResolveAndLockAll(isLocked: (String) -> Boolean) {
             )
         }
     }
+}
+
+internal fun Project.resolvableConfigurations(): List<Configuration> {
+    val resolvable = configurations.filter { configuration -> configuration.isCanBeResolved }
+    return resolvable.filterNot { configuration -> configuration.isCommonizedCInterop() }
 }
 
 private fun resolveCollection(configuration: Configuration) {

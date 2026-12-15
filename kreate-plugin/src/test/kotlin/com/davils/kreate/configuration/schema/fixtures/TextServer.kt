@@ -16,10 +16,4 @@
 
 package com.davils.kreate.configuration.schema.fixtures
 
-class MistypedReport {
-    val isLoadable: String = "yes"
-
-    val path: String = "config://server.yaml"
-
-    val errors: List<String> = emptyList()
-}
+class TextServer(val port: String)

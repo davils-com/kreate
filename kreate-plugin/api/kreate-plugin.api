@@ -429,9 +429,11 @@ public abstract class com/davils/kreate/constants/BuildConstantsExtension {
 	public fun <init> (Lorg/gradle/api/model/ObjectFactory;)V
 	public final fun constant (Ljava/lang/String;Ljava/lang/Object;)V
 	public final fun constant (Ljava/lang/String;Ljava/lang/String;)V
+	public final fun constant (Ljava/lang/String;Lorg/gradle/api/provider/Provider;)V
 	public final fun getClassName ()Lorg/gradle/api/provider/Property;
 	public final fun getConstants ()Ljava/util/Map;
 	public final fun getEnabled ()Lorg/gradle/api/provider/Property;
+	public final fun getIncludeVersion ()Lorg/gradle/api/provider/Property;
 	public final fun getPackageNameOverride ()Lorg/gradle/api/provider/Property;
 	public final fun getPath ()Lorg/gradle/api/provider/Property;
 }
@@ -867,15 +869,18 @@ public abstract class com/davils/kreate/platform/MultiplatformExtension {
 	public abstract fun getCInterop ()Lcom/davils/kreate/cinterop/CInteropExtension;
 	public abstract fun getNpmResolutions ()Lorg/gradle/api/provider/MapProperty;
 	public abstract fun getSharedSourceSets ()Lcom/davils/kreate/platform/MultiplatformSharedSourceSetsExtension;
+	public abstract fun getSystemInterops ()Lorg/gradle/api/NamedDomainObjectContainer;
 	public abstract fun getTargets ()Lcom/davils/kreate/platform/MultiplatformTargetsExtension;
 	public abstract fun getToolsFromSettingsRepositories ()Lorg/gradle/api/provider/Property;
 	public final fun sharedSourceSets (Lorg/gradle/api/Action;)V
+	public final fun systemInterops (Lorg/gradle/api/Action;)V
 	public final fun targets (Lorg/gradle/api/Action;)V
 }
 
 public abstract class com/davils/kreate/platform/MultiplatformSharedSourceSetsExtension {
 	public fun <init> (Lorg/gradle/api/model/ObjectFactory;)V
 	public final fun getJvmAndNative ()Lorg/gradle/api/provider/Property;
+	public final fun getPosix ()Lorg/gradle/api/provider/Property;
 }
 
 public abstract class com/davils/kreate/platform/MultiplatformTargetsExtension {
@@ -906,6 +911,14 @@ public abstract class com/davils/kreate/platform/PlatformExtension {
 	public abstract fun getMultiplatform ()Lcom/davils/kreate/platform/MultiplatformExtension;
 	public final fun jvm (Lorg/gradle/api/Action;)V
 	public final fun multiplatform (Lorg/gradle/api/Action;)V
+}
+
+public abstract interface class com/davils/kreate/platform/SystemInteropSpec : org/gradle/api/Named {
+	public abstract fun getCompilerOptions ()Lorg/gradle/api/provider/ListProperty;
+	public abstract fun getHeaderFilter ()Lorg/gradle/api/provider/ListProperty;
+	public abstract fun getHeaders ()Lorg/gradle/api/provider/ListProperty;
+	public abstract fun getPackageName ()Lorg/gradle/api/provider/Property;
+	public abstract fun getTargets ()Lorg/gradle/api/provider/SetProperty;
 }
 
 public final class com/davils/kreate/platform/WebEnvironment : java/lang/Enum {
@@ -1227,6 +1240,7 @@ public abstract class com/davils/kreate/testing/TestsExtension {
 	public static final field PROCESSORS_PER_FORK I
 	public fun <init> (Lorg/gradle/api/model/ObjectFactory;)V
 	public final fun getAlwaysRunTests ()Lorg/gradle/api/provider/Property;
+	public final fun getCompileNativeTestsOfOtherHosts ()Lorg/gradle/api/provider/Property;
 	public final fun getEnabled ()Lorg/gradle/api/provider/Property;
 	public final fun getExcludeSuitesFromCoverage ()Lorg/gradle/api/provider/Property;
 	public final fun getFailOnNoDiscoveredTests ()Lorg/gradle/api/provider/Property;

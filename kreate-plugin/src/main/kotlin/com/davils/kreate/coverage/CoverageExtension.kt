@@ -29,9 +29,9 @@ import javax.inject.Inject
  * says whether the code is ever executed. Coverage is the measurement that closes that gap: a
  * suite can be entirely green while half the codebase is never entered.
  *
- * Kreate configures Kover but does not apply it — the `org.jetbrains.kotlinx.kover` plugin has to
- * be applied by the consumer, who then owns its version. Enabling this integration without that
- * plugin fails with an explanatory message rather than silently doing nothing.
+ * Enabling this integration applies the `org.jetbrains.kotlinx.kover` plugin in the version Kreate
+ * was built with, and nothing applies Kover otherwise. A project that applies Kover itself, to pin
+ * another version or to reach its own DSL block, keeps it, and Kreate configures that one.
  *
  * @param factory The object factory used for creating properties.
  * @since 2.2.0

@@ -16,6 +16,16 @@
 
 package com.davils.kreate.configuration.schema
 
-internal const val BREAKING_KIND: String = "BREAKING"
+import java.io.File
 
-internal class SchemaDifference(val kind: String, val description: String)
+internal fun refusalLinesOf(name: String, plan: CatalogPlan): List<String> {
+    val problems = plan.lockProblems.map { problem -> "  $name: $LOCK_FILE $problem" }
+    val refusals = plan.refusals.map { refusal -> "  $name: $refusal" }
+    return problems + refusals
+}
+
+internal fun SchemaReflection.planOf(declared: DeclaredSchema, directory: File): CatalogPlan {
+    val declaration = declarationOf(declared.holder, declared.accessor)
+    val catalog = catalogOf(declaration, "${declared.holder}.${declared.accessor}")
+    return planOf(catalog, previousIn(directory, catalog))
+}

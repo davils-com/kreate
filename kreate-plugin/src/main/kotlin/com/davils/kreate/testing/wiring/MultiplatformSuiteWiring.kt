@@ -17,7 +17,7 @@
 package com.davils.kreate.testing.wiring
 
 import com.davils.kreate.KreateExtension
-import com.davils.kreate.platform.wiring.sharesJvmAndNative
+import com.davils.kreate.platform.wiring.sharedHierarchyOf
 import com.davils.kreate.testing.TestSuiteExtension
 import com.davils.kreate.testing.TestSuiteNames
 import com.davils.kreate.testing.suite.SuitePlatform
@@ -40,8 +40,8 @@ internal fun Project.initializeMultiplatformSuites(extension: KreateExtension) {
 
     val kotlin = extensions.getByType(KotlinMultiplatformExtension::class.java)
     val suites = tests.enabledSuites()
-    val sharesJvmAndNative = kotlin.sharesJvmAndNative(extension.platform.multiplatform.sharedSourceSets)
-    kotlin.applySuiteHierarchyTemplate(suites, sharesJvmAndNative)
+    val shared = kotlin.sharedHierarchyOf(extension.platform.multiplatform.sharedSourceSets)
+    kotlin.applySuiteHierarchyTemplate(suites, shared)
 
     suites.forEach { suite -> prepareSuiteSourceSets(suite, kotlin) }
     val tasksBySuite = suites.associate { suite -> suite.name to registerSuiteTasks(suite, kotlin) }
@@ -56,7 +56,7 @@ internal fun Project.initializeMultiplatformSuites(extension: KreateExtension) {
         legacyTaskNames = legacyTestTaskNames(kotlin) - takenOver
     )
 
-    shareSuiteWithNonJvmTargets(suites, kotlin, tasksBySuite, sharesJvmAndNative)
+    shareSuiteWithNonJvmTargets(suites, kotlin, tasksBySuite, shared)
 }
 
 private fun Project.prepareSuiteSourceSets(

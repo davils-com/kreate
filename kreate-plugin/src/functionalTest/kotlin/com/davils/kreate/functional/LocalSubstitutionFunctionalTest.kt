@@ -71,28 +71,29 @@ class LocalSubstitutionFunctionalTest : FunSpec({
         used
     }
 
-    fun released(name: String): File {
+    fun released(name: String, release: String = "1.1.0"): File {
         val repository = File(workspace, "releases")
-        val version = File(repository, "com/davils/fixture/$name/1.1.0")
+        val version = File(repository, "com/davils/fixture/$name/$release")
         version.mkdirs()
-        File(version, "$name-1.1.0.pom").writeText(
+        File(version, "$name-$release.pom").writeText(
             """
             <project xmlns="http://maven.apache.org/POM/4.0.0">
               <modelVersion>4.0.0</modelVersion>
               <groupId>$GROUP</groupId>
               <artifactId>$name</artifactId>
-              <version>1.1.0</version>
+              <version>$release</version>
             </project>
             """.trimIndent()
         )
         val manifest = Manifest()
         manifest.mainAttributes[Attributes.Name.MANIFEST_VERSION] = "1.0"
-        JarOutputStream(File(version, "$name-1.1.0.jar").outputStream(), manifest).close()
+        JarOutputStream(File(version, "$name-$release.jar").outputStream(), manifest).close()
         return repository
     }
 
-    fun consumer(dependency: String?): KreateBuildFixture {
+    fun consumer(dependency: String?, declared: String = "1.1.0"): KreateBuildFixture {
         val releases = released("used")
+        released("used", "2.0.0")
         released("unused")
         val fixture = KreateBuildFixture.createIn(workspace)
         fixture.resolvingFrom(locals)
@@ -121,7 +122,7 @@ class LocalSubstitutionFunctionalTest : FunSpec({
             rootProject.name = "consumer"
             """.trimIndent()
         )
-        val declaration = dependency?.let { module -> """dependencies { implementation("$module:1.1.0") }""" }
+        val declaration = dependency?.let { module -> """dependencies { implementation("$module:$declared") }""" }
         fixture.writeBuild(
             kreateBlock = """
                 ${KreateBuildFixture.platformBlock}
@@ -197,6 +198,17 @@ class LocalSubstitutionFunctionalTest : FunSpec({
             val report = app.check()
 
             report shouldContain "JAVA_AGENT"
+        }
+
+        test("keeps a declared release that is newer than the local build and reports it once") {
+            val app = consumer(dependency = USED, declared = "2.0.0")
+            app.build("kreateResolveAndLockAll", "--write-locks", "-Pkreate.local=false")
+
+            val result = app.build("dependencies", "--configuration", "runtimeClasspath")
+
+            result.output shouldContain "$USED:2.0.0"
+            result.output shouldNotContain "-> $LOCAL"
+            result.output.split("Kreate local mode keeps $USED:2.0.0").size shouldBe 2
         }
 
         test("refuses --write-locks and names only the module it resolves from a local build") {
