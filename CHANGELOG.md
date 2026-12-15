@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- With `dependencyLocking { lockAllConfigurations = true }` and `kotlin.mpp.enableCInteropCommonization=true`, the
+  commonized cinterop configuration of a shared native source set, such as `nativeMainCInterop`, is no longer locked
+  and `kreateResolveAndLockAll` no longer resolves it. The Kotlin plugin resolves it leniently, because no published
+  library has a commonized cinterop variant, so strict locking failed `compileNativeMainKotlinMetadata` with `is locked
+  but does not have lock state` and `kreateResolveAndLockAll --write-locks` failed with `No matching variant`. Kreate
+  recognises it by its usage `kotlin-commonized-cinterop`; the cinterop configurations of single targets stay locked
+  ([#115](https://github.com/davils-com/kreate/issues/115)).
+
 ## 5.11.0 - 2026-12-15
 
 `check` of a Kotlin Multiplatform project no longer links native test binaries that the machine cannot run.
