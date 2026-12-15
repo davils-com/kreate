@@ -20,7 +20,8 @@ import org.objectweb.asm.Opcodes
 
 internal object AbiRenderer {
     private const val OBJECT_INTERNAL_NAME = "java/lang/Object"
-    private const val INTERFACE_KEYWORD = "interface"
+    private const val INTERFACE_KEYWORD = "interface class"
+    private const val ANNOTATION_KEYWORD = "interface annotation class"
     private const val CLASS_KEYWORD = "class"
     private const val SUPERTYPE_SEPARATOR = ", "
     private const val MODIFIER_SEPARATOR = " "
@@ -49,6 +50,11 @@ internal object AbiRenderer {
     }
 
     private fun typeKeyword(access: Int): String {
+        if (access and Opcodes.ACC_ANNOTATION != 0) return ANNOTATION_KEYWORD
+        return interfaceOrClassKeyword(access)
+    }
+
+    private fun interfaceOrClassKeyword(access: Int): String {
         val isInterface = access and Opcodes.ACC_INTERFACE != 0
         if (isInterface) return INTERFACE_KEYWORD
         return CLASS_KEYWORD

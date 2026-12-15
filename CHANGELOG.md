@@ -68,6 +68,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- **`kreateApiDump` writes interfaces and annotations the way the binary-compatibility-validator does:**
+  `public abstract interface class` and `public abstract interface annotation class`, instead of
+  `public abstract interface`. A project whose `.api` file came from the binary-compatibility-validator no longer
+  fails `kreateApiCheck` on every public interface; a dump written by an earlier Kreate changes once.
 - **The documentation says what Kreate does.** The README no longer claims that applying the plugin changes nothing:
   it sets the version, the description, the JVM toolchain and explicit API mode, and registers `kreateDoctor` and
   the tasks of local mode in the root project. The KDoc of `coverage`, `coverage.aggregate` and `benchmark` says

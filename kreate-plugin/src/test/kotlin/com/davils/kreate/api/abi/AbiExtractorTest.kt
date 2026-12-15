@@ -147,8 +147,16 @@ class AbiExtractorTest : FunSpec({
         test("records supertypes and the interface keyword") {
             val rendered = AbiRenderer.render(extract("InterfaceFixture"))
 
-            rendered shouldContain "public abstract interface $FIXTURE_PACKAGE/InterfaceFixture {"
+            rendered shouldContain "public abstract interface class $FIXTURE_PACKAGE/InterfaceFixture {"
             rendered shouldContain "public abstract fun abstractFunction ()V"
+        }
+
+        test("records an annotation the way the binary-compatibility-validator writes it") {
+            val rendered = AbiRenderer.render(extract("AnnotationFixture"))
+
+            rendered shouldContain
+                "public abstract interface annotation class $FIXTURE_PACKAGE/AnnotationFixture : " +
+                "java/lang/annotation/Annotation {"
         }
 
         test("records an enum with its generated static members") {
