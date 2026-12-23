@@ -14,6 +14,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   misconfiguration that was already fixed and, worse, did not find a new one. Builds from a clean checkout, such as
   in CI, were not affected. The tasks are now untracked, because the directory they read also holds the outputs of
   other tasks, which Gradle must not see as their input.
+- **`kreateTrivyVulnerabilityScan` finds a new advisory without a new lock file.** It stayed up to date for as long as
+  `gradle.lockfile` did not change, so a CVE published after the last run was not reported locally. It now runs again
+  after `assurance { reuseVerdictFor }`, 6 hours by default, like the audit against OSV.dev, with or without the gate.
+  Trivy decides itself when it refreshes its database, which can add to that time.
+- **A check that could not finish is never reused.** With `assurance` enabled, a source that failed left an incomplete
+  document and counted as up to date, so the gate stayed `INCOMPLETE` after the cause was gone. The vulnerability,
+  license and secret scans of Trivy kept it until a file changed; the audits against OSV.dev, deps.dev, the public
+  repository and the standards bodies kept it for up to `reuseVerdictFor`, for example after one build with
+  `--offline`. Every source now runs again until it finishes. A finished one is still reused, so the secret scan does
+  not make every `check` slower.
 
 ## 5.12.0 - 2026-12-15
 
