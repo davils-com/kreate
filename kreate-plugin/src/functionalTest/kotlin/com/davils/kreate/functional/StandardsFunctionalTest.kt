@@ -25,12 +25,15 @@ import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.security.MessageDigest
 import java.util.HexFormat
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
 private const val HTTP_OK: Int = 200
 
 private const val HTTP_UNAVAILABLE: Int = 503
+
+private const val PAST_THE_LIFETIME_MILLIS: Long = 1100
 
 private const val REVIEWED_LOCK: String = """
 {
@@ -111,6 +114,13 @@ class StandardsFunctionalTest : FunSpec({
             exchange.sendResponseHeaders(HTTP_OK, body.size.toLong())
             exchange.responseBody.use { stream -> stream.write(body) }
         }
+    }
+    val agedRequests = AtomicInteger()
+    server.createContext("/aged") { exchange ->
+        agedRequests.incrementAndGet()
+        val body = "The first edition.".toByteArray()
+        exchange.sendResponseHeaders(HTTP_OK, body.size.toLong())
+        exchange.responseBody.use { stream -> stream.write(body) }
     }
     server.createContext("/down") { exchange ->
         exchange.sendResponseHeaders(HTTP_UNAVAILABLE, -1)
@@ -278,6 +288,19 @@ class StandardsFunctionalTest : FunSpec({
 
             second.task(":kreateStandardsInventory")?.outcome?.name shouldBe "UP_TO_DATE"
             second.task(":kreateStandardsAudit")?.outcome?.name shouldBe "UP_TO_DATE"
+        }
+
+        test("ask the issuing body again before the gate finds a cached answer too old") {
+            val ages = "reuseVerdictFor = Duration.ofSeconds(1); maxAdvisoryAge = Duration.ofSeconds(2)"
+            val fixture = newBuild(watched("/aged"), ages)
+            fixture.build("kreateStandardsAudit")
+            val requestsOfTheFirstRun = agedRequests.get()
+            Thread.sleep(PAST_THE_LIFETIME_MILLIS)
+
+            fixture.build("kreateStandardsAudit")
+
+            requestsOfTheFirstRun shouldBe 1
+            agedRequests.get() shouldBe 2
         }
 
         test("check a vendored suite against its pinned archive and report what changed since the review") {

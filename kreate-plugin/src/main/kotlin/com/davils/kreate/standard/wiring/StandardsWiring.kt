@@ -15,11 +15,12 @@
  */
 package com.davils.kreate.standard.wiring
 
-import com.davils.kreate.advisory.task.ReuseWindowSource
 import com.davils.kreate.assurance.AssuranceExtension
 import com.davils.kreate.assurance.AssuranceStandardsExtension
 import com.davils.kreate.assurance.task.CurrentDateSource
 import com.davils.kreate.gradle.GENERATED_PATHS
+import com.davils.kreate.provenance.wiring.dataAgeBudgetOf
+import com.davils.kreate.provenance.wiring.reuseWindowOf
 import com.davils.kreate.standard.StandardsTaskNames
 import com.davils.kreate.standard.model.DeclarationValidator
 import com.davils.kreate.standard.model.StandardDeclaration
@@ -34,6 +35,9 @@ import org.gradle.api.provider.Provider
 import org.gradle.api.tasks.TaskProvider
 import org.gradle.kotlin.dsl.register
 import java.io.File
+import java.time.Duration
+
+private val LONGEST_CACHE_LIFETIME: Duration = Duration.ofHours(24)
 
 private const val INVENTORY_DOCUMENT: String = "kreate/assurance/documents/standards-inventory.json"
 
@@ -77,6 +81,7 @@ private fun Project.registerAudit(
             endpoints.put(service, owner.providers.gradleProperty(NETWORK_PROPERTY_PREFIX + service).orElse(url))
         }
         reuseWindow.set(owner.reuseWindowOf(assurance))
+        cacheLifetime.set(dataAgeBudgetOf(assurance).map { budget -> budget.cacheLifetime(LONGEST_CACHE_LIFETIME) })
         offline.set(owner.gradle.startParameter.isOffline)
         cacheDirectory.set(owner.gradle.gradleUserHomeDir.resolve(CACHE_DIRECTORY))
         httpsProxy.set(owner.providers.environmentVariable(HTTPS_PROXY_VARIABLE))
@@ -103,11 +108,6 @@ private fun Project.registerReview(
         lockPath.set(standards.lockFile.map { file -> lockPathOf(owner, file.asFile) })
         today.set(owner.providers.of(CurrentDateSource::class.java) { })
     }
-}
-
-private fun Project.reuseWindowOf(assurance: AssuranceExtension): Provider<Long> {
-    val window = assurance.reuseVerdictFor.map { duration -> duration.seconds }
-    return providers.of(ReuseWindowSource::class.java) { parameters.windowSeconds.set(window) }
 }
 
 private fun Project.standardsCacheService(): Provider<StandardsCacheService> =

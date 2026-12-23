@@ -15,11 +15,11 @@
  */
 package com.davils.kreate.trivy.task
 
+import org.gradle.api.tasks.UntrackedTask
 import org.gradle.process.ExecOperations
-import org.gradle.work.DisableCachingByDefault
 import javax.inject.Inject
 
-@DisableCachingByDefault(because = "Trivy scans depend on external vulnerability databases and tools")
+@UntrackedTask(because = "It reads the whole project directory, which holds the outputs of other tasks")
 internal abstract class TrivyFilesystemScan @Inject constructor(exec: ExecOperations) : TrivyDirectoryScan(
     "Scans the whole project directory for vulnerabilities, secrets and insecure configuration.",
     "vuln,secret,misconfig",

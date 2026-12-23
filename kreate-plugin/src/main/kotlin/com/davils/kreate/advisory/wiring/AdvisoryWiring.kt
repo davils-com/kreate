@@ -17,10 +17,10 @@ package com.davils.kreate.advisory.wiring
 
 import com.davils.kreate.advisory.AdvisoryTaskNames
 import com.davils.kreate.advisory.task.AdvisoryAudit
-import com.davils.kreate.advisory.task.ReuseWindowSource
 import com.davils.kreate.assurance.AssuranceExtension
 import com.davils.kreate.dependency.ResolvedGraph
 import com.davils.kreate.dependency.wiring.resolvedGraphOf
+import com.davils.kreate.provenance.wiring.reuseWindowOf
 import com.davils.kreate.trivy.wiring.productionConfigurations
 import org.gradle.api.Project
 import org.gradle.api.artifacts.Configuration
@@ -55,11 +55,6 @@ internal fun Project.registerAdvisoryAudit(assurance: AssuranceExtension) {
         noProxy.set(project.providers.environmentVariable(NO_PROXY_VARIABLE))
         documentFile.set(project.layout.buildDirectory.file(DOCUMENT_FILE))
     }
-}
-
-private fun Project.reuseWindowOf(assurance: AssuranceExtension): Provider<Long> {
-    val window = assurance.reuseVerdictFor.map { duration -> duration.seconds }
-    return providers.of(ReuseWindowSource::class.java) { parameters.windowSeconds.set(window) }
 }
 
 private fun Project.graphsOf(names: Set<String>): List<Provider<ResolvedGraph>> {

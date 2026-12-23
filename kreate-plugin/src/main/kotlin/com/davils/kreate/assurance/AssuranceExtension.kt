@@ -107,6 +107,9 @@ public abstract class AssuranceExtension @Inject constructor(factory: ObjectFact
     /**
      * How long an audit of unchanged dependencies stands before it runs again. Defaults to 6 hours.
      *
+     * It also applies to the vulnerability scan of Trivy, with or without the gate. A result never stands
+     * for longer than [maxAdvisoryAge].
+     *
      * @since 4.0.0
      */
     public val reuseVerdictFor: Property<Duration> =

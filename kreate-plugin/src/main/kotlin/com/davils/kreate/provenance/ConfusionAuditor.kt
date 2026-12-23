@@ -89,6 +89,7 @@ internal class ConfusionAuditor(
     private fun documentOf(findings: List<Finding>, reason: String?): FindingDocument {
         val now = clock.instant()
         val status = reason?.let { DocumentStatus.INCOMPLETE } ?: DocumentStatus.COMPLETE
-        return FindingDocument(FindingSource.CONFUSION, status, now, findings, reason, now)
+        val dataAsOf = now.takeIf { publicRepository != null }
+        return FindingDocument(FindingSource.CONFUSION, status, now, findings, reason, dataAsOf)
     }
 }

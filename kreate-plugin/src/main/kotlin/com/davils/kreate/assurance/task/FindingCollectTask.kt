@@ -15,6 +15,8 @@
  */
 package com.davils.kreate.assurance.task
 
+import com.davils.kreate.assurance.finding.AssuranceInputException
+import com.davils.kreate.assurance.finding.DocumentStatus
 import com.davils.kreate.assurance.finding.FindingDocument
 import com.davils.kreate.assurance.finding.FindingDocumentJson
 import com.davils.kreate.task.KreateTask
@@ -29,9 +31,25 @@ internal abstract class FindingCollectTask(taskDescription: String, taskGroup: K
     @get:OutputFile
     abstract val documentFile: RegularFileProperty
 
+    init {
+        outputs.upToDateWhen { task -> task is FindingCollectTask && task.hasFinished() }
+    }
+
     protected fun writeDocument(document: FindingDocument) {
         val file = documentFile.get().asFile
         file.parentFile.mkdirs()
         file.writeText(FindingDocumentJson.render(document))
+    }
+
+    private fun hasFinished(): Boolean {
+        val document = documentFile.get().asFile
+        if (!document.isFile) return false
+
+        return try {
+            val previous = FindingDocumentJson.parse(document.readText(), document.path)
+            previous.status != DocumentStatus.INCOMPLETE
+        } catch (_: AssuranceInputException) {
+            false
+        }
     }
 }

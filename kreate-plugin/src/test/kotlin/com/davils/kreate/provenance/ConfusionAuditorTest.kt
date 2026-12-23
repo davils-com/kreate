@@ -20,6 +20,7 @@ import com.davils.kreate.assurance.finding.FindingDocument
 import com.davils.kreate.dependency.ModuleCoordinate
 import com.davils.kreate.dependency.ResolvedGraph
 import com.davils.kreate.net.FIXED_CLOCK
+import com.davils.kreate.net.FIXED_INSTANT
 import com.davils.kreate.net.ScriptedTransport
 import com.davils.kreate.net.responseOf
 import com.davils.kreate.provenance.confusion.MavenMetadataClient
@@ -58,6 +59,19 @@ class ConfusionAuditorTest : FunSpec({
 
             document.status shouldBe DocumentStatus.COMPLETE
             document.rules() shouldBe listOf("SUSPICIOUS_VERSION", "PLUGIN_MARKER_MISMATCH")
+        }
+
+        test("carries no age of its data without the public repository, because only the inputs decide") {
+            val document = auditor(null).audit(graphOf(INTERNAL), emptyList(), offline = false)
+
+            document.evaluatedAt shouldBe FIXED_INSTANT
+            document.dataAsOf shouldBe null
+        }
+
+        test("dates its data when it asks the public repository") {
+            val document = auditor(publishing(404)).audit(graphOf(INTERNAL), emptyList(), offline = false)
+
+            document.dataAsOf shouldBe FIXED_INSTANT
         }
 
         test("reports an internal module the public repository also publishes") {

@@ -19,6 +19,7 @@ package com.davils.kreate.trivy.wiring
 import com.davils.kreate.KreateExtension
 import com.davils.kreate.cinterop.CInteropTaskNames
 import com.davils.kreate.jni.JniTaskNames
+import com.davils.kreate.provenance.wiring.reuseWindowOf
 import com.davils.kreate.trivy.TrivyDirectoryScanExtension
 import com.davils.kreate.trivy.TrivyExtension
 import com.davils.kreate.trivy.TrivyTaskNames
@@ -113,6 +114,7 @@ internal fun Project.initializeTrivy(extension: KreateExtension) {
         documentFile.set(layout.buildDirectory.file("$DOCUMENT_DIRECTORY/trivy-vulnerabilities.json"))
         failOnMissingLockFiles.set(trivyVulnerabilityExtension.failOnMissingLockFiles)
         ignoreUnfixed.set(trivyVulnerabilityExtension.ignoreUnfixed)
+        reuseWindow.set(project.reuseWindowOf(extension.assurance))
         lockFiles.setFrom(trivyVulnerabilityExtension.lockFiles)
     }
 

@@ -17,6 +17,7 @@ package com.davils.kreate.provenance.wiring
 
 import com.davils.kreate.advisory.task.ReuseWindowSource
 import com.davils.kreate.assurance.AssuranceExtension
+import com.davils.kreate.assurance.policy.DataAgeBudget
 import com.davils.kreate.provenance.ProvenanceTaskNames
 import com.davils.kreate.provenance.task.DependencyTrust
 import com.davils.kreate.trivy.wiring.productionConfigurations
@@ -62,6 +63,9 @@ internal fun Project.registerDependencyTrust(assurance: AssuranceExtension) {
 }
 
 internal fun Project.reuseWindowOf(assurance: AssuranceExtension): Provider<Long> {
-    val window = assurance.reuseVerdictFor.map { duration -> duration.seconds }
+    val window = dataAgeBudgetOf(assurance).map { budget -> budget.reuseWindow.seconds }
     return providers.of(ReuseWindowSource::class.java) { parameters.windowSeconds.set(window) }
 }
+
+internal fun dataAgeBudgetOf(assurance: AssuranceExtension): Provider<DataAgeBudget> =
+    assurance.reuseVerdictFor.zip(assurance.maxAdvisoryAge) { reuse, maxAge -> DataAgeBudget(reuse, maxAge) }

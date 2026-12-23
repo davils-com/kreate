@@ -5,6 +5,41 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## 5.12.1 - 2026-12-23
+
+A local `check` no longer trusts a stale result: the scans of Trivy see changed files and new advisories, a check that
+could not finish runs again, and the gate no longer rejects data for an age it does not have.
+
+### Fixed
+
+- **`kreateTrivyMisconfigScan` and `kreateTrivyFilesystemScan` run on every build that asks for them.** Both stayed
+  up to date although files below the project directory had changed, so a local `check` kept reporting a
+  misconfiguration that was already fixed and, worse, did not find a new one. Builds from a clean checkout, such as
+  in CI, were not affected. The tasks are now untracked, because the directory they read also holds the outputs of
+  other tasks, which Gradle must not see as their input.
+- **`kreateTrivyVulnerabilityScan` finds a new advisory without a new lock file.** It stayed up to date for as long as
+  `gradle.lockfile` did not change, so a CVE published after the last run was not reported locally. It now runs again
+  after `assurance { reuseVerdictFor }`, 6 hours by default, like the audit against OSV.dev, with or without the gate.
+  Trivy decides itself when it refreshes its database, which can add to that time.
+- **A check that could not finish is never reused.** With `assurance` enabled, a source that failed left an incomplete
+  document and counted as up to date, so the gate stayed `INCOMPLETE` after the cause was gone. The vulnerability,
+  license and secret scans of Trivy kept it until a file changed; the audits against OSV.dev, deps.dev, the public
+  repository and the standards bodies kept it for up to `reuseVerdictFor`, for example after one build with
+  `--offline`. Every source now runs again until it finishes. A finished one is still reused, so the secret scan does
+  not make every `check` slower.
+- **`kreateAssurance` no longer rejects a check that read no outside data because of its age.** Without
+  `confusion { checkPublicRepository = true }`, `kreateDependencyConfusion` depends only on the build and stays up to
+  date, but its document still carried the time it was written. Once that was longer ago than `maxAdvisoryAge`, a local
+  `check` failed with `confusion: its data is older than PT72H` until the task ran again with `--rerun`. The document
+  now names an age only when the public repository was asked. The same holds for `kreateStandardsAudit` in a project
+  whose standards are all reviewed by hand. The age limit itself is unchanged.
+- **An online check runs again before its data is too old for the gate.** With `reuseVerdictFor` longer than
+  `maxAdvisoryAge`, the audit against OSV.dev, the trust assessment, `kreateDependencyOutdated`, the standards audit and
+  the lookup in the public repository stayed up to date with data the gate already refused. They now run again after
+  `maxAdvisoryAge` at the latest. The standards audit also took answers from its cache that were up to 24 hours old,
+  so a `maxAdvisoryAge` of one day could be exceeded while it was up to date. A cached answer now lives at most for
+  what `reuseVerdictFor` leaves of `maxAdvisoryAge`.
+
 ## 5.12.0 - 2026-12-15
 
 Kreate builds no native tests a machine cannot run, offers a `posix` source set and system interops, never
