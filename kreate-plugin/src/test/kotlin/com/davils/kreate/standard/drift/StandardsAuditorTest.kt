@@ -62,6 +62,7 @@ class StandardsAuditorTest : FunSpec({
         val result = auditorOf(provider).audit(listOf(DIN), StandardsLock(), offline = true)
 
         result.document.status shouldBe DocumentStatus.COMPLETE
+        result.document.dataAsOf shouldBe null
         result.snapshots.keys shouldBe setOf(DIN.id)
         provider.asked shouldBe 0
     }

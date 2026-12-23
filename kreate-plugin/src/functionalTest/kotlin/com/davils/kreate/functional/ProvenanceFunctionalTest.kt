@@ -20,6 +20,7 @@ import com.sun.net.httpserver.HttpServer
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
+import org.gradle.testkit.runner.TaskOutcome
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.time.Duration
@@ -226,6 +227,35 @@ class ProvenanceFunctionalTest : FunSpec({
 
             result.output shouldContain "DEPENDENCY_CONFUSION"
             fixture.file(CONFUSION_DOCUMENT).readText() shouldContain "\"publicVersion\": \"99.0\""
+        }
+
+        test("stays valid while it is up to date, however short the data of the gate may live") {
+            val block = "maxAdvisoryAge = Duration.ofMillis(1); confusion { enabled = true }"
+            val fixture = newBuild(block)
+            fixture.prepend("import java.time.Duration")
+            fixture.build("kreateDependencyConfusion")
+
+            val result = fixture.build("kreateAssurance")
+
+            result.task(":kreateDependencyConfusion")?.outcome shouldBe TaskOutcome.UP_TO_DATE
+            result.output shouldContain "Kreate assurance [PASSED]"
+        }
+
+        test("is incomplete once the answers of the public repository are too old") {
+            val block = """
+                maxAdvisoryAge = Duration.ofMillis(1)
+                confusion {
+                    enabled = true
+                    checkPublicRepository = true
+                    publicRepository = "$address/maven2"
+                }
+            """.trimIndent()
+            val fixture = newBuild(block)
+            fixture.prepend("import java.time.Duration")
+
+            val result = fixture.buildAndFail("kreateAssurance")
+
+            result.output shouldContain "confusion: its data is older than PT0.001S"
         }
 
         test("reuses the configuration cache") {

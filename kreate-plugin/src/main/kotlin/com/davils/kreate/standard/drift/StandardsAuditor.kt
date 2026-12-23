@@ -45,9 +45,7 @@ internal class StandardsAuditor(
         val manual = declarations.filterNot { declaration -> isChecked(declaration) }
         val manualSnapshots = manual.associate { declaration -> declaration.id to manualSnapshotOf(declaration) }
         val checked = declarations.filter { declaration -> isChecked(declaration) }
-        if (checked.isEmpty()) {
-            return AuditResult(documentOf(DocumentStatus.COMPLETE, now, dataAsOf = now), manualSnapshots)
-        }
+        if (checked.isEmpty()) return AuditResult(documentOf(DocumentStatus.COMPLETE, now), manualSnapshots)
         if (offline) {
             return AuditResult(documentOf(DocumentStatus.INCOMPLETE, now, reason = OFFLINE_REASON), manualSnapshots)
         }

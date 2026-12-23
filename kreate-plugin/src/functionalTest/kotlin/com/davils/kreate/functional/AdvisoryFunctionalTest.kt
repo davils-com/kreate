@@ -188,5 +188,18 @@ class AdvisoryFunctionalTest : FunSpec({
             second.output shouldContain "Reusing configuration cache"
             queries.size shouldBe 2
         }
+
+        test("runs again before the gate finds its data too old, however long a verdict may be reused") {
+            val fixture = newBuild("reuseVerdictFor = Duration.ofDays(1); maxAdvisoryAge = Duration.ofSeconds(1)")
+            val script = fixture.file("build.gradle.kts")
+            fixture.write("build.gradle.kts", "import java.time.Duration\n\n" + script.readText())
+            fixture.build("kreateAdvisoryAudit", osvUrl)
+            Thread.sleep(PAST_THE_WINDOW_MILLIS)
+
+            val second = fixture.build("kreateAdvisoryAudit", osvUrl)
+
+            second.task(":kreateAdvisoryAudit")?.outcome shouldBe TaskOutcome.SUCCESS
+            queries.size shouldBe 2
+        }
     }
 })

@@ -55,8 +55,6 @@ import java.time.Clock
 import java.time.Duration
 import java.time.Instant
 
-private val TIME_TO_LIVE: Duration = Duration.ofHours(24)
-
 private val BULK_TIMEOUT: Duration = Duration.ofMinutes(10)
 
 @DisableCachingByDefault(because = "Standards change without any input of the build changing")
@@ -79,6 +77,9 @@ internal abstract class StandardsAudit : FindingCollectTask(
 
     @get:Input
     abstract val reuseWindow: Property<Long>
+
+    @get:Input
+    abstract val cacheLifetime: Property<Duration>
 
     @get:Internal
     abstract val offline: Property<Boolean>
@@ -128,7 +129,7 @@ internal abstract class StandardsAudit : FindingCollectTask(
 
     private fun auditor(transport: Lazy<HttpTransport>, bulkTransport: Lazy<HttpTransport>): StandardsAuditor {
         val clock = Clock.systemUTC()
-        val cache = RevalidatingCache(cacheDirectory.get().asFile.toPath(), TIME_TO_LIVE, clock)
+        val cache = RevalidatingCache(cacheDirectory.get().asFile.toPath(), cacheLifetime.get(), clock)
         val serviceEndpoints = ServiceEndpoints(endpoints.get())
         val token = githubToken.orNull?.takeIf { value -> value.isNotBlank() }
         val project = projectDirectory.get().asFile.toPath()

@@ -24,6 +24,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   repository and the standards bodies kept it for up to `reuseVerdictFor`, for example after one build with
   `--offline`. Every source now runs again until it finishes. A finished one is still reused, so the secret scan does
   not make every `check` slower.
+- **`kreateAssurance` no longer rejects a check that read no outside data because of its age.** Without
+  `confusion { checkPublicRepository = true }`, `kreateDependencyConfusion` depends only on the build and stays up to
+  date, but its document still carried the time it was written. Once that was longer ago than `maxAdvisoryAge`, a local
+  `check` failed with `confusion: its data is older than PT72H` until the task ran again with `--rerun`. The document
+  now names an age only when the public repository was asked. The same holds for `kreateStandardsAudit` in a project
+  whose standards are all reviewed by hand. The age limit itself is unchanged.
+- **An online check runs again before its data is too old for the gate.** With `reuseVerdictFor` longer than
+  `maxAdvisoryAge`, the audit against OSV.dev, the trust assessment, `kreateDependencyOutdated`, the standards audit and
+  the lookup in the public repository stayed up to date with data the gate already refused. They now run again after
+  `maxAdvisoryAge` at the latest. The standards audit also took answers from its cache that were up to 24 hours old,
+  so a `maxAdvisoryAge` of one day could be exceeded while it was up to date. A cached answer now lives at most for
+  what `reuseVerdictFor` leaves of `maxAdvisoryAge`.
 
 ## 5.12.0 - 2026-12-15
 
