@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- **`kreateTrivyMisconfigScan` and `kreateTrivyFilesystemScan` run on every build that asks for them.** Both stayed
+  up to date although files below the project directory had changed, so a local `check` kept reporting a
+  misconfiguration that was already fixed and, worse, did not find a new one. Builds from a clean checkout, such as
+  in CI, were not affected. The tasks are now untracked, because the directory they read also holds the outputs of
+  other tasks, which Gradle must not see as their input.
+
 ## 5.12.0 - 2026-12-15
 
 Kreate builds no native tests a machine cannot run, offers a `posix` source set and system interops, never

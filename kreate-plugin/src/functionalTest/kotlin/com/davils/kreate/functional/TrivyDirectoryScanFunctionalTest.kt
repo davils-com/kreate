@@ -16,6 +16,7 @@
 package com.davils.kreate.functional
 
 import io.kotest.core.spec.style.FunSpec
+import io.kotest.matchers.collections.shouldHaveSize
 import io.kotest.matchers.file.shouldExist
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -24,6 +25,8 @@ import java.io.File
 import kotlin.io.path.createTempDirectory
 
 private const val ARGUMENT_LOG: String = "arguments.log"
+
+private const val SCANS_OF_A_CHANGING_PROJECT: Int = 4
 
 private const val MISCONFIGURED_REPORT: String =
     """{"Results":[{"Target":"Dockerfile","Misconfigurations":[{"ID":"DS-0002","Severity":"HIGH",""" +
@@ -34,7 +37,7 @@ private const val CLEAN_REPORT: String = """{"SchemaVersion":2}"""
 class TrivyDirectoryScanFunctionalTest : FunSpec({
     val workspace = kreateWorkspace()
 
-    fun KreateBuildFixture.installFakeTrivy(report: String): File {
+    fun KreateBuildFixture.installFakeTrivy(report: String, reportedOnlyWith: String = "."): File {
         val toolDirectory = createTempDirectory(workspace.toPath(), "tool").toFile()
         val arguments = toolDirectory.resolve(ARGUMENT_LOG)
         val trivy = toolDirectory.resolve("trivy")
@@ -44,7 +47,7 @@ class TrivyDirectoryScanFunctionalTest : FunSpec({
             echo "$@" >> "$${arguments.absolutePath}"
             report='$$CLEAN_REPORT'
             case "$*" in
-                *"--scanners misconfig"*) report='$$report' ;;
+                *"--scanners misconfig"*) [ -e "$${file(reportedOnlyWith).absolutePath}" ] && report='$$report' ;;
             esac
             while [ $# -gt 0 ]; do
                 if [ "$1" = "--output" ]; then
@@ -165,6 +168,43 @@ class TrivyDirectoryScanFunctionalTest : FunSpec({
 
             result.output shouldContain "Kreate assurance [PASSED]"
             fixture.file("build/kreate/assurance/reports/report.json").readText() shouldContain "DS-0002"
+        }
+    }
+
+    context("a scan of a project directory that changed").config(enabledOrReasonIf = requiresPosixShell) {
+        listOf(
+            "misconfig" to "kreateTrivyMisconfigScan",
+            "filesystem" to "kreateTrivyFilesystemScan"
+        ).forEach { (scan, task) ->
+            test("$task runs again after a file was added, changed or removed") {
+                val fixture = newBuild("$scan { enabled = true }")
+                val arguments = fixture.installFakeTrivy(CLEAN_REPORT)
+                fixture.build(task)
+
+                fixture.write("deploy/Dockerfile", "FROM scratch")
+                val afterAdding = fixture.build(task)
+                val dockerfile = fixture.write("deploy/Dockerfile", "FROM scratch\nUSER root")
+                val afterChanging = fixture.build(task)
+                dockerfile.delete()
+                val afterRemoving = fixture.build(task)
+
+                afterAdding.task(":$task")?.outcome shouldBe TaskOutcome.SUCCESS
+                afterChanging.task(":$task")?.outcome shouldBe TaskOutcome.SUCCESS
+                afterRemoving.task(":$task")?.outcome shouldBe TaskOutcome.SUCCESS
+                afterRemoving.output shouldContain "Reusing configuration cache."
+                arguments.readLines() shouldHaveSize SCANS_OF_A_CHANGING_PROJECT
+            }
+        }
+
+        test("a misconfiguration added after a clean run blocks the gate") {
+            val fixture = newBuild("misconfig { enabled = true }", "assurance { enabled = true }")
+            fixture.installFakeTrivy(MISCONFIGURED_REPORT, reportedOnlyWith = "Dockerfile")
+            fixture.build("kreateAssurance")
+
+            fixture.write("Dockerfile", "FROM scratch\nUSER root")
+            val result = fixture.buildAndFail("kreateAssurance")
+
+            result.output shouldContain "Kreate assurance [FINDINGS]"
         }
     }
 
