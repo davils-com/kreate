@@ -5,7 +5,10 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
-## Unreleased
+## 5.12.1 - 2026-12-23
+
+A local `check` no longer trusts a stale result: the scans of Trivy see changed files and new advisories, a check that
+could not finish runs again, and the gate no longer rejects data for an age it does not have.
 
 ### Fixed
 
