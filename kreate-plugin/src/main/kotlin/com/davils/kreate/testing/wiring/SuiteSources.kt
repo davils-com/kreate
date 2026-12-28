@@ -16,6 +16,6 @@
 
 package com.davils.kreate.testing.wiring
 
-import org.jetbrains.kotlin.gradle.plugin.KotlinSourceSet
+import java.io.File
 
-internal class NativeSuiteSourceSets(val jvmAndNative: KotlinSourceSet?, val posix: KotlinSourceSet?)
+internal class SuiteSources(val kotlin: Set<File>, val resources: Set<File>)

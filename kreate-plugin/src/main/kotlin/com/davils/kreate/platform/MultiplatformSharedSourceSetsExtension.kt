@@ -58,8 +58,9 @@ public abstract class MultiplatformSharedSourceSetsExtension @Inject constructor
      *
      * They sit between `nativeMain` and `linuxMain`, and between `nativeMain` and `appleMain`, so code
      * that calls `poll`, `waitpid`, `kill`, `pipe` or `dlsym` is written once for Linux and macOS, while
-     * `mingwX64` never sees it. Every test suite gets its own source set as well, such as
-     * `posixUnitTest`; a suite with `nonJvmTargets = true` runs it on every Linux and Apple target.
+     * `mingwX64` never sees it. A test suite with `nonJvmTargets = true` also runs the tests in its own
+     * POSIX directory, such as `src/posixUnitTest/kotlin`, on every Linux and Apple target. The directory
+     * belongs to the `test` source set of each of those targets, so there is no source set `posixUnitTest`.
      *
      * Commonization limits what `posixMain` sees of `platform.posix`: an integer type whose width
      * differs between Linux and macOS, such as `mode_t` or `nfds_t`, has no common form there, so code

@@ -17,6 +17,7 @@ package com.davils.kreate.functional
 
 import io.kotest.core.spec.style.FunSpec
 import io.kotest.matchers.collections.shouldBeEmpty
+import io.kotest.matchers.collections.shouldContain
 import io.kotest.matchers.collections.shouldNotBeEmpty
 import io.kotest.matchers.shouldBe
 import io.kotest.matchers.string.shouldContain
@@ -186,6 +187,48 @@ systemInterops {
     }
 }
 """
+
+private const val POSIX_AND_JVM_AND_NATIVE: String = """
+sharedSourceSets {
+    posix = true
+    jvmAndNative = true
+}
+"""
+
+private const val SUITE_LIBRARY: String = "com.example:suite-library:1.0.0"
+
+private const val SHARING_SUITE: String = "nonJvmTargets = true"
+
+private const val SHARING_SUITE_WITH_LIBRARY: String = """
+                        nonJvmTargets = true
+                        dependencies {
+                            implementation("$SUITE_LIBRARY")
+                        }
+"""
+
+private const val PRINT_NATIVE_TESTS: String = """
+tasks.register("printNativeTests") {
+    val tests = listOf("linuxX64Test", "macosArm64Test", "mingwX64Test").map(kotlin.sourceSets::getByName)
+    val sources = tests.flatMap { test ->
+        val directories = test.kotlin.srcDirs.map { directory -> directory.relativeTo(projectDir) }
+        directories.map { directory -> "SOURCE " + test.name + "=" + directory.invariantSeparatorsPath }
+    }
+    val libraries = tests.flatMap { test ->
+        val declared = configurations.getByName(test.implementationConfigurationName).dependencies
+        val notations = declared.map { library -> library.group + ":" + library.name + ":" + library.version }
+        notations.map { notation -> "LIBRARY " + test.name + "=" + notation }
+    }
+    doLast { (sources + libraries).forEach(::println) }
+}
+"""
+
+private const val UNUSED_SOURCE_SET: String = """
+kotlin {
+    sourceSets.create("forgottenTest")
+}
+"""
+
+private const val UNUSED_SOURCE_SETS_WARNING: String = "Unused Kotlin Source Sets"
 
 private const val SHADOW: String = """
 package com.example
@@ -371,6 +414,15 @@ class NativeToolchainFunctionalTest : FunSpec({
         fixture.writeKotlin("nativeMain", "com/example/NativeSample.kt", SAMPLE_CHECK)
         fixture.writeKotlin("posixMain", "com/example/Shadow.kt", SHADOW)
         fixture.writeKotlin("posixUnitTest", "com/example/ShadowTest.kt", SHADOW_SPEC)
+        return fixture
+    }
+
+    fun everyNativeTargetBuild(extra: String): KreateBuildFixture {
+        val fixture = KreateBuildFixture.createIn(workspace)
+        fixture.write("settings.gradle.kts", settingsWith("kreateSettings.nativeToolchainRepository(this)"))
+        val build = kotestTargetsBuild(EVERY_NATIVE_TARGET, POSIX_AND_JVM_AND_NATIVE)
+        val withLibrary = build.replace(SHARING_SUITE, SHARING_SUITE_WITH_LIBRARY)
+        fixture.write("build.gradle.kts", withLibrary + "\n" + extra)
         return fixture
     }
 
@@ -630,6 +682,37 @@ class NativeToolchainFunctionalTest : FunSpec({
                 result.task(":cinteropShadowMingwX64") shouldBe null
                 fixture.reportSummaryOf("linuxX64Test") shouldContain "linuxX64Test.com.example.ShadowTest 1 0 0"
             }
+
+        test("configures a sharing suite without a source set that belongs to no compilation") {
+            val fixture = everyNativeTargetBuild(extra = "")
+
+            val result = fixture.build("help")
+
+            result.output shouldNotContain UNUSED_SOURCE_SETS_WARNING
+        }
+
+        test("still reports a source set the project itself leaves unused") {
+            val fixture = everyNativeTargetBuild(UNUSED_SOURCE_SET)
+
+            val result = fixture.build("help")
+
+            result.output shouldContain UNUSED_SOURCE_SETS_WARNING
+            result.output shouldContain "The Kotlin source set forgottenTest was configured"
+        }
+
+        test("hands posixUnitTest with the suite's dependencies to Linux and Apple once, and never to mingwX64") {
+            val fixture = everyNativeTargetBuild(PRINT_NATIVE_TESTS)
+
+            val lines = fixture.build("printNativeTests").output.lines()
+
+            val posix = lines.filter { line -> line.endsWith("=src/posixUnitTest/kotlin") }
+            posix shouldBe listOf(
+                "SOURCE linuxX64Test=src/posixUnitTest/kotlin",
+                "SOURCE macosArm64Test=src/posixUnitTest/kotlin"
+            )
+            lines shouldContain "LIBRARY linuxX64Test=$SUITE_LIBRARY"
+            lines shouldContain "LIBRARY macosArm64Test=$SUITE_LIBRARY"
+        }
 
         test("names the property that commonizes an interop bound for several targets") {
             val fixture = KreateBuildFixture.createIn(workspace)
