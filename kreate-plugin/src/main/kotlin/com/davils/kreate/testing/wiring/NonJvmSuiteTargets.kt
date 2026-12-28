@@ -51,10 +51,11 @@ internal fun Project.shareSuiteWithNonJvmTargets(
     val suite = sharing.singleOrNull() ?: return
 
     val sharedName = sharedSourceSetName(suite.sourceSetName.get())
-    val common = kotlin.sourceSets.getByName(sharedName)
-    val native = nativeSourceSetsOf(suite, kotlin, shared)
+    val commonSourceSet = kotlin.sourceSets.getByName(sharedName)
+    val common = commonSourceSet.sources()
+    val native = nativeSourcesOf(suite, kotlin, shared)
     val targets = nonJvmTargetsWithTests(kotlin)
-    targets.forEach { target -> shareWith(target, suite, target.sharedSourceSets(common, native)) }
+    targets.forEach { target -> shareWith(target, suite, target.sharedSources(common, native)) }
 
     val testRuns = targets.flatMap { target -> target.testRuns.filterIsInstance<ExecutionTaskHolder<*>>() }
     val testTasks = testRuns.map { run -> run.executionTask }
@@ -88,24 +89,32 @@ private fun testSourceSetOf(target: KotlinTarget): KotlinSourceSet {
 
 private fun KotlinTarget.isJvm(): Boolean = this is KotlinJvmTarget
 
-private fun nativeSourceSetsOf(
+private fun Project.nativeSourcesOf(
     suite: TestSuiteExtension,
     kotlin: KotlinMultiplatformExtension,
     shared: SharedHierarchy
-): NativeSuiteSourceSets {
+): NativeSuiteSources {
     val sourceSetName = suite.sourceSetName.get()
     val jvmAndNative = jvmAndNativeSourceSetName(sourceSetName).takeIf { shared.jvmAndNative }
     val posix = posixSourceSetName(sourceSetName).takeIf { shared.posix }
-    return NativeSuiteSourceSets(
-        jvmAndNative = jvmAndNative?.let(kotlin.sourceSets::maybeCreate),
-        posix = posix?.let(kotlin.sourceSets::maybeCreate)
+    return NativeSuiteSources(
+        jvmAndNative = jvmAndNative?.let { name -> sourcesNamed(name, kotlin) },
+        posix = posix?.let { name -> sourcesNamed(name, kotlin) }
     )
 }
 
-private fun KotlinTarget.sharedSourceSets(
-    common: KotlinSourceSet,
-    native: NativeSuiteSourceSets
-): List<KotlinSourceSet> {
+private fun Project.sourcesNamed(name: String, kotlin: KotlinMultiplatformExtension): SuiteSources {
+    val declared = kotlin.sourceSets.findByName(name)
+    return declared?.sources() ?: conventionalSources(name)
+}
+
+private fun Project.conventionalSources(name: String): SuiteSources =
+    SuiteSources(kotlin = setOf(file("src/$name/kotlin")), resources = setOf(file("src/$name/resources")))
+
+private fun KotlinSourceSet.sources(): SuiteSources =
+    SuiteSources(kotlin = kotlin.srcDirs, resources = resources.srcDirs)
+
+private fun KotlinTarget.sharedSources(common: SuiteSources, native: NativeSuiteSources): List<SuiteSources> {
     if (this !is KotlinNativeTarget) return listOf(common)
     val posix = native.posix.takeIf { konanTarget.family.isPosix() }
     return listOfNotNull(common, native.jvmAndNative, posix)
@@ -114,12 +123,12 @@ private fun KotlinTarget.sharedSourceSets(
 private fun Project.shareWith(
     target: KotlinTarget,
     suite: TestSuiteExtension,
-    sharedSourceSets: List<KotlinSourceSet>
+    sharedSources: List<SuiteSources>
 ) {
     val testSourceSet = testSourceSetOf(target)
-    sharedSourceSets.forEach { shared ->
-        testSourceSet.kotlin.srcDirs(shared.kotlin.srcDirs)
-        testSourceSet.resources.srcDirs(shared.resources.srcDirs)
+    sharedSources.forEach { shared ->
+        testSourceSet.kotlin.srcDirs(shared.kotlin)
+        testSourceSet.resources.srcDirs(shared.resources)
     }
 
     addSuiteDependencies(suite, testSourceSet.name)

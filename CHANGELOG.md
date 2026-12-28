@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- **`sharedSourceSets { posix = true }` no longer causes the warning "Unused Kotlin Source Sets".** With a suite that
+  sets `nonJvmTargets = true`, Kreate created the source set `posixUnitTest`, which no compilation contained, so the
+  Kotlin plugin warned about it in every module on every configuration. Kreate now adds `src/posixUnitTest/kotlin` and
+  `src/posixUnitTest/resources` straight to the `test` source set of each Linux and Apple target and creates no source
+  set. The tests run where they ran before, with the same dependencies. Detekt analyses them with the tasks of those
+  targets, such as `detektLinuxX64TestSourceSet`; `detektPosixUnitTestSourceSet` no longer exists.
+
 ## 5.12.1 - 2026-12-23
 
 A local `check` no longer trusts a stale result: the scans of Trivy see changed files and new advisories, a check that
